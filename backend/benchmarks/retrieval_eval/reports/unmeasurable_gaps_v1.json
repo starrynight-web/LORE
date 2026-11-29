@@ -1,0 +1,72 @@
+{
+  "generated_at_utc": "2026-11-29T14:03:34.346616+00:00",
+  "live_db_inventory": {
+    "prod_db_path": "E:\\LORE\\backend\\db.sqlite3",
+    "prod_db_accessible": true,
+    "workspaces_count": 24,
+    "documents_count": 64,
+    "chunks_count": 3402,
+    "draft_or_unready_documents": 19,
+    "chunks_missing_char_offsets": 51,
+    "document_types": {
+      "docx": 3,
+      "pdf": 51,
+      "spreadsheet": 4,
+      "txt": 6
+    },
+    "ocr_low_confidence_docs": 0,
+    "knowledge_relationships_count": 34,
+    "labeled_prod_queries_count": 0
+  },
+  "unmeasurable_gaps": [
+    {
+      "gap_id": "GAP-01-PROD-CORPUS-LABELS",
+      "area": "Production Corpus Relevance Judgments",
+      "why_unmeasurable": "Live `db.sqlite3` contains 64 documents across 24 workspaces (3402 chunks), including large unannotated documents (such as uploaded books and connector mail), with 0 graded query-to-chunk relevance judgments attached to production UUIDs.",
+      "impact": "True production Recall@K and MRR against real customer workspaces cannot be claimed; seed benchmark metrics only hold over the 17-document authored seed corpus until human annotations are created via `export-inventory`.",
+      "remediation": "Export blind production chunk inventories via `annotation.py` / CLI `export-inventory` and collect dual-reviewed query-to-span annotations per workspace."
+    },
+    {
+      "gap_id": "GAP-02-REAL-QUERY-LOGS",
+      "area": "Real User Query Distribution & Click/Feedback Logs",
+      "why_unmeasurable": "LORE stores zero curated production user-query benchmarks paired with domain-expert expected answers or positive/negative chunk labels (`labeled_prod_queries_count=0`).",
+      "impact": "Traffic-weighted category priors (e.g., true share of Bengali queries vs table lookups vs short ambiguous queries in live usage) cannot be empirically estimated.",
+      "remediation": "Log anonymized query traces + human SME relevance audits over stratified production samples."
+    },
+    {
+      "gap_id": "GAP-03-OCR-PAGE-GROUND-TRUTH",
+      "area": "Scanned PDF & Visual Extraction Character Error Rate",
+      "why_unmeasurable": "While `benchmark_visual_extraction.py` checks synthetic fixtures, there are no human-transcribed verbatim text + bounding-box + cell-grid ground truths for scanned PDFs/images in live LORE storage.",
+      "impact": "OCR drop-off, Bengali glyph corruption (e.g., Bijoy/ANSI legacy PDF encodings), and complex multi-page table split losses during ingestion cannot be isolated from downstream retrieval failure.",
+      "remediation": "Pair scanned PDFs/images with verbatim human page transcriptions & table cell JSON ground truth."
+    },
+    {
+      "gap_id": "GAP-04-CHAR-SPAN-LOCATIONS",
+      "area": "Character-Offset Provenance in Existing Persisted Chunks",
+      "why_unmeasurable": "In live `db.sqlite3`, 51 of 3402 persisted chunks have invalid or empty character offsets (`char_offset_end <= char_offset_start`).",
+      "impact": "Sub-chunk span precision/recall cannot be evaluated on historical live chunks until re-chunked with deterministic span preservation.",
+      "remediation": "Preserve source page character offsets during chunking and re-index target workspaces."
+    },
+    {
+      "gap_id": "GAP-05-LARGE-SCALE-ANN-NOISE",
+      "area": "Large-Scale Distractor Interference & Latency Under Load",
+      "why_unmeasurable": "The validated seed benchmark contains 17 curated documents (~27 chunks), whereas large corpora (10k–1M chunks) exhibit hubness, false-positive near-duplicates, and Qdrant HNSW approximate recall loss.",
+      "impact": "Observed Precision@K, p95 latency, and candidate_pool cutoff behavior on the seed corpus represent a clean functional floor rather than high-distractor stress conditions.",
+      "remediation": "Combine human-annotated hard distractors from large corpora (e.g., 1,000+ distractor chunks) with negative relevance labels into benchmark dataset v2.0."
+    },
+    {
+      "gap_id": "GAP-06-MULTI-ROLE-RBAC-TRUTH",
+      "area": "Granular Role/Department Permission Leakage Matrices",
+      "why_unmeasurable": "There is no ground-truth ACL test matrix mapping real `User` roles, groups, and document-level `DocumentPermission` entries to allowed/forbidden query answers across tenants.",
+      "impact": "Cross-role confidential document leakage in mixed-privilege workspaces requires dedicated role-annotated security ground truth beyond draft/status suppression.",
+      "remediation": "Add role-parameterized `GroundTruthCase` cohorts (`viewer`, `member`, `admin`) with explicit prohibited document lists per role."
+    },
+    {
+      "gap_id": "GAP-07-FAITHFULNESS-SEPARATION",
+      "area": "End-to-End Answer Faithfulness vs Retrieval Quality",
+      "why_unmeasurable": "This benchmark intentionally isolates retrieval from LLM answer generation to avoid circularity. Measuring answer hallucination or citation misalignment requires a separate human-labeled claim dataset.",
+      "impact": "High Recall@5 / Completeness proves the right evidence reached the prompt builder, NOT that downstream synthesis honored abstention or cited accurately.",
+      "remediation": "Pair this retrieval evaluator with an independent human-labeled claim-attribution & abstention audit."
+    }
+  ]
+}

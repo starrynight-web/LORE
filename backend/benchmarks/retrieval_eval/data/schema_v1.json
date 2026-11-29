@@ -1,0 +1,424 @@
+{
+  "$defs": {
+    "AbstentionBehaviorSpec": {
+      "description": "Expected abstention behavior for missing/negative/ambiguous queries.",
+      "properties": {
+        "abstain_required": {
+          "default": false,
+          "title": "Abstain Required",
+          "type": "boolean"
+        },
+        "max_expected_active_hits": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional ceiling on active hits allowed when abstention is expected",
+          "title": "Max Expected Active Hits"
+        },
+        "reason": {
+          "default": "",
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "title": "AbstentionBehaviorSpec",
+      "type": "object"
+    },
+    "AnnotationMetadata": {
+      "description": "Human validation provenance preventing generated-answer circularity.",
+      "properties": {
+        "annotator": {
+          "minLength": 1,
+          "title": "Annotator",
+          "type": "string"
+        },
+        "validated_by": {
+          "minLength": 1,
+          "title": "Validated By",
+          "type": "string"
+        },
+        "validated_at": {
+          "minLength": 1,
+          "title": "Validated At",
+          "type": "string"
+        },
+        "rationale": {
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        },
+        "manually_verified_against_source": {
+          "default": true,
+          "title": "Manually Verified Against Source",
+          "type": "boolean"
+        },
+        "generated_from_model_output": {
+          "default": false,
+          "description": "Must remain False; ground truth must never be copied from evaluated model output",
+          "title": "Generated From Model Output",
+          "type": "boolean"
+        },
+        "notes": {
+          "default": "",
+          "title": "Notes",
+          "type": "string"
+        },
+        "confidence": {
+          "default": 1.0,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        }
+      },
+      "required": [
+        "annotator",
+        "validated_by",
+        "validated_at",
+        "rationale"
+      ],
+      "title": "AnnotationMetadata",
+      "type": "object"
+    },
+    "EvidenceLogic": {
+      "description": "Defines how multiple required chunks determine retrieval success.",
+      "enum": [
+        "any_sufficient",
+        "all_required",
+        "multi_chunk_combine",
+        "specific_version_required",
+        "must_abstain"
+      ],
+      "title": "EvidenceLogic",
+      "type": "string"
+    },
+    "EvidenceSpan": {
+      "description": "Exact ground-truth source passage and character offsets within a corpus document.",
+      "properties": {
+        "doc_key": {
+          "description": "Stable logical document identifier (e.g. DOC-002 or POL-SEC-041)",
+          "minLength": 1,
+          "title": "Doc Key",
+          "type": "string"
+        },
+        "chunk_key": {
+          "description": "Stable logical chunk identifier within corpus manifest",
+          "minLength": 1,
+          "title": "Chunk Key",
+          "type": "string"
+        },
+        "document_version": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Document Version",
+          "type": "integer"
+        },
+        "page_number": {
+          "minimum": 1,
+          "title": "Page Number",
+          "type": "integer"
+        },
+        "section_identifier": {
+          "default": "",
+          "title": "Section Identifier",
+          "type": "string"
+        },
+        "char_offset_start": {
+          "minimum": 0,
+          "title": "Char Offset Start",
+          "type": "integer"
+        },
+        "char_offset_end": {
+          "exclusiveMinimum": 0,
+          "title": "Char Offset End",
+          "type": "integer"
+        },
+        "exact_quote": {
+          "description": "Verbatim substring verified against source text",
+          "minLength": 1,
+          "title": "Exact Quote",
+          "type": "string"
+        },
+        "relevance_grade": {
+          "default": 2,
+          "description": "Graded relevance 1=partial, 2=relevant, 3=decisive",
+          "maximum": 3,
+          "minimum": 1,
+          "title": "Relevance Grade",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "doc_key",
+        "chunk_key",
+        "page_number",
+        "char_offset_start",
+        "char_offset_end",
+        "exact_quote"
+      ],
+      "title": "EvidenceSpan",
+      "type": "object"
+    },
+    "GroundTruthCase": {
+      "description": "Single manually validated retrieval evaluation case.",
+      "properties": {
+        "query_id": {
+          "pattern": "^[A-Z0-9][A-Z0-9_-]{2,48}$",
+          "title": "Query Id",
+          "type": "string"
+        },
+        "query": {
+          "minLength": 2,
+          "title": "Query",
+          "type": "string"
+        },
+        "expected_answer": {
+          "minLength": 1,
+          "title": "Expected Answer",
+          "type": "string"
+        },
+        "required_evidence_document_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Required Evidence Document Ids",
+          "type": "array"
+        },
+        "required_evidence_chunk_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Required Evidence Chunk Ids",
+          "type": "array"
+        },
+        "required_evidence_source_spans": {
+          "items": {
+            "$ref": "#/$defs/EvidenceSpan"
+          },
+          "title": "Required Evidence Source Spans",
+          "type": "array"
+        },
+        "prohibited_document_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Prohibited Document Ids",
+          "type": "array"
+        },
+        "prohibited_chunk_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Prohibited Chunk Ids",
+          "type": "array"
+        },
+        "relevant_page_numbers": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Relevant Page Numbers",
+          "type": "array"
+        },
+        "relevant_section_identifiers": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Relevant Section Identifiers",
+          "type": "array"
+        },
+        "query_category": {
+          "$ref": "#/$defs/QueryCategory"
+        },
+        "language": {
+          "enum": [
+            "en",
+            "bn",
+            "bn-en"
+          ],
+          "title": "Language",
+          "type": "string"
+        },
+        "difficulty": {
+          "enum": [
+            "easy",
+            "medium",
+            "hard",
+            "adversarial"
+          ],
+          "title": "Difficulty",
+          "type": "string"
+        },
+        "expected_retrieval_behavior": {
+          "$ref": "#/$defs/RetrievalBehaviorSpec"
+        },
+        "expected_abstention_behavior": {
+          "$ref": "#/$defs/AbstentionBehaviorSpec"
+        },
+        "annotations": {
+          "$ref": "#/$defs/AnnotationMetadata"
+        },
+        "benchmark_version": {
+          "default": "1.0.0",
+          "title": "Benchmark Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query_id",
+        "query",
+        "expected_answer",
+        "query_category",
+        "language",
+        "difficulty",
+        "expected_retrieval_behavior",
+        "expected_abstention_behavior",
+        "annotations"
+      ],
+      "title": "GroundTruthCase",
+      "type": "object"
+    },
+    "QueryCategory": {
+      "enum": [
+        "exact_fact_retrieval",
+        "semantic_retrieval",
+        "paraphrased_questions",
+        "synonyms",
+        "acronyms",
+        "bengali_and_english",
+        "mixed_bengali_english",
+        "long_questions",
+        "short_ambiguous_questions",
+        "multi_part_questions",
+        "multi_hop_questions",
+        "table_retrieval",
+        "numerical_retrieval",
+        "policy_retrieval",
+        "technical_code_and_identifiers",
+        "historical_version_queries",
+        "latest_version_queries",
+        "conflicting_documents",
+        "missing_evidence",
+        "negative_queries"
+      ],
+      "title": "QueryCategory",
+      "type": "string"
+    },
+    "RetrievalBehaviorSpec": {
+      "description": "Expected retrieval invariants for a query.",
+      "properties": {
+        "evidence_logic": {
+          "$ref": "#/$defs/EvidenceLogic"
+        },
+        "target_version": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Version"
+        },
+        "as_of": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "ISO-8601 date/timestamp for historical point-in-time queries",
+          "title": "As Of"
+        },
+        "collection_scope": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Collection Scope"
+        },
+        "allowed_statuses": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Allowed Statuses",
+          "type": "array"
+        },
+        "min_authority_rank": {
+          "default": 1,
+          "maximum": 7,
+          "minimum": 1,
+          "title": "Min Authority Rank",
+          "type": "integer"
+        },
+        "notes": {
+          "default": "",
+          "title": "Notes",
+          "type": "string"
+        }
+      },
+      "required": [
+        "evidence_logic"
+      ],
+      "title": "RetrievalBehaviorSpec",
+      "type": "object"
+    }
+  },
+  "description": "Versioned, checksum-verified collection of GroundTruthCase records.",
+  "properties": {
+    "benchmark_name": {
+      "default": "lore-ground-truth-retrieval-benchmark",
+      "title": "Benchmark Name",
+      "type": "string"
+    },
+    "benchmark_version": {
+      "default": "1.0.0",
+      "title": "Benchmark Version",
+      "type": "string"
+    },
+    "corpus_version": {
+      "default": "1.0.0",
+      "title": "Corpus Version",
+      "type": "string"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "checksum_sha256": {
+      "default": "",
+      "title": "Checksum Sha256",
+      "type": "string"
+    },
+    "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+    },
+    "cases": {
+      "items": {
+        "$ref": "#/$defs/GroundTruthCase"
+      },
+      "title": "Cases",
+      "type": "array"
+    }
+  },
+  "title": "GroundTruthDataset",
+  "type": "object"
+}

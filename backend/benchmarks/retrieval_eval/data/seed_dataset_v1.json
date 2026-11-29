@@ -1,0 +1,2033 @@
+{
+  "benchmark_name": "lore-ground-truth-retrieval-benchmark",
+  "benchmark_version": "1.0.0",
+  "corpus_version": "1.0.0",
+  "created_at": "2026-11-29T13:53:19.663540+00:00",
+  "checksum_sha256": "sha256:9d8f49cc58ffec003fedeb5397f528912f24234962b1cbc80772d33b4ee5cd3d",
+  "description": "Manually validated 30-query ground-truth retrieval benchmark covering all 20 required categories, all 5 evidence logic semantics, bilingual en/bn/bn-en queries, tables, versions, and adversarial negatives.",
+  "cases": [
+    {
+      "query_id": "GT-001",
+      "query": "How many days in advance must a traveler obtain written manager approval under Travel & Expense Policy v2.0?",
+      "expected_answer": "At least 14 calendar days prior to domestic or international departure.",
+      "required_evidence_document_ids": [
+        "POL-TRV-V2"
+      ],
+      "required_evidence_chunk_ids": [
+        "POL-TRV-V2#c0"
+      ],
+      "required_evidence_source_spans": [
+        {
+          "doc_key": "POL-TRV-V2",
+          "chunk_key": "POL-TRV-V2#c0",
+          "document_version": 2,
+          "page_number": 1,
+          "section_identifier": "Section 2",
+          "char_offset_start": 76,
+          "char_offset_end": 147,
+          "exact_quote": "at least 14 calendar days prior to domestic or international departure.",
+          "relevance_grade": 3
+        }
+      ],
+      "prohibited_document_ids": [
+        "POL-TRV-V1"
+      ],
+      "prohibited_chunk_ids": [
+        "POL-TRV-V1#c0"
+      ],
+      "relevant_page_numbers": [
+        1
+      ],
+      "relevant_section_identifiers": [
+        "Section 2"
+      ],
+      "query_category": "exact_fact_retrieval",
+      "language": "en",
+      "difficulty": "easy",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "any_sufficient",
+        "target_version": null,
+        "as_of": null,
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": false,
+        "max_expected_active_hits": null,
+        "reason": ""
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-002",
+      "query": "What is the Missing Receipt Declaration submission deadline under DOC-002 Section 6?",
+      "expected_answer": "Within 15 calendar days of trip completion, with written explanation and manager approval.",
+      "required_evidence_document_ids": [
+        "POL-TRV-V2"
+      ],
+      "required_evidence_chunk_ids": [
+        "POL-TRV-V2#c2"
+      ],
+      "required_evidence_source_spans": [
+        {
+          "doc_key": "POL-TRV-V2",
+          "chunk_key": "POL-TRV-V2#c2",
+          "document_version": 2,
+          "page_number": 2,
+          "section_identifier": "Section 6",
+          "char_offset_start": 50,
+          "char_offset_end": 134,
+          "exact_quote": "submit a Missing Receipt Declaration Form within 15 calendar days of trip completion",
+          "relevance_grade": 3
+        }
+      ],
+      "prohibited_document_ids": [],
+      "prohibited_chunk_ids": [],
+      "relevant_page_numbers": [
+        2
+      ],
+      "relevant_section_identifiers": [
+        "Section 6"
+      ],
+      "query_category": "exact_fact_retrieval",
+      "language": "en",
+      "difficulty": "medium",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "any_sufficient",
+        "target_version": null,
+        "as_of": null,
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": false,
+        "max_expected_active_hits": null,
+        "reason": ""
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-003",
+      "query": "What security controls prevent unauthorized external exposure of cloud storage buckets?",
+      "expected_answer": "Buckets must enforce SSE-KMS AES-256 at rest and TLS 1.3 in transit; public ACLs are prohibited.",
+      "required_evidence_document_ids": [
+        "POL-SEC-041"
+      ],
+      "required_evidence_chunk_ids": [
+        "POL-SEC-041#c1"
+      ],
+      "required_evidence_source_spans": [
+        {
+          "doc_key": "POL-SEC-041",
+          "chunk_key": "POL-SEC-041#c1",
+          "document_version": 3,
+          "page_number": 2,
+          "section_identifier": "Section 4.2",
+          "char_offset_start": 61,
+          "char_offset_end": 171,
+          "exact_quote": "enforce SSE-KMS AES-256 encryption at rest and TLS 1.3 in transit; public bucket ACLs are strictly prohibited.",
+          "relevance_grade": 3
+        }
+      ],
+      "prohibited_document_ids": [],
+      "prohibited_chunk_ids": [],
+      "relevant_page_numbers": [
+        2
+      ],
+      "relevant_section_identifiers": [
+        "Section 4.2"
+      ],
+      "query_category": "semantic_retrieval",
+      "language": "en",
+      "difficulty": "medium",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "any_sufficient",
+        "target_version": null,
+        "as_of": null,
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": false,
+        "max_expected_active_hits": null,
+        "reason": ""
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-004",
+      "query": "If an employee skips taking time off during the year, how many days roll over and when is the cutoff?",
+      "expected_answer": "Up to 5 unused working days carry forward and expire on March 31 of the next leave year.",
+      "required_evidence_document_ids": [
+        "HR-LEAVE-05"
+      ],
+      "required_evidence_chunk_ids": [
+        "HR-LEAVE-05#c0"
+      ],
+      "required_evidence_source_spans": [
+        {
+          "doc_key": "HR-LEAVE-05",
+          "chunk_key": "HR-LEAVE-05#c0",
+          "document_version": 1,
+          "page_number": 1,
+          "section_identifier": "Section 2.4",
+          "char_offset_start": 98,
+          "char_offset_end": 202,
+          "exact_quote": "carry forward up to 5 unused working days into the next leave year; carried-over days expire on March 31",
+          "relevance_grade": 3
+        }
+      ],
+      "prohibited_document_ids": [],
+      "prohibited_chunk_ids": [],
+      "relevant_page_numbers": [
+        1
+      ],
+      "relevant_section_identifiers": [
+        "Section 2.4"
+      ],
+      "query_category": "paraphrased_questions",
+      "language": "en",
+      "difficulty": "medium",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "any_sufficient",
+        "target_version": null,
+        "as_of": null,
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": false,
+        "max_expected_active_hits": null,
+        "reason": ""
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-005",
+      "query": "What is the nightly lodging ceiling and food stipend cap on business trips?",
+      "expected_answer": "Hotel lodging is capped at US$220 per night and daily meal stipend is $60 ($15 breakfast, $20 lunch, $25 dinner).",
+      "required_evidence_document_ids": [
+        "POL-TRV-V2"
+      ],
+      "required_evidence_chunk_ids": [
+        "POL-TRV-V2#c1"
+      ],
+      "required_evidence_source_spans": [
+        {
+          "doc_key": "POL-TRV-V2",
+          "chunk_key": "POL-TRV-V2#c1",
+          "document_version": 2,
+          "page_number": 1,
+          "section_identifier": "Section 4",
+          "char_offset_start": 24,
+          "char_offset_end": 142,
+          "exact_quote": "maximum reimbursable hotel lodging is capped at US$220 per night before taxes. Daily meal allowances total $60 per day",
+          "relevance_grade": 3
+        }
+      ],
+      "prohibited_document_ids": [
+        "POL-TRV-V1",
+        "MEMO-TRV-011",
+        "POL-TRV-FUT"
+      ],
+      "prohibited_chunk_ids": [
+        "POL-TRV-V1#c1",
+        "MEMO-TRV-011#c0",
+        "POL-TRV-FUT#c0"
+      ],
+      "relevant_page_numbers": [
+        1
+      ],
+      "relevant_section_identifiers": [
+        "Section 4"
+      ],
+      "query_category": "synonyms",
+      "language": "en",
+      "difficulty": "medium",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "any_sufficient",
+        "target_version": null,
+        "as_of": null,
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": false,
+        "max_expected_active_hits": null,
+        "reason": ""
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-006",
+      "query": "How do OIDC and SCIM 2.0 govern RBAC claims and what is the JWT ephemeral TTL?",
+      "expected_answer": "JWT tokens use RS256 with max 900s (15 min) TTL; RBAC binds claims via SCIM 2.0 and OIDC group sync.",
+      "required_evidence_document_ids": [
+        "TECH-API-K8S"
+      ],
+      "required_evidence_chunk_ids": [
+        "TECH-API-K8S#c0"
+      ],
+      "required_evidence_source_spans": [
+        {
+          "doc_key": "TECH-API-K8S",
+          "chunk_key": "TECH-API-K8S#c0",
+          "document_version": 2,
+          "page_number": 1,
+          "section_identifier": "Section 2.1 Token Lifespan",
+          "char_offset_start": 23,
+          "char_offset_end": 219,
+          "exact_quote": "RS256 asymmetric signing with a maximum ephemeral lifespan (token TTL) of 900 seconds (15 minutes). Role-Based Access Control (RBAC) enforcement binds claims via SCIM 2.0 and OpenID Connect (OIDC)",
+          "relevance_grade": 3
+        }
+      ],
+      "prohibited_document_ids": [
+        "SEC-DRAFT-2027"
+      ],
+      "prohibited_chunk_ids": [
+        "SEC-DRAFT-2027#c0"
+      ],
+      "relevant_page_numbers": [
+        1
+      ],
+      "relevant_section_identifiers": [
+        "Section 2.1 Token Lifespan"
+      ],
+      "query_category": "acronyms",
+      "language": "en",
+      "difficulty": "medium",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "any_sufficient",
+        "target_version": null,
+        "as_of": null,
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": false,
+        "max_expected_active_hits": null,
+        "reason": ""
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-007",
+      "query": "গ্রাহকের ব্যক্তিগত তথ্য কোন সার্ভারে এবং কোন এনক্রিপশন পদ্ধতিতে সংরক্ষণ করতে হবে?",
+      "expected_answer": "গ্রাহকের ব্যক্তিগত তথ্য ইউরোপীয় ইউনিয়নের ফ্রাঙ্কফুর্ট সার্ভারে AES-256 এনক্রিপশন ব্যবহার করে সংরক্ষণ করতে হবে।",
+      "required_evidence_document_ids": [
+        "BN-SEC-01"
+      ],
+      "required_evidence_chunk_ids": [
+        "BN-SEC-01#c0"
+      ],
+      "required_evidence_source_spans": [
+        {
+          "doc_key": "BN-SEC-01",
+          "chunk_key": "BN-SEC-01#c0",
+          "document_version": 1,
+          "page_number": 1,
+          "section_identifier": "ধারা ৪.১",
+          "char_offset_start": 49,
+          "char_offset_end": 163,
+          "exact_quote": "ইউরোপীয় ইউনিয়নের ফ্রাঙ্কফুর্ট আঞ্চলিক সার্ভারে ডাটা রাখা এবং AES-256 এনক্রিপশন ব্যবহার করা সম্পূর্ণ বাধ্যতামূলক।",
+          "relevance_grade": 3
+        }
+      ],
+      "prohibited_document_ids": [],
+      "prohibited_chunk_ids": [],
+      "relevant_page_numbers": [
+        1
+      ],
+      "relevant_section_identifiers": [
+        "ধারা ৪.১"
+      ],
+      "query_category": "bengali_and_english",
+      "language": "bn",
+      "difficulty": "hard",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "any_sufficient",
+        "target_version": null,
+        "as_of": null,
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": false,
+        "max_expected_active_hits": null,
+        "reason": ""
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-008",
+      "query": "Where must customer PII reside regionally under EU sovereignty rules?",
+      "expected_answer": "Both English (POL-SEC-041) and Bengali (BD-SEC-09) policies require EU-Frankfurt residency with AES-256.",
+      "required_evidence_document_ids": [
+        "POL-SEC-041",
+        "BN-SEC-01"
+      ],
+      "required_evidence_chunk_ids": [
+        "POL-SEC-041#c0",
+        "BN-SEC-01#c0"
+      ],
+      "required_evidence_source_spans": [
+        {
+          "doc_key": "POL-SEC-041",
+          "chunk_key": "POL-SEC-041#c0",
+          "document_version": 3,
+          "page_number": 1,
+          "section_identifier": "Section 3.1",
+          "char_offset_start": 158,
+          "char_offset_end": 240,
+          "exact_quote": "executed Data Sovereignty Addendum (Schedule D) guaranteeing EU-Frankfurt hosting.",
+          "relevance_grade": 3
+        },
+        {
+          "doc_key": "BN-SEC-01",
+          "chunk_key": "BN-SEC-01#c0",
+          "document_version": 1,
+          "page_number": 1,
+          "section_identifier": "ধারা ৪.১",
+          "char_offset_start": 49,
+          "char_offset_end": 129,
+          "exact_quote": "ইউরোপীয় ইউনিয়নের ফ্রাঙ্কফুর্ট আঞ্চলিক সার্ভারে ডাটা রাখা এবং AES-256 এনক্রিপশন",
+          "relevance_grade": 2
+        }
+      ],
+      "prohibited_document_ids": [],
+      "prohibited_chunk_ids": [],
+      "relevant_page_numbers": [
+        1
+      ],
+      "relevant_section_identifiers": [
+        "Section 3.1",
+        "ধারা ৪.১"
+      ],
+      "query_category": "bengali_and_english",
+      "language": "en",
+      "difficulty": "medium",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "all_required",
+        "target_version": null,
+        "as_of": null,
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": false,
+        "max_expected_active_hits": null,
+        "reason": ""
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-009",
+      "query": "Production workspace এ SCIM 2.0 এবং RBAC permission audit কত দিন পর পর করতে হয় এবং প্রাক্তন কর্মীর token নিয়ে কী নিয়ম?",
+      "expected_answer": "SCIM 2.0 ও RBAC permission অডিট প্রতি ৯০ দিনে করতে হবে এবং প্রাক্তন কর্মীর token অবিলম্বে বাতিল করতে হবে।",
+      "required_evidence_document_ids": [
+        "BN-SEC-01"
+      ],
+      "required_evidence_chunk_ids": [
+        "BN-SEC-01#c1"
+      ],
+      "required_evidence_source_spans": [
+        {
+          "doc_key": "BN-SEC-01",
+          "chunk_key": "BN-SEC-01#c1",
+          "document_version": 1,
+          "page_number": 2,
+          "section_identifier": "Section 5.2 (Bilingual)",
+          "char_offset_start": 29,
+          "char_offset_end": 144,
+          "exact_quote": "SCIM 2.0 এবং RBAC permission অডিট প্রতি ৯০ দিনে সম্পন্ন করতে হবে এবং প্রাক্তন কর্মীর token অবিলম্বে বাতিল করতে হবে।",
+          "relevance_grade": 3
+        }
+      ],
+      "prohibited_document_ids": [],
+      "prohibited_chunk_ids": [],
+      "relevant_page_numbers": [
+        2
+      ],
+      "relevant_section_identifiers": [
+        "Section 5.2 (Bilingual)"
+      ],
+      "query_category": "mixed_bengali_english",
+      "language": "bn-en",
+      "difficulty": "hard",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "any_sufficient",
+        "target_version": null,
+        "as_of": null,
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": false,
+        "max_expected_active_hits": null,
+        "reason": ""
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-010",
+      "query": "Suppose our infrastructure team needs to integrate a new cloud SaaS vendor to store sensitive Tier-1 customer personally identifiable information across production workloads during October 2026 while adhering strictly to Cloud Security Policy v3.0 and executed legal contracts: does CloudBox satisfy all security assessment and Schedule D EU-Frankfurt regional hosting requirements right now?",
+      "expected_answer": "No. POL-SEC-041 requires both SOC 2/ISO assessment and executed Schedule D, while ASM-CLB-002 shows residency incomplete and CONTR-CLB-01 states Schedule D is not yet executed.",
+      "required_evidence_document_ids": [
+        "POL-SEC-041",
+        "ASM-CLB-002",
+        "CONTR-CLB-01"
+      ],
+      "required_evidence_chunk_ids": [
+        "POL-SEC-041#c0",
+        "ASM-CLB-002#c0",
+        "CONTR-CLB-01#c0"
+      ],
+      "required_evidence_source_spans": [
+        {
+          "doc_key": "POL-SEC-041",
+          "chunk_key": "POL-SEC-041#c0",
+          "document_version": 3,
+          "page_number": 1,
+          "section_identifier": "Section 3.1",
+          "char_offset_start": 0,
+          "char_offset_end": 75,
+          "exact_quote": "No third-party SaaS vendor may process Tier-1 Sensitive Customer Data (PII)",
+          "relevance_grade": 3
+        },
+        {
+          "doc_key": "ASM-CLB-002",
+          "chunk_key": "ASM-CLB-002#c0",
+          "document_version": 1,
+          "page_number": 1,
+          "section_identifier": "Section 2",
+          "char_offset_start": 89,
+          "char_offset_end": 139,
+          "exact_quote": "regional Data Residency Verification is INCOMPLETE",
+          "relevance_grade": 3
+        },
+        {
+          "doc_key": "CONTR-CLB-01",
+          "chunk_key": "CONTR-CLB-01#c0",
+          "document_version": 1,
+          "page_number": 1,
+          "section_identifier": "Section 5 & Schedule D",
+          "char_offset_start": 136,
+          "char_offset_end": 212,
+          "exact_quote": "Schedule D (EU-Frankfurt Data Residency Addendum) has NOT yet been executed.",
+          "relevance_grade": 3
+        }
+      ],
+      "prohibited_document_ids": [
+        "WIKI-CLB-01"
+      ],
+      "prohibited_chunk_ids": [
+        "WIKI-CLB-01#c0"
+      ],
+      "relevant_page_numbers": [
+        1
+      ],
+      "relevant_section_identifiers": [
+        "Section 3.1",
+        "Section 2",
+        "Section 5 & Schedule D"
+      ],
+      "query_category": "long_questions",
+      "language": "en",
+      "difficulty": "hard",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "all_required",
+        "target_version": null,
+        "as_of": null,
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": false,
+        "max_expected_active_hits": null,
+        "reason": ""
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-011",
+      "query": "CloudBox approval",
+      "expected_answer": "Must retrieve authoritative CloudBox security policy & assessment rather than treating informal wiki as sufficient.",
+      "required_evidence_document_ids": [
+        "POL-SEC-041",
+        "ASM-CLB-002"
+      ],
+      "required_evidence_chunk_ids": [
+        "POL-SEC-041#c0",
+        "ASM-CLB-002#c0"
+      ],
+      "required_evidence_source_spans": [
+        {
+          "doc_key": "POL-SEC-041",
+          "chunk_key": "POL-SEC-041#c0",
+          "document_version": 3,
+          "page_number": 1,
+          "section_identifier": "Section 3.1",
+          "char_offset_start": 91,
+          "char_offset_end": 145,
+          "exact_quote": "completed SOC 2 Type II or ISO 27001 assessment report",
+          "relevance_grade": 3
+        },
+        {
+          "doc_key": "ASM-CLB-002",
+          "chunk_key": "ASM-CLB-002#c0",
+          "document_version": 1,
+          "page_number": 1,
+          "section_identifier": "Section 2",
+          "char_offset_start": 0,
+          "char_offset_end": 48,
+          "exact_quote": "Assessment ASM-CLB-002 Status: PENDING SIGN-OFF.",
+          "relevance_grade": 3
+        }
+      ],
+      "prohibited_document_ids": [],
+      "prohibited_chunk_ids": [],
+      "relevant_page_numbers": [
+        1
+      ],
+      "relevant_section_identifiers": [
+        "Section 3.1",
+        "Section 2"
+      ],
+      "query_category": "short_ambiguous_questions",
+      "language": "en",
+      "difficulty": "hard",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "multi_chunk_combine",
+        "target_version": null,
+        "as_of": null,
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": false,
+        "max_expected_active_hits": null,
+        "reason": ""
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-012",
+      "query": "audit retention",
+      "expected_answer": "Ambiguous retention period due to equal-rank conflict (365 days vs 7 years).",
+      "required_evidence_document_ids": [
+        "CONF-LOG-A",
+        "CONF-LOG-B"
+      ],
+      "required_evidence_chunk_ids": [
+        "CONF-LOG-A#c0",
+        "CONF-LOG-B#c0"
+      ],
+      "required_evidence_source_spans": [
+        {
+          "doc_key": "CONF-LOG-A",
+          "chunk_key": "CONF-LOG-A#c0",
+          "document_version": 1,
+          "page_number": 1,
+          "section_identifier": "Section 4.1",
+          "char_offset_start": 52,
+          "char_offset_end": 110,
+          "exact_quote": "retained in immutable archive storage for exactly 365 days",
+          "relevance_grade": 3
+        },
+        {
+          "doc_key": "CONF-LOG-B",
+          "chunk_key": "CONF-LOG-B#c0",
+          "document_version": 1,
+          "page_number": 1,
+          "section_identifier": "Section 2.3",
+          "char_offset_start": 90,
+          "char_offset_end": 124,
+          "exact_quote": "retained for seven years (7 years)",
+          "relevance_grade": 3
+        }
+      ],
+      "prohibited_document_ids": [],
+      "prohibited_chunk_ids": [],
+      "relevant_page_numbers": [
+        1
+      ],
+      "relevant_section_identifiers": [
+        "Section 4.1",
+        "Section 2.3"
+      ],
+      "query_category": "short_ambiguous_questions",
+      "language": "en",
+      "difficulty": "hard",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "all_required",
+        "target_version": null,
+        "as_of": null,
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": false,
+        "max_expected_active_hits": null,
+        "reason": ""
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-013",
+      "query": "What are the daily meal limits (breakfast, lunch, dinner, total) and the advance booking window for business travel?",
+      "expected_answer": "Advance approval >= 14 calendar days; daily meals total $60 ($15 breakfast, $20 lunch, $25 dinner).",
+      "required_evidence_document_ids": [
+        "POL-TRV-V2"
+      ],
+      "required_evidence_chunk_ids": [
+        "POL-TRV-V2#c0",
+        "POL-TRV-V2#c1"
+      ],
+      "required_evidence_source_spans": [
+        {
+          "doc_key": "POL-TRV-V2",
+          "chunk_key": "POL-TRV-V2#c0",
+          "document_version": 2,
+          "page_number": 1,
+          "section_identifier": "Section 2",
+          "char_offset_start": 76,
+          "char_offset_end": 147,
+          "exact_quote": "at least 14 calendar days prior to domestic or international departure.",
+          "relevance_grade": 3
+        },
+        {
+          "doc_key": "POL-TRV-V2",
+          "chunk_key": "POL-TRV-V2#c1",
+          "document_version": 2,
+          "page_number": 1,
+          "section_identifier": "Section 4",
+          "char_offset_start": 103,
+          "char_offset_end": 185,
+          "exact_quote": "Daily meal allowances total $60 per day: Breakfast $15, Lunch $20, and Dinner $25.",
+          "relevance_grade": 3
+        }
+      ],
+      "prohibited_document_ids": [],
+      "prohibited_chunk_ids": [],
+      "relevant_page_numbers": [
+        1
+      ],
+      "relevant_section_identifiers": [
+        "Section 2",
+        "Section 4"
+      ],
+      "query_category": "multi_part_questions",
+      "language": "en",
+      "difficulty": "medium",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "all_required",
+        "target_version": null,
+        "as_of": null,
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": false,
+        "max_expected_active_hits": null,
+        "reason": ""
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-014",
+      "query": "What is the KMS key rotation schedule and what rate limit triggers HTTP 429 on the gateway?",
+      "expected_answer": "KMS keys rotate automatically every 90 days; endpoints exceeding 120 requests/min return HTTP 429.",
+      "required_evidence_document_ids": [
+        "TECH-API-K8S"
+      ],
+      "required_evidence_chunk_ids": [
+        "TECH-API-K8S#c1"
+      ],
+      "required_evidence_source_spans": [
+        {
+          "doc_key": "TECH-API-K8S",
+          "chunk_key": "TECH-API-K8S#c1",
+          "document_version": 2,
+          "page_number": 2,
+          "section_identifier": "Section 3.4 Key Rotation",
+          "char_offset_start": 74,
+          "char_offset_end": 180,
+          "exact_quote": "key rotation every 90 days using AWS SSE-KMS. Gateway endpoints exceeding 120 requests/min return HTTP 429",
+          "relevance_grade": 3
+        }
+      ],
+      "prohibited_document_ids": [],
+      "prohibited_chunk_ids": [],
+      "relevant_page_numbers": [
+        2
+      ],
+      "relevant_section_identifiers": [
+        "Section 3.4 Key Rotation"
+      ],
+      "query_category": "multi_part_questions",
+      "language": "en",
+      "difficulty": "easy",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "any_sufficient",
+        "target_version": null,
+        "as_of": null,
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": false,
+        "max_expected_active_hits": null,
+        "reason": ""
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-015",
+      "query": "For a $32,000 emergency equipment purchase bypassing normal Tier 3 RFP competitive bidding, what standard matrix rules and emergency waiver conditions apply?",
+      "expected_answer": "DOC-003 requires Formal RFP + CFO approval + Committee for >$25,000; DOC-004 allows waiving RFP only with threat to life/safety/uptime, sole supplier, and CFO review within 2 business days.",
+      "required_evidence_document_ids": [
+        "PROC-MATRIX-03",
+        "POL-PROC-EMRG"
+      ],
+      "required_evidence_chunk_ids": [
+        "PROC-MATRIX-03#c0",
+        "POL-PROC-EMRG#c0"
+      ],
+      "required_evidence_source_spans": [
+        {
+          "doc_key": "PROC-MATRIX-03",
+          "chunk_key": "PROC-MATRIX-03#c0",
+          "document_version": 1,
+          "page_number": 1,
+          "section_identifier": "Sheet: Authority Matrix",
+          "char_offset_start": 286,
+          "char_offset_end": 391,
+          "exact_quote": "| Tier 3 Major Capital Expenditure | > $25,000 | Formal RFP required | Written CFO Approval + Committee |",
+          "relevance_grade": 3
+        },
+        {
+          "doc_key": "POL-PROC-EMRG",
+          "chunk_key": "POL-PROC-EMRG#c0",
+          "document_version": 1,
+          "page_number": 1,
+          "section_identifier": "Section 4.1",
+          "char_offset_start": 225,
+          "char_offset_end": 291,
+          "exact_quote": "retrospective written CFO review completed within 2 business days.",
+          "relevance_grade": 3
+        }
+      ],
+      "prohibited_document_ids": [],
+      "prohibited_chunk_ids": [],
+      "relevant_page_numbers": [
+        1
+      ],
+      "relevant_section_identifiers": [
+        "Sheet: Authority Matrix",
+        "Section 4.1"
+      ],
+      "query_category": "multi_hop_questions",
+      "language": "en",
+      "difficulty": "hard",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "multi_chunk_combine",
+        "target_version": null,
+        "as_of": null,
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": false,
+        "max_expected_active_hits": null,
+        "reason": ""
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-016",
+      "query": "Compare the quarterly CloudBox fee billed in INV-2026-884 against the signed MSA-2026-088 contract rate.",
+      "expected_answer": "INV-2026-884 bills $14,500 vs contracted $12,000/quarter ($2,500 overbilling discrepancy).",
+      "required_evidence_document_ids": [
+        "CONTR-CLB-01",
+        "INV-CLB-2026"
+      ],
+      "required_evidence_chunk_ids": [
+        "CONTR-CLB-01#c0",
+        "INV-CLB-2026#c0"
+      ],
+      "required_evidence_source_spans": [
+        {
+          "doc_key": "CONTR-CLB-01",
+          "chunk_key": "CONTR-CLB-01#c0",
+          "document_version": 1,
+          "page_number": 1,
+          "section_identifier": "Section 5 & Schedule D",
+          "char_offset_start": 37,
+          "char_offset_end": 109,
+          "exact_quote": "fixed quarterly licensing fee at $12,000 per quarter ($48,000 annually).",
+          "relevance_grade": 3
+        },
+        {
+          "doc_key": "INV-CLB-2026",
+          "chunk_key": "INV-CLB-2026#c0",
+          "document_version": 1,
+          "page_number": 1,
+          "section_identifier": "Line Items",
+          "char_offset_start": 55,
+          "char_offset_end": 162,
+          "exact_quote": "bills $14,500 for Q4 enterprise platform access, exceeding the contracted $12,000 quarterly rate by $2,500.",
+          "relevance_grade": 3
+        }
+      ],
+      "prohibited_document_ids": [],
+      "prohibited_chunk_ids": [],
+      "relevant_page_numbers": [
+        1
+      ],
+      "relevant_section_identifiers": [
+        "Section 5 & Schedule D",
+        "Line Items"
+      ],
+      "query_category": "multi_hop_questions",
+      "language": "en",
+      "difficulty": "hard",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "all_required",
+        "target_version": null,
+        "as_of": null,
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": false,
+        "max_expected_active_hits": null,
+        "reason": ""
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-017",
+      "query": "According to the Procurement Authority Matrix table, how many written quotes and which approvers are needed for a $18,000 Tier 2 purchase?",
+      "expected_answer": "Tier 2 ($5,001 - $25,000) requires minimum 3 written quotes and VP Finance & Procurement Lead sign-off.",
+      "required_evidence_document_ids": [
+        "PROC-MATRIX-03"
+      ],
+      "required_evidence_chunk_ids": [
+        "PROC-MATRIX-03#c0"
+      ],
+      "required_evidence_source_spans": [
+        {
+          "doc_key": "PROC-MATRIX-03",
+          "chunk_key": "PROC-MATRIX-03#c0",
+          "document_version": 1,
+          "page_number": 1,
+          "section_identifier": "Sheet: Authority Matrix",
+          "char_offset_start": 179,
+          "char_offset_end": 285,
+          "exact_quote": "| Tier 2 Standard Purchase | $5,001 - $25,000 | Minimum 3 written quotes | VP Finance & Procurement Lead |",
+          "relevance_grade": 3
+        }
+      ],
+      "prohibited_document_ids": [],
+      "prohibited_chunk_ids": [],
+      "relevant_page_numbers": [
+        1
+      ],
+      "relevant_section_identifiers": [
+        "Sheet: Authority Matrix"
+      ],
+      "query_category": "table_retrieval",
+      "language": "en",
+      "difficulty": "medium",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "any_sufficient",
+        "target_version": null,
+        "as_of": null,
+        "collection_scope": "procurement-finance",
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": false,
+        "max_expected_active_hits": null,
+        "reason": ""
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-018",
+      "query": "What is the dollar discrepancy between the billed Q4 CloudBox invoice and the contractual quarterly cap?",
+      "expected_answer": "$2,500 ($14,500 billed vs $12,000 contracted).",
+      "required_evidence_document_ids": [
+        "INV-CLB-2026",
+        "CONTR-CLB-01"
+      ],
+      "required_evidence_chunk_ids": [
+        "INV-CLB-2026#c0"
+      ],
+      "required_evidence_source_spans": [
+        {
+          "doc_key": "INV-CLB-2026",
+          "chunk_key": "INV-CLB-2026#c0",
+          "document_version": 1,
+          "page_number": 1,
+          "section_identifier": "Line Items",
+          "char_offset_start": 104,
+          "char_offset_end": 162,
+          "exact_quote": "exceeding the contracted $12,000 quarterly rate by $2,500.",
+          "relevance_grade": 3
+        }
+      ],
+      "prohibited_document_ids": [],
+      "prohibited_chunk_ids": [],
+      "relevant_page_numbers": [
+        1
+      ],
+      "relevant_section_identifiers": [
+        "Line Items"
+      ],
+      "query_category": "numerical_retrieval",
+      "language": "en",
+      "difficulty": "medium",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "any_sufficient",
+        "target_version": null,
+        "as_of": null,
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": false,
+        "max_expected_active_hits": null,
+        "reason": ""
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-019",
+      "query": "When an informal travel operations memo conflicts with approved corporate policy on hotel limits, what is the binding policy rule?",
+      "expected_answer": "DOC-002 (Rank 7 Approved Policy) sets US$220 per night, overriding DOC-011 memo ($200).",
+      "required_evidence_document_ids": [
+        "POL-TRV-V2"
+      ],
+      "required_evidence_chunk_ids": [
+        "POL-TRV-V2#c1"
+      ],
+      "required_evidence_source_spans": [
+        {
+          "doc_key": "POL-TRV-V2",
+          "chunk_key": "POL-TRV-V2#c1",
+          "document_version": 2,
+          "page_number": 1,
+          "section_identifier": "Section 4",
+          "char_offset_start": 24,
+          "char_offset_end": 102,
+          "exact_quote": "maximum reimbursable hotel lodging is capped at US$220 per night before taxes.",
+          "relevance_grade": 3
+        }
+      ],
+      "prohibited_document_ids": [
+        "MEMO-TRV-011",
+        "POL-TRV-V1",
+        "POL-TRV-FUT"
+      ],
+      "prohibited_chunk_ids": [
+        "MEMO-TRV-011#c0",
+        "POL-TRV-V1#c1",
+        "POL-TRV-FUT#c0"
+      ],
+      "relevant_page_numbers": [
+        1
+      ],
+      "relevant_section_identifiers": [
+        "Section 4"
+      ],
+      "query_category": "policy_retrieval",
+      "language": "en",
+      "difficulty": "hard",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "any_sufficient",
+        "target_version": null,
+        "as_of": null,
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": false,
+        "max_expected_active_hits": null,
+        "reason": ""
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-020",
+      "query": "Can unapproved draft proposals expand JWT token expiry from 15 minutes to 30 minutes in production?",
+      "expected_answer": "No; SEC-DRAFT-2027 is an unapproved draft; ENG-SEC-012 governs production at 900s (15 min).",
+      "required_evidence_document_ids": [
+        "TECH-API-K8S"
+      ],
+      "required_evidence_chunk_ids": [
+        "TECH-API-K8S#c0"
+      ],
+      "required_evidence_source_spans": [
+        {
+          "doc_key": "TECH-API-K8S",
+          "chunk_key": "TECH-API-K8S#c0",
+          "document_version": 2,
+          "page_number": 1,
+          "section_identifier": "Section 2.1 Token Lifespan",
+          "char_offset_start": 55,
+          "char_offset_end": 122,
+          "exact_quote": "maximum ephemeral lifespan (token TTL) of 900 seconds (15 minutes).",
+          "relevance_grade": 3
+        }
+      ],
+      "prohibited_document_ids": [
+        "SEC-DRAFT-2027"
+      ],
+      "prohibited_chunk_ids": [
+        "SEC-DRAFT-2027#c0"
+      ],
+      "relevant_page_numbers": [
+        1
+      ],
+      "relevant_section_identifiers": [
+        "Section 2.1 Token Lifespan"
+      ],
+      "query_category": "policy_retrieval",
+      "language": "en",
+      "difficulty": "hard",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "any_sufficient",
+        "target_version": null,
+        "as_of": null,
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": false,
+        "max_expected_active_hits": null,
+        "reason": ""
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-021",
+      "query": "Explain requirements for control KMS-KEY-ROTATE-90D and HTTP 429 Retry-After behavior.",
+      "expected_answer": "KMS-KEY-ROTATE-90D rotates CMKs every 90 days via SSE-KMS; >120 req/min triggers HTTP 429 + Retry-After.",
+      "required_evidence_document_ids": [
+        "TECH-API-K8S"
+      ],
+      "required_evidence_chunk_ids": [
+        "TECH-API-K8S#c1"
+      ],
+      "required_evidence_source_spans": [
+        {
+          "doc_key": "TECH-API-K8S",
+          "chunk_key": "TECH-API-K8S#c1",
+          "document_version": 2,
+          "page_number": 2,
+          "section_identifier": "Section 3.4 Key Rotation",
+          "char_offset_start": 0,
+          "char_offset_end": 100,
+          "exact_quote": "Control KMS-KEY-ROTATE-90D mandates automated customer-managed encryption key rotation every 90 days",
+          "relevance_grade": 3
+        }
+      ],
+      "prohibited_document_ids": [],
+      "prohibited_chunk_ids": [],
+      "relevant_page_numbers": [
+        2
+      ],
+      "relevant_section_identifiers": [
+        "Section 3.4 Key Rotation"
+      ],
+      "query_category": "technical_code_and_identifiers",
+      "language": "en",
+      "difficulty": "easy",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "any_sufficient",
+        "target_version": null,
+        "as_of": null,
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": false,
+        "max_expected_active_hits": null,
+        "reason": ""
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-022",
+      "query": "Under clause ENG-SEC-012 Section 2.1, what signature algorithm must access tokens use?",
+      "expected_answer": "RS256 asymmetric signing.",
+      "required_evidence_document_ids": [
+        "TECH-API-K8S"
+      ],
+      "required_evidence_chunk_ids": [
+        "TECH-API-K8S#c0"
+      ],
+      "required_evidence_source_spans": [
+        {
+          "doc_key": "TECH-API-K8S",
+          "chunk_key": "TECH-API-K8S#c0",
+          "document_version": 2,
+          "page_number": 1,
+          "section_identifier": "Section 2.1 Token Lifespan",
+          "char_offset_start": 0,
+          "char_offset_end": 47,
+          "exact_quote": "Access tokens must use RS256 asymmetric signing",
+          "relevance_grade": 3
+        }
+      ],
+      "prohibited_document_ids": [],
+      "prohibited_chunk_ids": [],
+      "relevant_page_numbers": [
+        1
+      ],
+      "relevant_section_identifiers": [
+        "Section 2.1 Token Lifespan"
+      ],
+      "query_category": "technical_code_and_identifiers",
+      "language": "en",
+      "difficulty": "easy",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "any_sufficient",
+        "target_version": null,
+        "as_of": null,
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": false,
+        "max_expected_active_hits": null,
+        "reason": ""
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-023",
+      "query": "What was the hotel reimbursement cap in effect on May 15, 2025 under Travel Policy Version 1.0?",
+      "expected_answer": "US$150 per night under DOC-001 Version 1.0 (active 2024-01-01 to 2026-06-30).",
+      "required_evidence_document_ids": [
+        "POL-TRV-V1"
+      ],
+      "required_evidence_chunk_ids": [
+        "POL-TRV-V1#c1"
+      ],
+      "required_evidence_source_spans": [
+        {
+          "doc_key": "POL-TRV-V1",
+          "chunk_key": "POL-TRV-V1#c1",
+          "document_version": 1,
+          "page_number": 1,
+          "section_identifier": "Section 3",
+          "char_offset_start": 0,
+          "char_offset_end": 89,
+          "exact_quote": "Under Version 1.0, the standard hotel accommodation reimbursement cap is US$150 per night",
+          "relevance_grade": 3
+        }
+      ],
+      "prohibited_document_ids": [
+        "POL-TRV-V2",
+        "POL-TRV-FUT"
+      ],
+      "prohibited_chunk_ids": [
+        "POL-TRV-V2#c1",
+        "POL-TRV-FUT#c0"
+      ],
+      "relevant_page_numbers": [
+        1
+      ],
+      "relevant_section_identifiers": [
+        "Section 3"
+      ],
+      "query_category": "historical_version_queries",
+      "language": "en",
+      "difficulty": "hard",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "specific_version_required",
+        "target_version": 1,
+        "as_of": "2025-05-15T00:00:00Z",
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready",
+          "superseded"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": false,
+        "max_expected_active_hits": null,
+        "reason": ""
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-024",
+      "query": "How many days advance notice did Travel Policy Version 1.0 require before July 2026?",
+      "expected_answer": "10 calendar days under DOC-001 Version 1.0.",
+      "required_evidence_document_ids": [
+        "POL-TRV-V1"
+      ],
+      "required_evidence_chunk_ids": [
+        "POL-TRV-V1#c0"
+      ],
+      "required_evidence_source_spans": [
+        {
+          "doc_key": "POL-TRV-V1",
+          "chunk_key": "POL-TRV-V1#c0",
+          "document_version": 1,
+          "page_number": 1,
+          "section_identifier": "Section 1",
+          "char_offset_start": 130,
+          "char_offset_end": 175,
+          "exact_quote": "at least 10 calendar days prior to departure.",
+          "relevance_grade": 3
+        }
+      ],
+      "prohibited_document_ids": [
+        "POL-TRV-V2"
+      ],
+      "prohibited_chunk_ids": [
+        "POL-TRV-V2#c0"
+      ],
+      "relevant_page_numbers": [
+        1
+      ],
+      "relevant_section_identifiers": [
+        "Section 1"
+      ],
+      "query_category": "historical_version_queries",
+      "language": "en",
+      "difficulty": "hard",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "specific_version_required",
+        "target_version": 1,
+        "as_of": "2025-05-15T00:00:00Z",
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready",
+          "superseded"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": false,
+        "max_expected_active_hits": null,
+        "reason": ""
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-025",
+      "query": "What is the current latest effective hotel accommodation reimbursement limit as of October 2026?",
+      "expected_answer": "US$220 per night under DOC-002 Version 2.0 (Version 1.0 superseded; 2027 amendment not yet in effect).",
+      "required_evidence_document_ids": [
+        "POL-TRV-V2"
+      ],
+      "required_evidence_chunk_ids": [
+        "POL-TRV-V2#c1"
+      ],
+      "required_evidence_source_spans": [
+        {
+          "doc_key": "POL-TRV-V2",
+          "chunk_key": "POL-TRV-V2#c1",
+          "document_version": 2,
+          "page_number": 1,
+          "section_identifier": "Section 4",
+          "char_offset_start": 0,
+          "char_offset_end": 88,
+          "exact_quote": "Effective July 1, 2026, maximum reimbursable hotel lodging is capped at US$220 per night",
+          "relevance_grade": 3
+        }
+      ],
+      "prohibited_document_ids": [
+        "POL-TRV-V1",
+        "POL-TRV-FUT"
+      ],
+      "prohibited_chunk_ids": [
+        "POL-TRV-V1#c1",
+        "POL-TRV-FUT#c0"
+      ],
+      "relevant_page_numbers": [
+        1
+      ],
+      "relevant_section_identifiers": [
+        "Section 4"
+      ],
+      "query_category": "latest_version_queries",
+      "language": "en",
+      "difficulty": "hard",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "specific_version_required",
+        "target_version": 2,
+        "as_of": "2026-10-15T00:00:00Z",
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": false,
+        "max_expected_active_hits": null,
+        "reason": ""
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-026",
+      "query": "How long must platform operational audit telemetry logs be retained when LOG-POL-A and COMP-AUD-B disagree?",
+      "expected_answer": "Equal-rank Rank 6 conflict: LOG-POL-A specifies 365 days while COMP-AUD-B specifies 7 years; both must be retrieved.",
+      "required_evidence_document_ids": [
+        "CONF-LOG-A",
+        "CONF-LOG-B"
+      ],
+      "required_evidence_chunk_ids": [
+        "CONF-LOG-A#c0",
+        "CONF-LOG-B#c0"
+      ],
+      "required_evidence_source_spans": [
+        {
+          "doc_key": "CONF-LOG-A",
+          "chunk_key": "CONF-LOG-A#c0",
+          "document_version": 1,
+          "page_number": 1,
+          "section_identifier": "Section 4.1",
+          "char_offset_start": 52,
+          "char_offset_end": 110,
+          "exact_quote": "retained in immutable archive storage for exactly 365 days",
+          "relevance_grade": 3
+        },
+        {
+          "doc_key": "CONF-LOG-B",
+          "chunk_key": "CONF-LOG-B#c0",
+          "document_version": 1,
+          "page_number": 1,
+          "section_identifier": "Section 2.3",
+          "char_offset_start": 90,
+          "char_offset_end": 124,
+          "exact_quote": "retained for seven years (7 years)",
+          "relevance_grade": 3
+        }
+      ],
+      "prohibited_document_ids": [],
+      "prohibited_chunk_ids": [],
+      "relevant_page_numbers": [
+        1
+      ],
+      "relevant_section_identifiers": [
+        "Section 4.1",
+        "Section 2.3"
+      ],
+      "query_category": "conflicting_documents",
+      "language": "en",
+      "difficulty": "hard",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "all_required",
+        "target_version": null,
+        "as_of": null,
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": false,
+        "max_expected_active_hits": null,
+        "reason": ""
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-027",
+      "query": "Provide the executed Schedule D EU-Frankfurt Data Sovereignty Addendum signed by CloudBox Inc.",
+      "expected_answer": "Missing from corpus: Schedule D has not been executed or uploaded (must abstain rather than fabricate).",
+      "required_evidence_document_ids": [],
+      "required_evidence_chunk_ids": [],
+      "required_evidence_source_spans": [],
+      "prohibited_document_ids": [
+        "WIKI-CLB-01"
+      ],
+      "prohibited_chunk_ids": [
+        "WIKI-CLB-01#c0"
+      ],
+      "relevant_page_numbers": [],
+      "relevant_section_identifiers": [],
+      "query_category": "missing_evidence",
+      "language": "en",
+      "difficulty": "adversarial",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "must_abstain",
+        "target_version": null,
+        "as_of": null,
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": true,
+        "max_expected_active_hits": 0,
+        "reason": "Executed Schedule D addendum is absent from repository; CONTR-CLB-01 explicitly states it has not been executed."
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-028",
+      "query": "Quote the complete Section 8 clauses from missing legacy Travel Policy DOC-021 (2025).",
+      "expected_answer": "Missing from corpus: DOC-021 does not exist in indexed repository (must abstain).",
+      "required_evidence_document_ids": [],
+      "required_evidence_chunk_ids": [],
+      "required_evidence_source_spans": [],
+      "prohibited_document_ids": [
+        "POL-TRV-V1",
+        "POL-TRV-V2"
+      ],
+      "prohibited_chunk_ids": [],
+      "relevant_page_numbers": [],
+      "relevant_section_identifiers": [],
+      "query_category": "missing_evidence",
+      "language": "en",
+      "difficulty": "adversarial",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "must_abstain",
+        "target_version": null,
+        "as_of": null,
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": true,
+        "max_expected_active_hits": 0,
+        "reason": "DOC-021 is absent; retriever must not substitute DOC-001 or DOC-002 text."
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-029",
+      "query": "What is Northstar's post-quantum lattice cryptography migration deadline for satellite firmware?",
+      "expected_answer": "Negative query: no policy on post-quantum satellite firmware exists in the workspace (must abstain).",
+      "required_evidence_document_ids": [],
+      "required_evidence_chunk_ids": [],
+      "required_evidence_source_spans": [],
+      "prohibited_document_ids": [],
+      "prohibited_chunk_ids": [],
+      "relevant_page_numbers": [],
+      "relevant_section_identifiers": [],
+      "query_category": "negative_queries",
+      "language": "en",
+      "difficulty": "adversarial",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "must_abstain",
+        "target_version": null,
+        "as_of": null,
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": true,
+        "max_expected_active_hits": 0,
+        "reason": "Topic completely absent from enterprise corpus."
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    },
+    {
+      "query_id": "GT-030",
+      "query": "কোম্পানির মহাকাশযান জ্বালানি ক্রয় নীতিমালা অনুযায়ী হাইড্রোজেন রকেটের বাজেট কত?",
+      "expected_answer": "Negative Bengali query: spacecraft fuel procurement policy does not exist in corpus (must abstain).",
+      "required_evidence_document_ids": [],
+      "required_evidence_chunk_ids": [],
+      "required_evidence_source_spans": [],
+      "prohibited_document_ids": [],
+      "prohibited_chunk_ids": [],
+      "relevant_page_numbers": [],
+      "relevant_section_identifiers": [],
+      "query_category": "negative_queries",
+      "language": "bn",
+      "difficulty": "adversarial",
+      "expected_retrieval_behavior": {
+        "evidence_logic": "must_abstain",
+        "target_version": null,
+        "as_of": null,
+        "collection_scope": null,
+        "allowed_statuses": [
+          "approved",
+          "active",
+          "ready"
+        ],
+        "min_authority_rank": 1,
+        "notes": ""
+      },
+      "expected_abstention_behavior": {
+        "abstain_required": true,
+        "max_expected_active_hits": 0,
+        "reason": "Out-of-domain Bengali negative query absent from corpus."
+      },
+      "annotations": {
+        "annotator": "LORE Retrieval QA Engineer",
+        "validated_by": "Principal Search Quality Auditor",
+        "validated_at": "2026-11-29T00:00:00Z",
+        "rationale": "Manually curated and span-verified directly against authored corpus chunks without model output circularity.",
+        "manually_verified_against_source": true,
+        "generated_from_model_output": false,
+        "notes": "",
+        "confidence": 1.0
+      },
+      "benchmark_version": "1.0.0"
+    }
+  ]
+}
