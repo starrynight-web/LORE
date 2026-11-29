@@ -52,6 +52,9 @@ EXPERIMENT_ORDER: List[str] = [
     "hybrid_contextual",
     "hybrid_metadata_filter",
     "hybrid_graph_expansion",
+    # v2 experiments — Hybrid Engine upgrade
+    "hybrid_rrf_weighted",
+    "hybrid_exact_match",
 ]
 
 
@@ -63,14 +66,22 @@ class ExperimentConfig:
     candidate_pool: int = 40
     rrf_k: float = 60.0
     linear_vec_weight: float = 0.5
+    # v2: per-experiment dense/lexical weighting for weighted RRF and hybrid modes
+    dense_weight: float = 1.0
+    lexical_weight: float = 1.0
     use_vector: bool = True
     use_lexical: bool = True
     use_rrf: bool = False
+    use_weighted_rrf: bool = False
     use_reranker: bool = False
     use_contextual_chunks: bool = False
     use_metadata_filter: bool = False
     use_graph_expansion: bool = False
     use_existing_lore_service: bool = False
+    # v2: enable the exact identifier/code/phrase match branch
+    use_exact_match: bool = False
+    # v2: search_mode passed through to HybridRetrievalService when use_existing_lore_service=True
+    search_mode: str = "hybrid_rrf"
     exclude_statuses: Tuple[str, ...] = (
         "draft",
         "quarantined",
@@ -186,6 +197,45 @@ def get_baseline_configs(top_k: int = 20) -> Dict[str, ExperimentConfig]:
             use_contextual_chunks=True,
             use_metadata_filter=True,
             use_graph_expansion=True,
+        ),
+        # ---- v2 Hybrid Engine experiments ----
+        "hybrid_rrf_weighted": ExperimentConfig(
+            name="hybrid_rrf_weighted",
+            description=(
+                "Contextual hybrid + Weighted RRF (k=60) using query-type strategy weights: "
+                "EXACT_IDENTIFIER/NUMERICAL queries boost lexical (lex_w=1.35, dense_w=0.90); "
+                "SEMANTIC/COMPARATIVE queries boost dense (dense_w=1.15, lex_w=1.00). "
+                "Uses per-query dynamic weighting evaluated by QueryUnderstandingService."
+            ),
+            top_k=top_k,
+            candidate_pool=max(top_k * 2, 40),
+            use_vector=True,
+            use_lexical=True,
+            use_rrf=True,
+            use_weighted_rrf=True,
+            use_reranker=True,
+            use_contextual_chunks=True,
+            use_metadata_filter=True,
+            dense_weight=1.0,
+            lexical_weight=1.0,
+        ),
+        "hybrid_exact_match": ExperimentConfig(
+            name="hybrid_exact_match",
+            description=(
+                "Contextual hybrid + Weighted RRF + Reranker + exact identifier/code/phrase match branch. "
+                "Activated for EXACT_IDENTIFIER, NUMERICAL, TECHNICAL_CODE queries. "
+                "Three-way RRF fusion: dense + lexical + exact (k=60)."
+            ),
+            top_k=top_k,
+            candidate_pool=max(top_k * 2, 40),
+            use_vector=True,
+            use_lexical=True,
+            use_rrf=True,
+            use_weighted_rrf=True,
+            use_reranker=True,
+            use_contextual_chunks=True,
+            use_metadata_filter=True,
+            use_exact_match=True,
         ),
     }
 
@@ -692,42 +742,86 @@ class IsolatedCorpusEnvironment:
         )
 
 
+def _bm25_search_eval_table(
+    env: IsolatedCorpusEnvironment,
+    query: str,
+    limit: int,
+    *,
+    table_name: str,
+    bm25_weights: str,
+) -> List[Tuple[str, float]]:
+    """Shared SQLite FTS5 BM25 search with stopword removal, exact identifier quotes, and sign-safe scoring."""
+    import re
+    from django.db import connection
+    from apps.retrieval.lexical import (
+        _positive_bm25_from_sqlite,
+        extract_exact_identifiers,
+        tokenize_lexical,
+    )
+
+    tokens = tokenize_lexical(query, remove_stopwords=True, include_stems=False)
+    if not tokens:
+        tokens = tokenize_lexical(query, remove_stopwords=False, include_stems=False)
+    exact_ids = extract_exact_identifiers(query)
+
+    safe_tokens = [re.sub(r'["*:]', "", t) for t in tokens if re.sub(r"[^\w\u0980-\u09ff]", "", t)]
+    if not safe_tokens and not exact_ids:
+        return []
+
+    subqueries: List[Tuple[str, float]] = []
+    for eid in exact_ids[:4]:
+        safe_eid = eid.replace('"', " ").strip()
+        if len(safe_eid) >= 3:
+            subqueries.append((f'"{safe_eid}"', 1.35))
+    if 2 <= len(safe_tokens) <= 5:
+        subqueries.append((" AND ".join(f'"{t}"' for t in safe_tokens), 1.25))
+    if safe_tokens:
+        subqueries.append((" OR ".join(f'"{t}"*' for t in safe_tokens[:16]), 1.0))
+
+    merged: Dict[str, float] = {}
+    try:
+        connection.ensure_connection()
+        for fts_expr, tier_mult in subqueries:
+            try:
+                rows = connection.connection.execute(
+                    f"""
+                    SELECT chunk_id, bm25({table_name}, {bm25_weights}) AS raw_bm25
+                    FROM {table_name}
+                    WHERE {table_name} MATCH ?
+                      AND workspace_id = ?
+                      AND organization_id = ?
+                    ORDER BY raw_bm25 ASC
+                    LIMIT ?
+                    """,
+                    [fts_expr, env.workspace_id, env.org_id, limit],
+                ).fetchall()
+            except Exception:
+                continue
+            for cid, raw_bm25 in rows:
+                sc = round(_positive_bm25_from_sqlite(float(raw_bm25)) * tier_mult, 6)
+                cid_s = str(cid)
+                if sc > merged.get(cid_s, 0.0):
+                    merged[cid_s] = sc
+    except Exception:
+        return []
+
+    results = sorted(merged.items(), key=lambda pair: (-pair[1], pair[0]))
+    return results[:limit]
+
+
 def _bm25_search_plain(
     env: IsolatedCorpusEnvironment,
     query: str,
     limit: int,
 ) -> List[Tuple[str, float]]:
     """Pure SQLite FTS5 BM25 query over raw `text` only (no contextual headers)."""
-    import re
-    from django.db import connection
-
-    tokens = [w.lower() for w in re.findall(r"\w+", query or "") if len(w) > 1]
-    if not tokens:
-        return []
-    fts_expr = " OR ".join(f'"{t}"*' for t in tokens[:10])
-    try:
-        connection.ensure_connection()
-        rows = connection.connection.execute(
-            """
-            SELECT chunk_id, bm25(eval_plain_chunk_fts, 1.0) AS raw_bm25
-            FROM eval_plain_chunk_fts
-            WHERE eval_plain_chunk_fts MATCH ?
-              AND workspace_id = ?
-              AND organization_id = ?
-            ORDER BY raw_bm25 ASC
-            LIMIT ?
-            """,
-            [fts_expr, env.workspace_id, env.org_id, limit],
-        ).fetchall()
-    except Exception:
-        rows = []
-
-    results: List[Tuple[str, float]] = []
-    for cid, raw_bm25 in rows:
-        score = max(0.05, 1.0 / (1.0 + abs(float(raw_bm25))))
-        results.append((str(cid), round(score, 6)))
-    results.sort(key=lambda pair: (-pair[1], pair[0]))
-    return results
+    return _bm25_search_eval_table(
+        env,
+        query,
+        limit,
+        table_name="eval_plain_chunk_fts",
+        bm25_weights="0.0, 0.0, 0.0, 0.0, 1.0",
+    )
 
 
 def _bm25_search_contextual(
@@ -736,36 +830,13 @@ def _bm25_search_contextual(
     limit: int,
 ) -> List[Tuple[str, float]]:
     """SQLite FTS5 BM25 over `contextual_header` (weight 2.0) + `text` (weight 1.0)."""
-    import re
-    from django.db import connection
-
-    tokens = [w.lower() for w in re.findall(r"\w+", query or "") if len(w) > 1]
-    if not tokens:
-        return []
-    fts_expr = " OR ".join(f'"{t}"*' for t in tokens[:10])
-    try:
-        connection.ensure_connection()
-        rows = connection.connection.execute(
-            """
-            SELECT chunk_id, bm25(eval_ctx_chunk_fts, 2.0, 1.0) AS raw_bm25
-            FROM eval_ctx_chunk_fts
-            WHERE eval_ctx_chunk_fts MATCH ?
-              AND workspace_id = ?
-              AND organization_id = ?
-            ORDER BY raw_bm25 ASC
-            LIMIT ?
-            """,
-            [fts_expr, env.workspace_id, env.org_id, limit],
-        ).fetchall()
-    except Exception:
-        rows = []
-
-    results: List[Tuple[str, float]] = []
-    for cid, raw_bm25 in rows:
-        score = max(0.05, 1.0 / (1.0 + abs(float(raw_bm25))))
-        results.append((str(cid), round(score, 6)))
-    results.sort(key=lambda pair: (-pair[1], pair[0]))
-    return results
+    return _bm25_search_eval_table(
+        env,
+        query,
+        limit,
+        table_name="eval_ctx_chunk_fts",
+        bm25_weights="0.0, 0.0, 0.0, 0.0, 2.0, 1.0",
+    )
 
 
 def _normalize_scores(items: List[Tuple[str, float]]) -> Dict[str, float]:
@@ -932,19 +1003,51 @@ def _run_controlled_experiment(
     vec_ranks = {cid: idx + 1 for idx, (cid, _) in enumerate(vec_pairs)}
     lex_ranks = {cid: idx + 1 for idx, (cid, _) in enumerate(lex_pairs)}
 
+    # --- Exact-match branch (v2: use_exact_match experiments) ---
+    exact_ranks: Dict[str, int] = {}
+    if cfg.use_exact_match and cfg.use_lexical:
+        try:
+            from apps.retrieval.lexical import LexicalSearchService
+
+            em_pairs = LexicalSearchService.exact_match_chunks(
+                query=q_clean,
+                workspace_id=env.workspace_id,
+                organization_id=env.org_id,
+                limit=min(cfg.candidate_pool, 15),
+            )
+            exact_ranks = {str(chk.id): idx + 1 for idx, (_, chk) in enumerate(em_pairs)}
+        except Exception:
+            pass
+
+    # --- Strategy-weighted RRF (ONLY when cfg.use_weighted_rrf=True) ---
+    effective_dense_w = getattr(cfg, "dense_weight", 1.0)
+    effective_lex_w = getattr(cfg, "lexical_weight", 1.0)
+    if cfg.use_rrf and getattr(cfg, "use_weighted_rrf", False):
+        try:
+            _analysis = QueryUnderstandingService().analyze(query=q_clean)
+            strategy = getattr(_analysis, "retrieval_strategy", {}) or {}
+            if strategy.get("dense_weight") and strategy.get("lexical_weight"):
+                effective_dense_w = float(strategy["dense_weight"])
+                effective_lex_w = float(strategy["lexical_weight"])
+        except Exception:
+            pass
+
     candidate_scores: Dict[str, float] = {}
     if cfg.use_vector and not cfg.use_lexical:
         candidate_scores = dict(vec_pairs)
     elif cfg.use_lexical and not cfg.use_vector:
         candidate_scores = dict(lex_pairs)
     elif cfg.use_rrf:
-        all_cids = set(vec_ranks.keys()) | set(lex_ranks.keys())
+        all_cids = set(vec_ranks.keys()) | set(lex_ranks.keys()) | set(exact_ranks.keys())
         k = float(cfg.rrf_k)
         for cid in all_cids:
             rv = vec_ranks.get(cid, 999)
             rl = lex_ranks.get(cid, 999)
-            score = (1.0 / (k + rv) if cid in vec_ranks else 0.0) + (
-                1.0 / (k + rl) if cid in lex_ranks else 0.0
+            re_ = exact_ranks.get(cid, 999)
+            score = (
+                (effective_dense_w / (k + rv) if cid in vec_ranks else 0.0)
+                + (effective_lex_w / (k + rl) if cid in lex_ranks else 0.0)
+                + (1.0 / (k + re_) if cid in exact_ranks else 0.0)
             )
             candidate_scores[cid] = score
     else:

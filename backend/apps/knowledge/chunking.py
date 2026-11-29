@@ -144,117 +144,40 @@ class StructureAwareChunker:
         authority_rank: int,
         pages_data: List[Dict[str, Any]],
         document_code: str = "",
-        status: str = "ready"
+        status: str = "ready",
+        *,
+        document_type: str = "",
+        original_filename: str = "",
+        mime_type: str = "",
+        version_number: Optional[int] = None,
+        effective_from: str = "",
+        effective_to: str = "",
+        strategy: Optional[str] = None,
+        budget_config: Optional[Any] = None,
+        tokenizer: Any = None,
     ) -> List[Dict[str, Any]]:
-        chunks = []
-        global_chunk_idx = 0
+        from apps.knowledge.adaptive_chunker import AdaptiveChunkingEngine
 
-        # Pre-process pages to stitch cross-page orphan section headings (e.g. DOC-002 Sec 5 at bottom of p1)
-        normalized_pages = cls._normalize_page_sections(pages_data)
-
-        for page in normalized_pages:
-            page_num = page.get('page_number', 1)
-            text = page.get('text', '').strip()
-            if not text:
-                continue
-
-            is_toc = cls.is_toc_or_frontmatter_page(text)
-
-            # Split page into sections by structured headings
-            sections = cls._split_into_sections(text)
-
-            for sec_heading, sec_id, sec_text in sections:
-                if not sec_text.strip():
-                    continue
-
-                words = sec_text.split()
-                if not words:
-                    continue
-
-                # Detect if section contains Markdown table
-                table_header, table_sep, is_table = cls._detect_table_header(sec_text)
-
-                if len(words) <= cls.TARGET_CHUNK_TOKENS:
-                    header = cls._build_contextual_header(
-                        doc_id=doc_id,
-                        doc_code=document_code,
-                        doc_title=doc_title,
-                        org_name=org_name,
-                        ws_name=ws_name,
-                        page_num=page_num,
-                        heading_path=sec_heading,
-                        section_identifier=sec_id,
-                        authority_rank=authority_rank,
-                        status=status
-                    )
-                    chunks.append({
-                        'chunk_index': global_chunk_idx,
-                        'text': sec_text,
-                        'contextual_header': header,
-                        'page_number': page_num,
-                        'heading_path': sec_heading,
-                        'section_identifier': sec_id,
-                        'token_count': len(words),
-                        'char_offset_start': 0,
-                        'char_offset_end': len(sec_text),
-                        'is_toc_or_frontmatter': is_toc,
-                        'metadata': {
-                            'document_code': document_code,
-                            'section_identifier': sec_id,
-                            'heading_path': sec_heading,
-                            'page_number': page_num,
-                            'is_table': is_table,
-                            'is_toc_or_frontmatter': is_toc
-                        }
-                    })
-                    global_chunk_idx += 1
-                else:
-                    # Break long section into chunks while keeping table headers / sentence boundaries intact
-                    sub_chunks = cls._chunk_long_section(
-                        sec_text=sec_text,
-                        table_header=table_header,
-                        table_sep=table_sep,
-                        target_tokens=cls.TARGET_CHUNK_TOKENS,
-                        overlap_tokens=cls.OVERLAP_TOKENS
-                    )
-                    for sub_text in sub_chunks:
-                        sub_words = sub_text.split()
-                        header = cls._build_contextual_header(
-                            doc_id=doc_id,
-                            doc_code=document_code,
-                            doc_title=doc_title,
-                            org_name=org_name,
-                            ws_name=ws_name,
-                            page_num=page_num,
-                            heading_path=sec_heading,
-                            section_identifier=sec_id,
-                            authority_rank=authority_rank,
-                            status=status
-                        )
-                        chunks.append({
-                            'chunk_index': global_chunk_idx,
-                            'text': sub_text,
-                            'contextual_header': header,
-                            'page_number': page_num,
-                            'heading_path': sec_heading,
-                            'section_identifier': sec_id,
-                            'token_count': len(sub_words),
-                            'char_offset_start': 0,
-                            'char_offset_end': len(sub_text),
-                            'is_toc_or_frontmatter': is_toc,
-                            'metadata': {
-                                'document_code': document_code,
-                                'section_identifier': sec_id,
-                                'heading_path': sec_heading,
-                                'page_number': page_num,
-                                'is_table': is_table,
-                                'table_header_preserved': bool(table_header),
-                                'is_toc_or_frontmatter': is_toc
-                            }
-                        })
-                        global_chunk_idx += 1
-
-        return chunks
+        return AdaptiveChunkingEngine.chunk_document_pages(
+            doc_id=doc_id,
+            doc_title=doc_title,
+            org_name=org_name,
+            ws_name=ws_name,
+            authority_rank=authority_rank,
+            pages_data=pages_data,
+            document_code=document_code,
+            status=status,
+            document_type=document_type,
+            original_filename=original_filename,
+            mime_type=mime_type,
+            version_number=version_number,
+            effective_from=effective_from,
+            effective_to=effective_to,
+            strategy=strategy,
+            budget_config=budget_config,
+            tokenizer=tokenizer,
+            is_toc_fn=cls.is_toc_or_frontmatter_page,
+        )
 
     @classmethod
     def _normalize_page_sections(cls, pages_data: List[Dict[str, Any]]) -> List[Dict[str, Any]]:

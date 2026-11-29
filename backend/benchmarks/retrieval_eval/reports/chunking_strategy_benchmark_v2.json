@@ -1,0 +1,1472 @@
+{
+  "chunker_version": "2.0.0",
+  "generated_at_utc": "2026-11-29T14:51:19.636153+00:00",
+  "total_queries": 10,
+  "strategies_tested": [
+    "structural_section",
+    "paragraph",
+    "token_window",
+    "table_row",
+    "semantic",
+    "parent_child",
+    "contextual"
+  ],
+  "strategies": {
+    "structural_section": {
+      "chunk_count": 12,
+      "parent_chunks_count": 0,
+      "avg_chunk_tokens": 81.0,
+      "chunk_duplication": 0.0,
+      "chunking_ms": 25.79,
+      "summary": {
+        "recall@1": 1.0,
+        "recall@5": 1.0,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
+        "evidence_completeness": 1.0,
+        "context_precision": 0.5842,
+        "context_recall": 1.0,
+        "avg_context_size_tokens": 404.8,
+        "avg_query_latency_ms": 0.472
+      },
+      "by_category": {
+        "contract": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.2404
+        },
+        "multilingual": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.8654
+        },
+        "policy": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.2024
+        },
+        "qa": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6454
+        },
+        "table": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6246
+        },
+        "technical_docs": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.5642
+        }
+      },
+      "per_query": [
+        {
+          "query_id": "CKQ-01",
+          "category": "policy",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.2024,
+          "context_recall": 1.0,
+          "context_size_tokens": 582,
+          "latency_ms": 0.622
+        },
+        {
+          "query_id": "CKQ-02",
+          "category": "table",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6465,
+          "context_recall": 1.0,
+          "context_size_tokens": 584,
+          "latency_ms": 0.48
+        },
+        {
+          "query_id": "CKQ-03",
+          "category": "table",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6028,
+          "context_recall": 1.0,
+          "context_size_tokens": 443,
+          "latency_ms": 0.448
+        },
+        {
+          "query_id": "CKQ-04",
+          "category": "technical_docs",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6688,
+          "context_recall": 1.0,
+          "context_size_tokens": 375,
+          "latency_ms": 0.456
+        },
+        {
+          "query_id": "CKQ-05",
+          "category": "technical_docs",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.4596,
+          "context_recall": 1.0,
+          "context_size_tokens": 269,
+          "latency_ms": 0.463
+        },
+        {
+          "query_id": "CKQ-06",
+          "category": "qa",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6454,
+          "context_recall": 1.0,
+          "context_size_tokens": 408,
+          "latency_ms": 0.45
+        },
+        {
+          "query_id": "CKQ-07",
+          "category": "qa",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6454,
+          "context_recall": 1.0,
+          "context_size_tokens": 422,
+          "latency_ms": 0.456
+        },
+        {
+          "query_id": "CKQ-08",
+          "category": "multilingual",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.8654,
+          "context_recall": 1.0,
+          "context_size_tokens": 449,
+          "latency_ms": 0.434
+        },
+        {
+          "query_id": "CKQ-09",
+          "category": "multilingual",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.8654,
+          "context_recall": 1.0,
+          "context_size_tokens": 247,
+          "latency_ms": 0.441
+        },
+        {
+          "query_id": "CKQ-10",
+          "category": "contract",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.2404,
+          "context_recall": 1.0,
+          "context_size_tokens": 269,
+          "latency_ms": 0.469
+        }
+      ]
+    },
+    "paragraph": {
+      "chunk_count": 12,
+      "parent_chunks_count": 0,
+      "avg_chunk_tokens": 81.0,
+      "chunk_duplication": 0.0,
+      "chunking_ms": 17.76,
+      "summary": {
+        "recall@1": 1.0,
+        "recall@5": 1.0,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
+        "evidence_completeness": 1.0,
+        "context_precision": 0.5842,
+        "context_recall": 1.0,
+        "avg_context_size_tokens": 404.8,
+        "avg_query_latency_ms": 0.459
+      },
+      "by_category": {
+        "contract": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.2404
+        },
+        "multilingual": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.8654
+        },
+        "policy": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.2024
+        },
+        "qa": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6454
+        },
+        "table": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6246
+        },
+        "technical_docs": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.5642
+        }
+      },
+      "per_query": [
+        {
+          "query_id": "CKQ-01",
+          "category": "policy",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.2024,
+          "context_recall": 1.0,
+          "context_size_tokens": 582,
+          "latency_ms": 0.511
+        },
+        {
+          "query_id": "CKQ-02",
+          "category": "table",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6465,
+          "context_recall": 1.0,
+          "context_size_tokens": 584,
+          "latency_ms": 0.47
+        },
+        {
+          "query_id": "CKQ-03",
+          "category": "table",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6028,
+          "context_recall": 1.0,
+          "context_size_tokens": 443,
+          "latency_ms": 0.443
+        },
+        {
+          "query_id": "CKQ-04",
+          "category": "technical_docs",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6688,
+          "context_recall": 1.0,
+          "context_size_tokens": 375,
+          "latency_ms": 0.454
+        },
+        {
+          "query_id": "CKQ-05",
+          "category": "technical_docs",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.4596,
+          "context_recall": 1.0,
+          "context_size_tokens": 269,
+          "latency_ms": 0.459
+        },
+        {
+          "query_id": "CKQ-06",
+          "category": "qa",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6454,
+          "context_recall": 1.0,
+          "context_size_tokens": 408,
+          "latency_ms": 0.445
+        },
+        {
+          "query_id": "CKQ-07",
+          "category": "qa",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6454,
+          "context_recall": 1.0,
+          "context_size_tokens": 422,
+          "latency_ms": 0.455
+        },
+        {
+          "query_id": "CKQ-08",
+          "category": "multilingual",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.8654,
+          "context_recall": 1.0,
+          "context_size_tokens": 449,
+          "latency_ms": 0.427
+        },
+        {
+          "query_id": "CKQ-09",
+          "category": "multilingual",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.8654,
+          "context_recall": 1.0,
+          "context_size_tokens": 247,
+          "latency_ms": 0.449
+        },
+        {
+          "query_id": "CKQ-10",
+          "category": "contract",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.2404,
+          "context_recall": 1.0,
+          "context_size_tokens": 269,
+          "latency_ms": 0.48
+        }
+      ]
+    },
+    "token_window": {
+      "chunk_count": 12,
+      "parent_chunks_count": 0,
+      "avg_chunk_tokens": 83.6,
+      "chunk_duplication": 0.0,
+      "chunking_ms": 42.32,
+      "summary": {
+        "recall@1": 0.9,
+        "recall@5": 0.9,
+        "mrr": 0.9,
+        "ndcg@5": 0.9,
+        "evidence_completeness": 1.0,
+        "context_precision": 0.6283,
+        "context_recall": 1.0,
+        "avg_context_size_tokens": 387.1,
+        "avg_query_latency_ms": 0.461
+      },
+      "by_category": {
+        "contract": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.2404
+        },
+        "multilingual": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.8654
+        },
+        "policy": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.4136
+        },
+        "qa": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6454
+        },
+        "table": {
+          "recall@1": 0.5,
+          "recall@5": 0.5,
+          "mrr": 0.5,
+          "ndcg@5": 0.5,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.7798
+        },
+        "technical_docs": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.5241
+        }
+      },
+      "per_query": [
+        {
+          "query_id": "CKQ-01",
+          "category": "policy",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.4136,
+          "context_recall": 1.0,
+          "context_size_tokens": 562,
+          "latency_ms": 0.541
+        },
+        {
+          "query_id": "CKQ-02",
+          "category": "table",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.8305,
+          "context_recall": 1.0,
+          "context_size_tokens": 415,
+          "latency_ms": 0.477
+        },
+        {
+          "query_id": "CKQ-03",
+          "category": "table",
+          "recall@1": 0.0,
+          "recall@5": 0.0,
+          "mrr": 0.0,
+          "ndcg@5": 0.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.7292,
+          "context_recall": 1.0,
+          "context_size_tokens": 453,
+          "latency_ms": 0.441
+        },
+        {
+          "query_id": "CKQ-04",
+          "category": "technical_docs",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.5886,
+          "context_recall": 1.0,
+          "context_size_tokens": 425,
+          "latency_ms": 0.45
+        },
+        {
+          "query_id": "CKQ-05",
+          "category": "technical_docs",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.4596,
+          "context_recall": 1.0,
+          "context_size_tokens": 322,
+          "latency_ms": 0.494
+        },
+        {
+          "query_id": "CKQ-06",
+          "category": "qa",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6454,
+          "context_recall": 1.0,
+          "context_size_tokens": 311,
+          "latency_ms": 0.448
+        },
+        {
+          "query_id": "CKQ-07",
+          "category": "qa",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6454,
+          "context_recall": 1.0,
+          "context_size_tokens": 444,
+          "latency_ms": 0.449
+        },
+        {
+          "query_id": "CKQ-08",
+          "category": "multilingual",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.8654,
+          "context_recall": 1.0,
+          "context_size_tokens": 423,
+          "latency_ms": 0.425
+        },
+        {
+          "query_id": "CKQ-09",
+          "category": "multilingual",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.8654,
+          "context_recall": 1.0,
+          "context_size_tokens": 247,
+          "latency_ms": 0.425
+        },
+        {
+          "query_id": "CKQ-10",
+          "category": "contract",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.2404,
+          "context_recall": 1.0,
+          "context_size_tokens": 269,
+          "latency_ms": 0.458
+        }
+      ]
+    },
+    "table_row": {
+      "chunk_count": 12,
+      "parent_chunks_count": 0,
+      "avg_chunk_tokens": 81.0,
+      "chunk_duplication": 0.0,
+      "chunking_ms": 13.4,
+      "summary": {
+        "recall@1": 1.0,
+        "recall@5": 1.0,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
+        "evidence_completeness": 1.0,
+        "context_precision": 0.5842,
+        "context_recall": 1.0,
+        "avg_context_size_tokens": 404.8,
+        "avg_query_latency_ms": 0.453
+      },
+      "by_category": {
+        "contract": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.2404
+        },
+        "multilingual": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.8654
+        },
+        "policy": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.2024
+        },
+        "qa": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6454
+        },
+        "table": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6246
+        },
+        "technical_docs": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.5642
+        }
+      },
+      "per_query": [
+        {
+          "query_id": "CKQ-01",
+          "category": "policy",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.2024,
+          "context_recall": 1.0,
+          "context_size_tokens": 582,
+          "latency_ms": 0.493
+        },
+        {
+          "query_id": "CKQ-02",
+          "category": "table",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6465,
+          "context_recall": 1.0,
+          "context_size_tokens": 584,
+          "latency_ms": 0.467
+        },
+        {
+          "query_id": "CKQ-03",
+          "category": "table",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6028,
+          "context_recall": 1.0,
+          "context_size_tokens": 443,
+          "latency_ms": 0.444
+        },
+        {
+          "query_id": "CKQ-04",
+          "category": "technical_docs",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6688,
+          "context_recall": 1.0,
+          "context_size_tokens": 375,
+          "latency_ms": 0.461
+        },
+        {
+          "query_id": "CKQ-05",
+          "category": "technical_docs",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.4596,
+          "context_recall": 1.0,
+          "context_size_tokens": 269,
+          "latency_ms": 0.451
+        },
+        {
+          "query_id": "CKQ-06",
+          "category": "qa",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6454,
+          "context_recall": 1.0,
+          "context_size_tokens": 408,
+          "latency_ms": 0.441
+        },
+        {
+          "query_id": "CKQ-07",
+          "category": "qa",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6454,
+          "context_recall": 1.0,
+          "context_size_tokens": 422,
+          "latency_ms": 0.452
+        },
+        {
+          "query_id": "CKQ-08",
+          "category": "multilingual",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.8654,
+          "context_recall": 1.0,
+          "context_size_tokens": 449,
+          "latency_ms": 0.432
+        },
+        {
+          "query_id": "CKQ-09",
+          "category": "multilingual",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.8654,
+          "context_recall": 1.0,
+          "context_size_tokens": 247,
+          "latency_ms": 0.427
+        },
+        {
+          "query_id": "CKQ-10",
+          "category": "contract",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.2404,
+          "context_recall": 1.0,
+          "context_size_tokens": 269,
+          "latency_ms": 0.461
+        }
+      ]
+    },
+    "semantic": {
+      "chunk_count": 13,
+      "parent_chunks_count": 0,
+      "avg_chunk_tokens": 74.8,
+      "chunk_duplication": 0.0,
+      "chunking_ms": 16.56,
+      "summary": {
+        "recall@1": 1.0,
+        "recall@5": 1.0,
+        "mrr": 1.0,
+        "ndcg@5": 1.0,
+        "evidence_completeness": 1.0,
+        "context_precision": 0.6244,
+        "context_recall": 1.0,
+        "avg_context_size_tokens": 392.8,
+        "avg_query_latency_ms": 0.495
+      },
+      "by_category": {
+        "contract": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.3846
+        },
+        "multilingual": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.8654
+        },
+        "policy": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.2024
+        },
+        "qa": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6454
+        },
+        "table": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6361
+        },
+        "technical_docs": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6817
+        }
+      },
+      "per_query": [
+        {
+          "query_id": "CKQ-01",
+          "category": "policy",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.2024,
+          "context_recall": 1.0,
+          "context_size_tokens": 582,
+          "latency_ms": 0.586
+        },
+        {
+          "query_id": "CKQ-02",
+          "category": "table",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6465,
+          "context_recall": 1.0,
+          "context_size_tokens": 584,
+          "latency_ms": 0.504
+        },
+        {
+          "query_id": "CKQ-03",
+          "category": "table",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6257,
+          "context_recall": 1.0,
+          "context_size_tokens": 422,
+          "latency_ms": 0.482
+        },
+        {
+          "query_id": "CKQ-04",
+          "category": "technical_docs",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6688,
+          "context_recall": 1.0,
+          "context_size_tokens": 375,
+          "latency_ms": 0.484
+        },
+        {
+          "query_id": "CKQ-05",
+          "category": "technical_docs",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6947,
+          "context_recall": 1.0,
+          "context_size_tokens": 219,
+          "latency_ms": 0.496
+        },
+        {
+          "query_id": "CKQ-06",
+          "category": "qa",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6454,
+          "context_recall": 1.0,
+          "context_size_tokens": 408,
+          "latency_ms": 0.477
+        },
+        {
+          "query_id": "CKQ-07",
+          "category": "qa",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6454,
+          "context_recall": 1.0,
+          "context_size_tokens": 422,
+          "latency_ms": 0.486
+        },
+        {
+          "query_id": "CKQ-08",
+          "category": "multilingual",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.8654,
+          "context_recall": 1.0,
+          "context_size_tokens": 448,
+          "latency_ms": 0.462
+        },
+        {
+          "query_id": "CKQ-09",
+          "category": "multilingual",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.8654,
+          "context_recall": 1.0,
+          "context_size_tokens": 220,
+          "latency_ms": 0.472
+        },
+        {
+          "query_id": "CKQ-10",
+          "category": "contract",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.3846,
+          "context_recall": 1.0,
+          "context_size_tokens": 248,
+          "latency_ms": 0.497
+        }
+      ]
+    },
+    "parent_child": {
+      "chunk_count": 13,
+      "parent_chunks_count": 2,
+      "avg_chunk_tokens": 76.7,
+      "chunk_duplication": 0.0128,
+      "chunking_ms": 23.49,
+      "summary": {
+        "recall@1": 0.9,
+        "recall@5": 1.0,
+        "mrr": 0.95,
+        "ndcg@5": 0.9631,
+        "evidence_completeness": 1.0,
+        "context_precision": 0.6246,
+        "context_recall": 1.0,
+        "avg_context_size_tokens": 424.8,
+        "avg_query_latency_ms": 0.735
+      },
+      "by_category": {
+        "contract": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.2404
+        },
+        "multilingual": {
+          "recall@1": 0.5,
+          "recall@5": 1.0,
+          "mrr": 0.75,
+          "ndcg@5": 0.8155,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.7313
+        },
+        "policy": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 1.0
+        },
+        "qa": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.5903
+        },
+        "table": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6109
+        },
+        "technical_docs": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.5704
+        }
+      },
+      "per_query": [
+        {
+          "query_id": "CKQ-01",
+          "category": "policy",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 1.0,
+          "context_recall": 1.0,
+          "context_size_tokens": 556,
+          "latency_ms": 0.832
+        },
+        {
+          "query_id": "CKQ-02",
+          "category": "table",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6465,
+          "context_recall": 1.0,
+          "context_size_tokens": 556,
+          "latency_ms": 0.761
+        },
+        {
+          "query_id": "CKQ-03",
+          "category": "table",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.5753,
+          "context_recall": 1.0,
+          "context_size_tokens": 446,
+          "latency_ms": 0.711
+        },
+        {
+          "query_id": "CKQ-04",
+          "category": "technical_docs",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.7135,
+          "context_recall": 1.0,
+          "context_size_tokens": 299,
+          "latency_ms": 0.74
+        },
+        {
+          "query_id": "CKQ-05",
+          "category": "technical_docs",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.4272,
+          "context_recall": 1.0,
+          "context_size_tokens": 304,
+          "latency_ms": 0.725
+        },
+        {
+          "query_id": "CKQ-06",
+          "category": "qa",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.5353,
+          "context_recall": 1.0,
+          "context_size_tokens": 337,
+          "latency_ms": 0.716
+        },
+        {
+          "query_id": "CKQ-07",
+          "category": "qa",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6454,
+          "context_recall": 1.0,
+          "context_size_tokens": 422,
+          "latency_ms": 0.736
+        },
+        {
+          "query_id": "CKQ-08",
+          "category": "multilingual",
+          "recall@1": 0.0,
+          "recall@5": 1.0,
+          "mrr": 0.5,
+          "ndcg@5": 0.6309,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.8654,
+          "context_recall": 1.0,
+          "context_size_tokens": 461,
+          "latency_ms": 0.686
+        },
+        {
+          "query_id": "CKQ-09",
+          "category": "multilingual",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.5973,
+          "context_recall": 1.0,
+          "context_size_tokens": 519,
+          "latency_ms": 0.691
+        },
+        {
+          "query_id": "CKQ-10",
+          "category": "contract",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.2404,
+          "context_recall": 1.0,
+          "context_size_tokens": 348,
+          "latency_ms": 0.748
+        }
+      ]
+    },
+    "contextual": {
+      "chunk_count": 12,
+      "parent_chunks_count": 0,
+      "avg_chunk_tokens": 81.0,
+      "chunk_duplication": 0.0,
+      "chunking_ms": 17.84,
+      "summary": {
+        "recall@1": 0.9,
+        "recall@5": 1.0,
+        "mrr": 0.95,
+        "ndcg@5": 0.9631,
+        "evidence_completeness": 1.0,
+        "context_precision": 0.5757,
+        "context_recall": 1.0,
+        "avg_context_size_tokens": 479.2,
+        "avg_query_latency_ms": 0.499
+      },
+      "by_category": {
+        "contract": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.2404
+        },
+        "multilingual": {
+          "recall@1": 0.5,
+          "recall@5": 1.0,
+          "mrr": 0.75,
+          "ndcg@5": 0.8155,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.7313
+        },
+        "policy": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.5551
+        },
+        "qa": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.5903
+        },
+        "table": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6109
+        },
+        "technical_docs": {
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.548
+        }
+      },
+      "per_query": [
+        {
+          "query_id": "CKQ-01",
+          "category": "policy",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.5551,
+          "context_recall": 1.0,
+          "context_size_tokens": 582,
+          "latency_ms": 0.592
+        },
+        {
+          "query_id": "CKQ-02",
+          "category": "table",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6465,
+          "context_recall": 1.0,
+          "context_size_tokens": 622,
+          "latency_ms": 0.513
+        },
+        {
+          "query_id": "CKQ-03",
+          "category": "table",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.5753,
+          "context_recall": 1.0,
+          "context_size_tokens": 622,
+          "latency_ms": 0.487
+        },
+        {
+          "query_id": "CKQ-04",
+          "category": "technical_docs",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6688,
+          "context_recall": 1.0,
+          "context_size_tokens": 375,
+          "latency_ms": 0.486
+        },
+        {
+          "query_id": "CKQ-05",
+          "category": "technical_docs",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.4272,
+          "context_recall": 1.0,
+          "context_size_tokens": 304,
+          "latency_ms": 0.48
+        },
+        {
+          "query_id": "CKQ-06",
+          "category": "qa",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.5353,
+          "context_recall": 1.0,
+          "context_size_tokens": 437,
+          "latency_ms": 0.486
+        },
+        {
+          "query_id": "CKQ-07",
+          "category": "qa",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.6454,
+          "context_recall": 1.0,
+          "context_size_tokens": 422,
+          "latency_ms": 0.518
+        },
+        {
+          "query_id": "CKQ-08",
+          "category": "multilingual",
+          "recall@1": 0.0,
+          "recall@5": 1.0,
+          "mrr": 0.5,
+          "ndcg@5": 0.6309,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.8654,
+          "context_recall": 1.0,
+          "context_size_tokens": 461,
+          "latency_ms": 0.461
+        },
+        {
+          "query_id": "CKQ-09",
+          "category": "multilingual",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.5973,
+          "context_recall": 1.0,
+          "context_size_tokens": 519,
+          "latency_ms": 0.461
+        },
+        {
+          "query_id": "CKQ-10",
+          "category": "contract",
+          "recall@1": 1.0,
+          "recall@5": 1.0,
+          "mrr": 1.0,
+          "ndcg@5": 1.0,
+          "evidence_completeness": 1.0,
+          "context_precision": 0.2404,
+          "context_recall": 1.0,
+          "context_size_tokens": 448,
+          "latency_ms": 0.507
+        }
+      ]
+    }
+  },
+  "category_winners": {
+    "contract": {
+      "winning_strategy": "semantic",
+      "recall@1": 1.0,
+      "recall@5": 1.0,
+      "mrr": 1.0,
+      "ndcg@5": 1.0,
+      "evidence_completeness": 1.0,
+      "context_precision": 0.3846
+    },
+    "multilingual": {
+      "winning_strategy": "structural_section",
+      "recall@1": 1.0,
+      "recall@5": 1.0,
+      "mrr": 1.0,
+      "ndcg@5": 1.0,
+      "evidence_completeness": 1.0,
+      "context_precision": 0.8654
+    },
+    "policy": {
+      "winning_strategy": "parent_child",
+      "recall@1": 1.0,
+      "recall@5": 1.0,
+      "mrr": 1.0,
+      "ndcg@5": 1.0,
+      "evidence_completeness": 1.0,
+      "context_precision": 1.0
+    },
+    "qa": {
+      "winning_strategy": "structural_section",
+      "recall@1": 1.0,
+      "recall@5": 1.0,
+      "mrr": 1.0,
+      "ndcg@5": 1.0,
+      "evidence_completeness": 1.0,
+      "context_precision": 0.6454
+    },
+    "table": {
+      "winning_strategy": "semantic",
+      "recall@1": 1.0,
+      "recall@5": 1.0,
+      "mrr": 1.0,
+      "ndcg@5": 1.0,
+      "evidence_completeness": 1.0,
+      "context_precision": 0.6361
+    },
+    "technical_docs": {
+      "winning_strategy": "semantic",
+      "recall@1": 1.0,
+      "recall@5": 1.0,
+      "mrr": 1.0,
+      "ndcg@5": 1.0,
+      "evidence_completeness": 1.0,
+      "context_precision": 0.6817
+    }
+  }
+}

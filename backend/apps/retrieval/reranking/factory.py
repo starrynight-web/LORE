@@ -18,6 +18,7 @@ from .base import (
 )
 from .heuristic import HeuristicReranker
 from .neural import NeuralCrossEncoderReranker
+from ..resilience import CircuitBreaker, CircuitBreakerOpenException, reranker_circuit_breaker
 
 logger = logging.getLogger(__name__)
 
@@ -33,11 +34,13 @@ class ResilientFallbackReranker(BaseReranker):
         self,
         primary_reranker: BaseReranker,
         fallback_policy: FallbackPolicy = FallbackPolicy.HEURISTIC,
-        fallback_reranker: Optional[BaseReranker] = None
+        fallback_reranker: Optional[BaseReranker] = None,
+        circuit_breaker: Optional[CircuitBreaker] = None,
     ):
         self.primary = primary_reranker
         self.fallback_policy = fallback_policy
         self.fallback = fallback_reranker or HeuristicReranker()
+        self.circuit_breaker = circuit_breaker or reranker_circuit_breaker
         self._last_diagnostics: Optional[RerankerDiagnostics] = None
 
     @property
@@ -61,11 +64,16 @@ class ResilientFallbackReranker(BaseReranker):
     def check_health(self) -> Dict[str, Any]:
         p_health = self.primary.check_health()
         f_health = self.fallback.check_health()
+        cb_metrics = self.circuit_breaker.get_metrics()
+        is_fb = bool(self._last_diagnostics and self._last_diagnostics.is_fallback)
         return {
             'primary': p_health,
             'fallback_policy': self.fallback_policy.value,
             'fallback_available': f_health.get('ready', True),
-            'status': p_health.get('status', 'healthy')
+            'active_backend': self.backend_name,
+            'is_fallback_active': is_fb,
+            'circuit_breaker': cb_metrics,
+            'status': 'degraded' if (not cb_metrics.get('is_healthy', True) or is_fb) else p_health.get('status', 'healthy'),
         }
 
     def rerank(
@@ -76,28 +84,32 @@ class ResilientFallbackReranker(BaseReranker):
         min_relevance_threshold: Optional[float] = None,
         **options: Any
     ) -> List[Any]:
-        try:
-            results = self.primary.rerank(
+        def _run_primary():
+            return self.primary.rerank(
                 query=query,
                 candidates=candidates,
                 top_k=top_k,
                 min_relevance_threshold=min_relevance_threshold,
-                **options
+                **options,
             )
-            # Inherit diagnostics from primary
-            if hasattr(self.primary, '_last_diagnostics'):
-                self._last_diagnostics = getattr(self.primary, '_last_diagnostics')
+
+        try:
+            results = self.circuit_breaker.call(_run_primary)
+            p_diag = getattr(self.primary, '_last_diagnostics', None)
+            if p_diag:
+                p_diag.circuit_breaker_state = self.circuit_breaker.state.value
+                self._last_diagnostics = p_diag
             return results
 
-        except (ModelUnavailableError, RerankingTimeoutError, Exception) as exc:
+        except (ModelUnavailableError, RerankingTimeoutError, CircuitBreakerOpenException, Exception) as exc:
             logger.warning(
                 f"[RerankerFallback] Primary reranker '{self.primary.model_name}' failed: {exc}. "
-                f"Policy: {self.fallback_policy.value}"
+                f"Policy: {self.fallback_policy.value} | Circuit: {self.circuit_breaker.state.value}"
             )
             if self.fallback_policy == FallbackPolicy.FAIL:
                 raise
 
-            # Execute Heuristic Fallback
+            # Execute Heuristic Fallback cleanly and never misreport fallback as neural
             results = self.fallback.rerank(
                 query=query,
                 candidates=candidates,
@@ -106,19 +118,19 @@ class ResilientFallbackReranker(BaseReranker):
                 **options
             )
             diag = getattr(self.fallback, '_last_diagnostics', None)
-            if diag:
-                self._last_diagnostics = RerankerDiagnostics(
-                    backend=self.fallback.backend_name,
-                    model_name=self.fallback.model_name,
-                    model_revision=self.fallback.model_revision,
-                    device=None,
-                    inference_duration_ms=diag.inference_duration_ms,
-                    candidate_count_in=diag.candidate_count_in,
-                    candidate_count_out=diag.candidate_count_out,
-                    batch_count=diag.batch_count,
-                    is_fallback=True,
-                    fallback_reason=f"{type(exc).__name__}: {str(exc)}"
-                )
+            self._last_diagnostics = RerankerDiagnostics(
+                backend=self.fallback.backend_name,
+                model_name=self.fallback.model_name,
+                model_revision=self.fallback.model_revision,
+                device=None,
+                inference_duration_ms=diag.inference_duration_ms if diag else 0.0,
+                candidate_count_in=diag.candidate_count_in if diag else len(candidates),
+                candidate_count_out=diag.candidate_count_out if diag else len(results),
+                batch_count=diag.batch_count if diag else 1,
+                is_fallback=True,
+                fallback_reason=f"{type(exc).__name__}: {str(exc)}",
+                circuit_breaker_state=self.circuit_breaker.state.value,
+            )
             return results
 
 
@@ -128,12 +140,12 @@ class RerankerFactory:
     @classmethod
     def get_candidate_budget(cls, limit: int = 8) -> int:
         """
-        Computes the candidate retrieval budget before reranking.
+        Computes the broad Stage-1 candidate retrieval budget before Stage-2 reranking.
         budget = min(RERANKER_MAX_CANDIDATES, max(RERANKER_CANDIDATE_FLOOR, limit * RERANKER_CANDIDATE_MULTIPLIER))
         """
-        multiplier = int(getattr(settings, 'RERANKER_CANDIDATE_MULTIPLIER', 2))
-        floor = int(getattr(settings, 'RERANKER_CANDIDATE_FLOOR', 16))
-        max_candidates = int(getattr(settings, 'RERANKER_MAX_CANDIDATES', 24))
+        multiplier = int(getattr(settings, 'RERANKER_CANDIDATE_MULTIPLIER', 3))
+        floor = int(getattr(settings, 'RERANKER_CANDIDATE_FLOOR', 24))
+        max_candidates = int(getattr(settings, 'RERANKER_MAX_CANDIDATES', 100))
 
         computed = max(floor, limit * multiplier)
         return min(max_candidates, computed)
@@ -150,7 +162,12 @@ class RerankerFactory:
         max_length: Optional[int] = None,
         timeout_seconds: Optional[float] = None,
         min_relevance_threshold: Optional[float] = None,
-        engine_override: Optional[Any] = None
+        engine_override: Optional[Any] = None,
+        enable_cpu_int8: Optional[bool] = None,
+        max_concurrency: Optional[int] = None,
+        score_calibration: Optional[str] = None,
+        drop_below_threshold: Optional[bool] = None,
+        circuit_breaker: Optional[CircuitBreaker] = None,
     ) -> BaseReranker:
         """
         Creates and returns the configured reranker instance.
@@ -173,6 +190,11 @@ class RerankerFactory:
         bs = batch_size or int(getattr(settings, 'RERANKER_BATCH_SIZE', 16))
         ml = max_length or int(getattr(settings, 'RERANKER_MAX_LENGTH', 512))
         timeout = timeout_seconds or float(getattr(settings, 'RERANKER_TIMEOUT_SECONDS', 5.0))
+        cpu_int8 = enable_cpu_int8 if enable_cpu_int8 is not None else bool(getattr(settings, 'RERANKER_CPU_INT8', True))
+        conc = max_concurrency or int(getattr(settings, 'RERANKER_MAX_CONCURRENCY', 2))
+        cap_cpu = int(getattr(settings, 'RERANKER_MAX_CANDIDATES_CPU', 12))
+        cap_gpu = int(getattr(settings, 'RERANKER_MAX_CANDIDATES_GPU', 32))
+        cal_mode = score_calibration or (getattr(settings, 'RERANKER_SCORE_CALIBRATION', '') or None)
 
         primary_neural = NeuralCrossEncoderReranker(
             model_name_or_path=model,
@@ -182,13 +204,20 @@ class RerankerFactory:
             max_length=ml,
             timeout_seconds=timeout,
             min_relevance_threshold=threshold,
-            engine_override=engine_override
+            engine_override=engine_override,
+            max_candidates_cpu=cap_cpu,
+            max_candidates_gpu=cap_gpu,
+            enable_cpu_int8=cpu_int8,
+            max_concurrency=conc,
+            score_calibration=cal_mode,
+            drop_below_threshold=drop_below_threshold,
         )
 
         return ResilientFallbackReranker(
             primary_reranker=primary_neural,
             fallback_policy=selected_fallback,
-            fallback_reranker=HeuristicReranker(min_relevance_threshold=threshold)
+            fallback_reranker=HeuristicReranker(min_relevance_threshold=threshold),
+            circuit_breaker=circuit_breaker,
         )
 
 

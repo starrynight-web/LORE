@@ -156,6 +156,16 @@ def check_execution_and_embedding_configuration(app_configs, **kwargs):
                     id="lore.vector.E020"
                 )
             )
+        if hasattr(embedder, 'get_fingerprint_dict') and hasattr(vstore, 'verify_collection_compatibility'):
+            fp_ok, fp_reason = vstore.verify_collection_compatibility("lore_chunks", embedder.get_fingerprint_dict())
+            if not fp_ok:
+                errors.append(
+                    Warning(
+                        f"Vector collection 'lore_chunks' has an incompatible embedding fingerprint: {fp_reason}.",
+                        hint="Reindex workspace collections cleanly when changing embedding model or provider.",
+                        id="lore.vector.W021"
+                    )
+                )
     except Exception as ex:
         # Don't fail check if DB or vector store initialization is deferred during build
         pass

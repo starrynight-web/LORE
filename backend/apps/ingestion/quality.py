@@ -11,7 +11,11 @@ from apps.sources.models import SourceDocument, DocumentVersion, DocumentPage
 from apps.knowledge.models import DocumentChunk
 from apps.knowledge.chunking import StructureAwareChunker
 from apps.retrieval.vector_store import QdrantVectorStore
-from apps.retrieval.embeddings import get_embedding_adapter
+from apps.retrieval.embeddings import (
+    get_embedding_adapter,
+    validate_embedding_batch,
+    validate_embedding_vector,
+)
 from apps.audit.models import AuditEvent
 
 logger = logging.getLogger(__name__)
@@ -77,15 +81,19 @@ class DocumentQualityService:
         text: str,
         contextual_header: str,
         model_name: str,
-        dimension: int
+        dimension: int,
+        provider: str = "",
+        model_revision: str = "",
+        config_version: str = "",
     ) -> str:
         """
         Deterministic SHA-256 fingerprint incorporating normalized chunk content,
-        contextual heading, embedding model identity, and vector dimension.
+        contextual heading, embedding provider/model/revision/config identity, and dimension.
         """
         norm_text = " ".join(text.strip().split())
         norm_header = " ".join(contextual_header.strip().split())
-        payload = f"{norm_header}\n---\n{norm_text}:{model_name}:{dimension}"
+        extra = f":{provider}:{model_revision}:{config_version}" if (provider or model_revision or config_version) else ""
+        payload = f"{norm_header}\n---\n{norm_text}:{model_name}:{dimension}{extra}"
         return hashlib.sha256(payload.encode('utf-8')).hexdigest()
 
     @classmethod
@@ -114,7 +122,11 @@ class DocumentQualityService:
         """
         report = QualityAuditReport()
         pages = list(DocumentPage.objects.filter(document=doc).order_by('page_number'))
-        chunks = list(DocumentChunk.objects.filter(document=doc).order_by('chunk_index'))
+        chunks = list(
+            DocumentChunk.objects.filter(document=doc)
+            .exclude(chunk_level='parent')
+            .order_by('chunk_index')
+        )
         vstore = QdrantVectorStore()
 
         # 1. Extraction Completeness & Substance Validation
@@ -241,7 +253,11 @@ class DocumentQualityService:
         vstore = QdrantVectorStore()
         embedder = get_embedding_adapter()
 
-        chunks = list(DocumentChunk.objects.filter(document=doc).order_by('chunk_index'))
+        chunks = list(
+            DocumentChunk.objects.filter(document=doc)
+            .exclude(chunk_level='parent')
+            .order_by('chunk_index')
+        )
         pages = list(DocumentPage.objects.filter(document=doc).order_by('page_number'))
 
         # If zero chunks or empty pages, inspection is fatal
@@ -257,12 +273,23 @@ class DocumentQualityService:
         needs_dedup = report.duplicate_detection.get("redundant_chunks_count", 0) > 0
         needs_vector_sync = not report.vector_verification.get("parity_verified", False)
 
+        embed_fp = embedder.get_fingerprint_dict() if hasattr(embedder, 'get_fingerprint_dict') else None
+        embed_provider = getattr(embedder, 'provider_name', '')
+        embed_revision = getattr(embedder, 'model_revision', '')
+        embed_cfg_ver = getattr(embedder, 'embedding_config_version', '')
+
         if not (needs_chunk_repair or needs_dedup or needs_vector_sync):
             # No structural refinement required; assign hashes and mark passed
             for c in chunks:
                 if not c.content_hash:
                     c.content_hash = cls.compute_chunk_content_hash(
-                        c.text, c.contextual_header, embedder.model_name, embedder.dimension
+                        c.text,
+                        c.contextual_header,
+                        embedder.model_name,
+                        embedder.dimension,
+                        provider=embed_provider,
+                        model_revision=embed_revision,
+                        config_version=embed_cfg_ver,
                     )
                     c.save(update_fields=['content_hash'])
             report.embeddings_reused = len(chunks)
@@ -300,6 +327,12 @@ class DocumentQualityService:
                     if report.requires_human_review or doc.status == 'needs_review'
                     else (getattr(doc, 'governance_status', '') or doc.status or 'ready')
                 ),
+                document_type=getattr(doc, 'document_type', '') or '',
+                original_filename=getattr(doc, 'original_filename', '') or '',
+                mime_type=getattr(doc, 'mime_type', '') or '',
+                version_number=doc_version.version_number,
+                effective_from=doc.effective_from.isoformat() if doc.effective_from else '',
+                effective_to=doc.effective_to.isoformat() if doc.effective_to else '',
             )
             page_bboxes_map = {p.page_number: p.bounding_boxes for p in pages if p.bounding_boxes}
             doc_visual_meta = (
@@ -338,12 +371,13 @@ class DocumentQualityService:
                 for c in chunks
             ]
 
-        # Prune duplicate chunks while preserving unique order
+        # Prune duplicate chunks while preserving unique order and parent-child index mapping
         pruned_count = 0
         idx = 1
         for item in candidate_list:
+            item['_orig_idx'] = item.get('chunk_index')
             norm_t = " ".join(str(item.get('text', '') or '').strip().lower().split())
-            if norm_t in seen_texts:
+            if norm_t in seen_texts and item.get('chunk_level', 'standard') != 'parent':
                 pruned_count += 1
                 continue
             seen_texts.add(norm_t)
@@ -374,8 +408,28 @@ class DocumentQualityService:
         chunks_to_embed_indices = []
 
         for i, item in enumerate(refined_chunks_data):
+            if item.get('chunk_level', 'standard') == 'parent':
+                item['vector_id'] = ""
+                item['vector'] = None
+                item['content_hash'] = cls.compute_chunk_content_hash(
+                    item['text'],
+                    item['contextual_header'],
+                    embedder.model_name,
+                    embedder.dimension,
+                    provider=embed_provider,
+                    model_revision=embed_revision,
+                    config_version=embed_cfg_ver,
+                )
+                continue
+
             h = cls.compute_chunk_content_hash(
-                item['text'], item['contextual_header'], embedder.model_name, embedder.dimension
+                item['text'],
+                item['contextual_header'],
+                embedder.model_name,
+                embedder.dimension,
+                provider=embed_provider,
+                model_revision=embed_revision,
+                config_version=embed_cfg_ver,
             )
             item['content_hash'] = h
 
@@ -392,9 +446,14 @@ class DocumentQualityService:
                 chunks_to_embed_indices.append(i)
                 regenerated_count += 1
 
-        # Batch encode only the changed chunks
+        # Batch encode only the changed chunks and validate outputs strictly
         if chunks_to_embed_texts:
-            new_vectors = embedder.embed_batch(chunks_to_embed_texts)
+            new_vectors = validate_embedding_batch(
+                embedder.embed_batch(chunks_to_embed_texts),
+                expected_count=len(chunks_to_embed_texts),
+                expected_dim=int(getattr(embedder, 'dimension', 384)),
+                normalization_policy=(embed_fp or {}).get('normalization_policy', 'l2_unit'),
+            )
             for j, vec in enumerate(new_vectors):
                 orig_idx = chunks_to_embed_indices[j]
                 refined_chunks_data[orig_idx]['vector'] = vec
@@ -426,24 +485,43 @@ class DocumentQualityService:
                         text=item['text'],
                         contextual_header=item['contextual_header'],
                         page_number=item.get('page_number', 1),
+                        page_end=item.get('page_end', item.get('page_number', 1)),
                         heading_path=item.get('heading_path', ''),
                         section_identifier=item.get('section_identifier', ''),
                         char_offset_start=item.get('char_offset_start', 0),
                         char_offset_end=item.get('char_offset_end', len(item['text'])),
                         token_count=item.get('token_count', len(item['text'].split())),
+                        chunk_level=item.get('chunk_level', 'standard'),
+                        chunk_strategy=item.get('chunk_strategy', 'structural_section'),
+                        chunker_version=item.get('chunker_version', '2.0.0'),
                         content_hash=item['content_hash'],
                         vector_id=item.get('vector_id', ''),
                         metadata=dict(item.get('metadata') or {}),
                     ))
                 saved_chunks = DocumentChunk.objects.bulk_create(created_chunks)
+                # Map original raw index -> persisted chunk for exact parent FK resolution even if duplicates pruned
+                orig_idx_to_saved = {
+                    item.get('_orig_idx'): saved_chunks[pos]
+                    for pos, item in enumerate(refined_chunks_data)
+                    if item.get('_orig_idx') is not None
+                }
+                for pos, item in enumerate(refined_chunks_data):
+                    p_local = item.get('parent_local_index')
+                    if p_local is not None:
+                        parent_obj = orig_idx_to_saved.get(p_local)
+                        if parent_obj is not None and parent_obj.id != saved_chunks[pos].id:
+                            saved_chunks[pos].parent_chunk = parent_obj
+                            saved_chunks[pos].save(update_fields=['parent_chunk'])
 
-            # Assign vector IDs matching newly created chunk UUIDs
+            # Assign vector IDs matching newly created chunk UUIDs (skipping non-indexed parent shells)
             chunks_to_upsert_vectors = []
             chunks_to_upsert_payloads = []
             chunks_to_upsert_ids = []
             active_vector_ids = set()
 
             for i, c in enumerate(saved_chunks):
+                if getattr(c, 'chunk_level', 'standard') == 'parent':
+                    continue
                 vec = refined_chunks_data[i].get('vector')
 
                 if vec is not None:
@@ -474,7 +552,12 @@ class DocumentQualityService:
                 else:
                     # Fallback embed if no vector exists
                     chunk_id_str = str(c.id)
-                    vec = embedder.embed_text(f"{c.contextual_header}\n---\n{c.text}")
+                    vec = validate_embedding_vector(
+                        embedder.embed_text(f"{c.contextual_header}\n---\n{c.text}"),
+                        expected_dim=int(getattr(embedder, 'dimension', 384)),
+                        normalization_policy=(embed_fp or {}).get('normalization_policy', 'l2_unit'),
+                        context_label='refinement_single_chunk',
+                    )
                     c.vector_id = chunk_id_str
                     c.save(update_fields=['vector_id'])
                     chunks_to_upsert_vectors.append(vec)
@@ -494,14 +577,23 @@ class DocumentQualityService:
                     })
                     active_vector_ids.add(chunk_id_str)
 
-            # Upsert replacement vectors
+            # Upsert replacement vectors with index fingerprint verification
             if chunks_to_upsert_vectors:
-                vstore.upsert_chunks(
-                    collection_name="lore_chunks",
-                    vectors=chunks_to_upsert_vectors,
-                    payloads=chunks_to_upsert_payloads,
-                    ids=chunks_to_upsert_ids
-                )
+                try:
+                    vstore.upsert_chunks(
+                        collection_name="lore_chunks",
+                        vectors=chunks_to_upsert_vectors,
+                        payloads=chunks_to_upsert_payloads,
+                        ids=chunks_to_upsert_ids,
+                        embedding_fingerprint=embed_fp,
+                    )
+                except TypeError:
+                    vstore.upsert_chunks(
+                        collection_name="lore_chunks",
+                        vectors=chunks_to_upsert_vectors,
+                        payloads=chunks_to_upsert_payloads,
+                        ids=chunks_to_upsert_ids,
+                    )
 
             # Clean up obsolete vectors from Qdrant that were deleted or re-chunked
             obsolete_vectors = [v_id for v_id in old_vector_ids if v_id and v_id not in active_vector_ids]
@@ -517,9 +609,9 @@ class DocumentQualityService:
                     except Exception as clean_err:
                         logger.warning(f"Could not purge obsolete vector {obs_id}: {clean_err}")
 
-            # Verify Post-Refinement Parity
+            # Verify Post-Refinement Parity across searchable leaf/standard chunks
             final_vector_count = vstore.count_document_chunks("lore_chunks", str(doc.id))
-            final_db_count = len(saved_chunks)
+            final_db_count = len([c for c in saved_chunks if getattr(c, 'chunk_level', 'standard') != 'parent'])
             parity_ok = (final_vector_count == final_db_count)
 
             report.vector_verification = {

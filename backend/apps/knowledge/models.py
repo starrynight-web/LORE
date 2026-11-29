@@ -15,10 +15,23 @@ class DocumentChunk(models.Model):
     text = models.TextField()
     contextual_header = models.TextField(blank=True, default='')
     page_number = models.PositiveIntegerField(default=1)
+    page_end = models.PositiveIntegerField(default=1)
     heading_path = models.CharField(max_length=500, blank=True, default='')
     char_offset_start = models.PositiveIntegerField(default=0)
     char_offset_end = models.PositiveIntegerField(default=0)
     token_count = models.PositiveIntegerField(default=0)
+
+    # Adaptive Chunking Hierarchy & Strategy Traceability
+    parent_chunk = models.ForeignKey(
+        'self',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='child_chunks',
+    )
+    chunk_level = models.CharField(max_length=20, default='standard', db_index=True)  # 'standard', 'parent', 'child'
+    chunk_strategy = models.CharField(max_length=50, default='structural_section', db_index=True)
+    chunker_version = models.CharField(max_length=32, default='2.0.0')
 
     # Vector store reference ID
     vector_id = models.CharField(max_length=64, blank=True, default='', db_index=True)

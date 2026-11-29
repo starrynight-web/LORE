@@ -23,6 +23,8 @@ def readiness_check(request):
     from django.db import connection
     from apps.retrieval.vector_store import QdrantVectorStore
 
+    from apps.retrieval.embeddings import get_embedding_adapter, get_embedding_health
+
     db_ok = True
     try:
         connection.cursor().execute("SELECT 1")
@@ -32,17 +34,51 @@ def readiness_check(request):
     vstore = QdrantVectorStore()
     qdrant_ok = vstore.client is not None
 
-    is_ready = db_ok and qdrant_ok
+    embed_degraded = False
+    embed_status = 'connected'
+    try:
+        adapter = get_embedding_adapter()
+        if getattr(adapter, 'is_fallback', False) or getattr(adapter, 'status', 'healthy') == 'degraded':
+            embed_status = 'degraded'
+            embed_degraded = True
+    except Exception:
+        embed_status = 'unavailable'
+        embed_degraded = True
+
+    emb_health = get_embedding_health()
+    index_compat_ok = True
+    index_compat_reason = None
+    if (
+        embed_status != 'unavailable'
+        and qdrant_ok
+        and emb_health.get('active_fingerprint')
+        and hasattr(vstore, 'verify_collection_compatibility')
+    ):
+        index_compat_ok, index_compat_reason = vstore.verify_collection_compatibility(
+            'lore_chunks', emb_health['active_fingerprint']
+        )
+        if not index_compat_ok:
+            embed_status = 'incompatible_index'
+            embed_degraded = True
+
+    is_ready = db_ok and qdrant_ok and embed_status != 'unavailable' and index_compat_ok
     status_code = 200 if is_ready else 503
 
     return Response({
-        'status': 'ready' if is_ready else 'degraded',
+        'status': 'ready' if (is_ready and not embed_degraded) else 'degraded',
         'service': 'lore-enterprise-backend',
         'dependencies': {
             'postgresql_database': 'connected' if db_ok else 'unreachable',
             'qdrant_vector_store': 'connected' if qdrant_ok else 'unreachable',
+            'embedding_service': embed_status,
             'tesseract_ocr': 'available' if getattr(settings, 'TESSERACT_CMD', '') else 'disabled',
-        }
+        },
+        'embedding_health': emb_health,
+        'index_compatibility': {
+            'collection': 'lore_chunks',
+            'compatible': index_compat_ok,
+            'reason': index_compat_reason,
+        },
     }, status=status_code)
 
 from apps.governance.views import telemetry_view

@@ -1,12 +1,15 @@
-import time
+import hashlib
 import logging
 import re
+import time
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import List, Dict, Any, Optional, Tuple, Union
 from django.conf import settings
 
 from apps.knowledge.models import DocumentChunk
 from apps.sources.models import SourceDocument
-from .vector_store import QdrantVectorStore
+from .vector_store import QdrantVectorStore, validate_and_merge_filters
 from .embeddings import get_embedding_adapter
 from .lexical import LexicalSearchService
 from .resilience import resilient_vector_search, qdrant_circuit_breaker, CircuitState
@@ -95,6 +98,8 @@ class HybridRetrievalService:
         self.reranker = reranker or RerankerFactory.get_reranker()
         self.last_diagnostics: Dict[str, Any] = {}
 
+    VALID_SEARCH_MODES = ('hybrid_rrf', 'hybrid', 'dense', 'vector_only', 'lexical', 'bm25_only', 'exact_match')
+
     def search(
         self,
         query: str,
@@ -116,15 +121,39 @@ class HybridRetrievalService:
         as_of=None,
         deep_context: bool = False,
         synthesis_mode: Optional[str] = None,
+        search_mode: str = 'hybrid_rrf',
+        dense_top_k: Optional[int] = None,
+        lexical_top_k: Optional[int] = None,
+        exact_top_k: Optional[int] = None,
+        dense_weight: Optional[float] = None,
+        lexical_weight: Optional[float] = None,
+        exact_weight: Optional[float] = None,
+        enable_exact_match: Optional[bool] = None,
+        min_vector_score: Optional[float] = None,
+        max_per_document: Optional[int] = None,
+        filters: Optional[Dict[str, Any]] = None,
+        conversation_history: Optional[List[str]] = None,
+        include_query_text_in_diagnostics: bool = False,
     ) -> List[Dict[str, Any]]:
         t_start = time.time()
         self.last_diagnostics = {}
         self.last_graph_result = None
 
+        normalized_mode = (search_mode or 'hybrid_rrf').strip().lower()
+        if normalized_mode == 'vector_only':
+            normalized_mode = 'dense'
+        elif normalized_mode == 'bm25_only':
+            normalized_mode = 'lexical'
+        if normalized_mode not in self.VALID_SEARCH_MODES:
+            normalized_mode = 'hybrid_rrf'
+
         if not query or not query.strip():
             self.last_diagnostics = {
                 'query_length': 0,
+                'query_tokens_count': 0,
+                'search_mode': normalized_mode,
                 'retrieval_mode': 'empty_query',
+                'empty_retrieval_reason': 'empty_query',
                 'selected_final_count': 0,
                 'total_ms': 0
             }
@@ -159,110 +188,310 @@ class HybridRetrievalService:
                 limit = 12
         else:
             budget = context_budget_tokens or getattr(settings, 'RETRIEVAL_CONTEXT_BUDGET_TOKENS', 800)
-        candidate_budget = min(24, max(16, limit * 2))
-        query_clean = query.strip()
-        q_tokens = [w.lower() for w in re.findall(r'\w+', query_clean) if len(w) > 1]
 
-        # ---------------- Stage 0b: Query Understanding & Intent Analysis ----------------
-        from .query_understanding import QueryUnderstandingService, QueryAnalysis
-        analysis = QueryUnderstandingService.analyze(query=query_clean, caller_as_of=as_of)
-        effective_as_of = as_of or analysis.target_date
+        # Widen pre-rerank pools cleanly and honor independent dense/lexical/exact top-K
+        effective_dense_k = int(dense_top_k) if dense_top_k else max(24, limit * 3)
+        effective_lex_k = int(lexical_top_k) if lexical_top_k else max(24, limit * 3)
+        effective_exact_k = int(exact_top_k) if exact_top_k else max(12, limit * 2)
+        candidate_budget = RerankerFactory.get_candidate_budget(limit)
+
+        query_clean = query.strip()
+        q_sha256 = hashlib.sha256(query_clean.encode('utf-8')).hexdigest()[:16]
+        q_tokens = [w.lower() for w in re.findall(r'[\u0980-\u09ff]+|\w+', query_clean) if len(w) > 1]
+
+        # ---------------- Stage 0b: Query Understanding & Security Filter Validation ----------------
+        t_qa_start = time.time()
+        from .query_understanding import QueryUnderstandingService, QueryIntent
+        analysis = QueryUnderstandingService.analyze(
+            query=query_clean,
+            caller_as_of=as_of,
+            conversation_history=conversation_history,
+        )
+        t_qa_end = time.time()
+
+        strategy_profile = getattr(analysis, 'retrieval_strategy', {}) or {}
+        eff_dense_w = float(dense_weight) if dense_weight is not None else float(strategy_profile.get('dense_weight', 1.0))
+        eff_lex_w = float(lexical_weight) if lexical_weight is not None else float(strategy_profile.get('lexical_weight', 1.0))
+        eff_exact_w = float(exact_weight) if exact_weight is not None else float(strategy_profile.get('exact_weight', 1.0))
+
+        # Security-locked caller scope NEVER overridable by user/model metadata filters
+        locked_security_scope: Dict[str, Any] = {
+            "workspace_id": workspace_id,
+            "organization_id": organization_id,
+        }
+        if collection_id:
+            locked_security_scope["collection_id"] = collection_id
+        if document_id and str(document_id).lower() != 'all':
+            locked_security_scope["document_id"] = document_id
+
+        qdrant_filter, validated_filters, rejected_filter_overrides = validate_and_merge_filters(
+            locked_security_scope, filters
+        )
+        if rejected_filter_overrides:
+            logger.warning("[Retrieval Security] Blocked metadata filter override attempt(s): %s", rejected_filter_overrides)
+
+        effective_as_of = as_of or validated_filters.get('effective_as_of') or analysis.target_date
+        # Preserve document_id lock from verified caller arg, or validated filter when caller did not restrict
+        effective_doc_id = (
+            document_id
+            if (document_id and str(document_id).lower() != 'all')
+            else validated_filters.get('document_id')
+        )
+
+        # Portfolio branch toggles
+        run_dense = normalized_mode in ('hybrid_rrf', 'hybrid', 'dense')
+        run_lexical = normalized_mode in ('hybrid_rrf', 'hybrid', 'lexical')
+        run_exact = (
+            normalized_mode == 'exact_match'
+            or (
+                normalized_mode in ('hybrid_rrf', 'hybrid')
+                and (
+                    enable_exact_match is True
+                    or (enable_exact_match is None and bool(strategy_profile.get('run_exact_match', False)))
+                )
+            )
+        )
 
         # ---------------- Stage 1: Dense Vector Search ----------------
         t_vec_start = time.time()
-        query_vec = self.embedder.embed_text(query_clean)
-        qdrant_filter = {
-            "workspace_id": workspace_id,
-            "organization_id": organization_id
-        }
-        if collection_id:
-            qdrant_filter["collection_id"] = collection_id
-        if document_id:
-            qdrant_filter["document_id"] = document_id
-
-        vector_hits = resilient_vector_search(
-            vector_store=self.vector_store,
-            collection_name="lore_chunks",
-            query_vector=query_vec,
-            filter_dict=qdrant_filter,
-            limit=candidate_budget,
-            workspace_id=workspace_id if workspace_id else None,
-            query_text=query_clean
+        embedding_fingerprint = (
+            self.embedder.get_fingerprint_dict()
+            if hasattr(self.embedder, "get_fingerprint_dict")
+            else None
         )
+        embedding_degraded = bool(
+            getattr(self.embedder, "is_fallback", False)
+            or getattr(self.embedder, "status", "healthy") == "degraded"
+        )
+        embedding_reason = getattr(self.embedder, "degradation_reason", None)
+        embedding_status = getattr(self.embedder, "status", "healthy")
+
+        query_vec: Optional[List[float]] = None
+        t_emb_start = time.time()
+        if run_dense:
+            try:
+                from .embeddings import validate_embedding_vector
+
+                raw_vec = self.embedder.embed_text(query_clean)
+                norm_pol = (embedding_fingerprint or {}).get("normalization_policy", "l2_unit")
+                exp_dim = int(getattr(self.embedder, "dimension", 384))
+                query_vec = validate_embedding_vector(
+                    raw_vec,
+                    expected_dim=exp_dim,
+                    normalization_policy=norm_pol,
+                    context_label="query_embedding",
+                )
+            except Exception as emb_err:
+                embedding_degraded = True
+                embedding_status = "degraded"
+                embedding_reason = f"query_embedding_failed: {emb_err}"
+                logger.error("[Retrieval] Query embedding failed cleanly: %s. Falling back to lexical search.", emb_err)
+        t_emb_end = time.time()
+
+        if run_dense and query_vec is not None and embedding_fingerprint and hasattr(self.vector_store, "verify_collection_compatibility"):
+            fp_ok, fp_reason = self.vector_store.verify_collection_compatibility("lore_chunks", embedding_fingerprint)
+            if not fp_ok:
+                embedding_degraded = True
+                embedding_status = "incompatible_index"
+                embedding_reason = fp_reason
+                logger.error("[Retrieval] Incompatible index fingerprint for 'lore_chunks': %s. Using lexical fallback.", fp_reason)
+                query_vec = None
+
+        if run_dense and query_vec is not None:
+            vector_hits = resilient_vector_search(
+                vector_store=self.vector_store,
+                collection_name="lore_chunks",
+                query_vector=query_vec,
+                filter_dict=qdrant_filter,
+                limit=effective_dense_k,
+                workspace_id=workspace_id if workspace_id else None,
+                query_text=query_clean,
+                embedding_fingerprint=embedding_fingerprint,
+                min_score=min_vector_score,
+                max_per_document=max_per_document,
+                metadata_filters=validated_filters,
+            )
+        else:
+            vector_hits = []
         t_vec_end = time.time()
 
-        # Check for vector outage / degraded fallback mode
-        vector_degraded = False
-        if any(h.get('payload', {}).get('circuit_breaker_active') for h in vector_hits) or \
-           qdrant_circuit_breaker.state == CircuitState.OPEN:
+        # Check for vector outage / degraded fallback / index incompatibility
+        compat_err = next(
+            (h.get('payload', {}).get('embedding_compatibility_error') for h in vector_hits if h.get('payload', {}).get('embedding_compatibility_error')),
+            None,
+        )
+        if compat_err:
+            embedding_degraded = True
+            embedding_status = "incompatible_index"
+            embedding_reason = compat_err
+
+        vector_degraded = embedding_degraded
+        if run_dense and (
+            any(h.get('payload', {}).get('circuit_breaker_active') for h in vector_hits)
+            or qdrant_circuit_breaker.state == CircuitState.OPEN
+        ):
             vector_degraded = True
 
-        vector_ranks = {}
+        vector_ranks: Dict[str, int] = {}
+        vector_scores: Dict[str, float] = {}
         for rank, hit in enumerate(vector_hits):
             cid = hit.get('payload', {}).get('chunk_id') or hit.get('id')
             if cid:
-                vector_ranks[str(cid)] = rank + 1
+                cid_s = str(cid)
+                if cid_s not in vector_ranks:
+                    vector_ranks[cid_s] = rank + 1
+                    vector_scores[cid_s] = float(hit.get('score', 0.0))
 
-        # ---------------- Stage 2: Database Full-Text Search ----------------
+        # ---------------- Stage 2: Multilingual BM25 & Exact-Match Search ----------------
         t_lex_start = time.time()
-        lexical_pairs = self.lexical_service.search_chunks(
-            query=query_clean,
-            workspace_id=workspace_id,
-            organization_id=organization_id,
-            collection_id=collection_id,
-            document_id=document_id,
-            limit=candidate_budget
-        )
-        t_lex_end = time.time()
-
-        lexical_ranks = {}
-        for rank, (lex_score, chk) in enumerate(lexical_pairs):
-            lexical_ranks[str(chk.id)] = rank + 1
-
-        # Phase 2 Focused Lexical BM25 Sub-Query:
-        # Fuse hits for rare domain terms / quoted phrases without generic filler dilution
-        if getattr(analysis, 'focused_lexical_query', None) and analysis.focused_lexical_query.strip().lower() != query_clean.lower():
-            focused_pairs = self.lexical_service.search_chunks(
-                query=analysis.focused_lexical_query,
-                workspace_id=workspace_id,
-                organization_id=organization_id,
-                collection_id=collection_id,
-                document_id=document_id,
-                limit=candidate_budget
-            )
-            for f_rank, (f_score, f_chk) in enumerate(focused_pairs):
-                f_cid = str(f_chk.id)
-                if f_cid in lexical_ranks:
-                    lexical_ranks[f_cid] = min(lexical_ranks[f_cid], f_rank + 1)
-                else:
-                    lexical_ranks[f_cid] = f_rank + 1
-
-        # Phase 3 Comparison Entity Sub-Queries & Quotas:
-        # Guarantee at least 2 top-scoring chunks per compared entity enter candidate pool
-        if getattr(analysis, 'compared_entities', None) and len(analysis.compared_entities) >= 2:
-            for entity in analysis.compared_entities:
-                entity_clean = entity.strip()
-                if not entity_clean:
-                    continue
-                ent_pairs = self.lexical_service.search_chunks(
-                    query=entity_clean,
+        lexical_pairs: List[Tuple[float, Any]] = []
+        lexical_ranks: Dict[str, int] = {}
+        lexical_scores: Dict[str, float] = {}
+        if run_lexical:
+            try:
+                lexical_pairs = self.lexical_service.search_chunks(
+                    query=query_clean,
                     workspace_id=workspace_id,
                     organization_id=organization_id,
                     collection_id=collection_id,
-                    document_id=document_id,
-                    limit=4
+                    document_id=effective_doc_id if not isinstance(effective_doc_id, list) else None,
+                    limit=effective_lex_k,
+                    filters=validated_filters,
                 )
-                for e_rank, (e_score, e_chk) in enumerate(ent_pairs[:2]):
-                    e_cid = str(e_chk.id)
-                    lexical_ranks[e_cid] = min(lexical_ranks.get(e_cid, 999), e_rank + 1)
+            except TypeError:
+                lexical_pairs = self.lexical_service.search_chunks(
+                    query=query_clean,
+                    workspace_id=workspace_id,
+                    organization_id=organization_id,
+                    collection_id=collection_id,
+                    document_id=effective_doc_id if not isinstance(effective_doc_id, list) else None,
+                    limit=effective_lex_k,
+                )
 
-        # ---------------- Stage 2b: Multi-Document Companion Guarantees (Requirement 3) ----------------
-        all_candidate_ids = set(vector_ranks.keys()) | set(lexical_ranks.keys())
+            for rank, (lex_score, chk) in enumerate(lexical_pairs):
+                cid_s = str(chk.id)
+                if cid_s not in lexical_ranks:
+                    lexical_ranks[cid_s] = rank + 1
+                    lexical_scores[cid_s] = float(lex_score)
+
+            # Focused Lexical BM25 Sub-Query (skip when exact_match branch already runs)
+            if (
+                not run_exact
+                and (getattr(analysis, 'exact_identifiers', None) or getattr(analysis, 'quoted_phrases', None))
+                and getattr(analysis, 'focused_lexical_query', None)
+                and analysis.focused_lexical_query.strip().lower() != query_clean.lower()
+            ):
+                try:
+                    focused_pairs = self.lexical_service.search_chunks(
+                        query=analysis.focused_lexical_query,
+                        workspace_id=workspace_id,
+                        organization_id=organization_id,
+                        collection_id=collection_id,
+                        document_id=effective_doc_id if not isinstance(effective_doc_id, list) else None,
+                        limit=effective_lex_k,
+                        filters=validated_filters,
+                    )
+                except TypeError:
+                    focused_pairs = self.lexical_service.search_chunks(
+                        query=analysis.focused_lexical_query,
+                        workspace_id=workspace_id,
+                        organization_id=organization_id,
+                        collection_id=collection_id,
+                        document_id=effective_doc_id if not isinstance(effective_doc_id, list) else None,
+                        limit=effective_lex_k,
+                    )
+                for f_rank, (f_score, f_chk) in enumerate(focused_pairs):
+                    f_cid = str(f_chk.id)
+                    lexical_ranks[f_cid] = min(lexical_ranks.get(f_cid, 9999), f_rank + 1)
+                    lexical_scores[f_cid] = max(lexical_scores.get(f_cid, 0.0), float(f_score))
+
+            # Multi-part sub-query coverage fusion (only when genuinely decomposed into 2+ parts)
+            sub_q_list = getattr(analysis, 'sub_queries', None) or []
+            if len(sub_q_list) >= 2:
+                for sub_q in sub_q_list[:3]:
+                    if not sub_q or sub_q.strip().lower() == query_clean.lower():
+                        continue
+                    try:
+                        sub_pairs = self.lexical_service.search_chunks(
+                            query=sub_q,
+                            workspace_id=workspace_id,
+                            organization_id=organization_id,
+                            collection_id=collection_id,
+                            document_id=effective_doc_id if not isinstance(effective_doc_id, list) else None,
+                            limit=max(8, limit),
+                            filters=validated_filters,
+                        )
+                        for s_rank, (s_score, s_chk) in enumerate(sub_pairs):
+                            s_cid = str(s_chk.id)
+                            lexical_ranks[s_cid] = min(lexical_ranks.get(s_cid, 9999), s_rank + 1)
+                            lexical_scores[s_cid] = max(lexical_scores.get(s_cid, 0.0), float(s_score))
+                    except Exception:
+                        pass
+
+            # Comparison Entity Sub-Queries & Quotas
+            if getattr(analysis, 'compared_entities', None) and len(analysis.compared_entities) >= 2:
+                for entity in analysis.compared_entities:
+                    entity_clean = entity.strip()
+                    if not entity_clean:
+                        continue
+                    try:
+                        ent_pairs = self.lexical_service.search_chunks(
+                            query=entity_clean,
+                            workspace_id=workspace_id,
+                            organization_id=organization_id,
+                            collection_id=collection_id,
+                            document_id=effective_doc_id if not isinstance(effective_doc_id, list) else None,
+                            limit=4,
+                            filters=validated_filters,
+                        )
+                    except TypeError:
+                        ent_pairs = self.lexical_service.search_chunks(
+                            query=entity_clean,
+                            workspace_id=workspace_id,
+                            organization_id=organization_id,
+                            collection_id=collection_id,
+                            document_id=effective_doc_id if not isinstance(effective_doc_id, list) else None,
+                            limit=4,
+                        )
+                    for e_rank, (e_score, e_chk) in enumerate(ent_pairs[:2]):
+                        e_cid = str(e_chk.id)
+                        lexical_ranks[e_cid] = min(lexical_ranks.get(e_cid, 9999), e_rank + 1)
+                        lexical_scores[e_cid] = max(lexical_scores.get(e_cid, 0.0), float(e_score))
+        t_lex_end = time.time()
+
+        # ---------------- Stage 2c: Specialized Exact-Match Search Branch ----------------
+        t_exact_start = time.time()
+        exact_pairs: List[Tuple[float, Any]] = []
+        exact_ranks: Dict[str, int] = {}
+        exact_scores: Dict[str, float] = {}
+        if run_exact and hasattr(self.lexical_service, 'exact_match_chunks'):
+            try:
+                exact_pairs = self.lexical_service.exact_match_chunks(
+                    query=query_clean,
+                    workspace_id=workspace_id,
+                    organization_id=organization_id,
+                    collection_id=collection_id,
+                    document_id=effective_doc_id if not isinstance(effective_doc_id, list) else None,
+                    limit=effective_exact_k,
+                    filters=validated_filters,
+                )
+            except Exception as ex_err:
+                logger.debug("[Retrieval] Exact-match branch skipped: %s", ex_err)
+            for ex_rank, (ex_score, ex_chk) in enumerate(exact_pairs):
+                ex_cid = str(ex_chk.id)
+                if ex_cid not in exact_ranks:
+                    exact_ranks[ex_cid] = ex_rank + 1
+                    exact_scores[ex_cid] = float(ex_score)
+        t_exact_end = time.time()
+
+        # ---------------- Stage 2b: Multi-Document Companion Guarantees ----------------
+        all_candidate_ids = set(vector_ranks.keys()) | set(lexical_ranks.keys()) | set(exact_ranks.keys())
+        overlap_ids = set(vector_ranks.keys()) & (set(lexical_ranks.keys()) | set(exact_ranks.keys()))
+
         if workspace_id and analysis.all_target_doc_codes and (not document_id or str(document_id).lower() == 'all'):
             for t_code in analysis.all_target_doc_codes:
                 if t_code.upper() == 'DOC-021':
                     continue
-                # Verify if this target code is present in candidate IDs
                 from django.db.models import Q
                 code_q = Q(document__document_code=t_code.upper()) | Q(document__title__icontains=t_code) | Q(document__original_filename__icontains=t_code)
                 has_cand = DocumentChunk.objects.filter(
@@ -271,15 +500,15 @@ class HybridRetrievalService:
                 if not has_cand:
                     comp_chunks = DocumentChunk.objects.filter(
                         workspace_id=workspace_id
-                    ).filter(code_q).exclude(
+                    ).exclude(chunk_level='parent').filter(code_q).exclude(
                         document__status__in=['quarantined', 'failed', 'deleted', 'uploaded', 'needs_review', 'queued']
                     ).order_by('chunk_index')[:4]
                     for comp_c in comp_chunks:
                         comp_cid = str(comp_c.id)
                         all_candidate_ids.add(comp_cid)
-                        lexical_ranks[comp_cid] = min(lexical_ranks.get(comp_cid, 999), 12)
+                        lexical_ranks[comp_cid] = min(lexical_ranks.get(comp_cid, 9999), 12)
 
-        # Negative Retrieval / Missing Document Boundary Detection (Requirement 3 & 7)
+        # Negative Retrieval / Missing Document Boundary Detection
         missing_boundary_candidates = []
         if (analysis.is_negative_query or 'DOC-021' in [c.upper() for c in analysis.all_target_doc_codes]) and (not document_id or str(document_id).lower() == 'all'):
             missing_docs = SourceDocument.objects.filter(workspace_id=workspace_id, is_missing=True)
@@ -306,100 +535,132 @@ class HybridRetrievalService:
                     'score': 1.0,
                     'token_count': 30,
                     'graph_expanded': False,
-                    'candidate_ranks': {'vector_rank': 1, 'lexical_rank': 1},
+                    'candidate_ranks': {'vector_rank': 1, 'lexical_rank': 1, 'exact_rank': 1},
                     'fusion_params': {'k': float(rrf_k), 'rrf_score': 0.99},
                     'retrieval_status': 'corpus_boundary_negative'
                 })
 
-        # ---------------- Stage 3: Reciprocal Rank Fusion (RRF) ----------------
+        # ---------------- Stage 3: Metadata Filtering & Reciprocal Rank Fusion ----------------
         t_fusion_start = time.time()
 
+        empty_reason = None
         if not all_candidate_ids:
-            total_elapsed = int((time.time() - t_start) * 1000)
-            self.last_diagnostics = {
-                'query_length': len(query_clean),
-                'query_tokens_count': len(q_tokens),
-                'retrieval_mode': 'degraded_lexical_only' if vector_degraded else 'hybrid',
-                'vector_store_healthy': not vector_degraded,
-                'circuit_breaker_active': vector_degraded,
-                'stage_timings_ms': {
-                    'vector_ms': max(1, int((t_vec_end - t_vec_start) * 1000)),
-                    'lexical_ms': max(1, int((t_lex_end - t_lex_start) * 1000)),
+            if vector_degraded and not lexical_ranks and not exact_ranks:
+                empty_reason = 'vector_store_degraded_and_no_lexical_match'
+            elif validated_filters:
+                empty_reason = 'strict_metadata_filter_or_no_corpus_match'
+            else:
+                empty_reason = 'no_corpus_matches'
+            self.last_diagnostics = self._build_search_diagnostics(
+                query_clean=query_clean,
+                q_sha256=q_sha256,
+                q_tokens=q_tokens,
+                include_query_text=include_query_text_in_diagnostics,
+                normalized_mode=normalized_mode,
+                vector_degraded=vector_degraded,
+                enable_graph_expansion=enable_graph_expansion,
+                analysis=analysis,
+                effective_dense_k=effective_dense_k,
+                effective_lex_k=effective_lex_k,
+                effective_exact_k=effective_exact_k,
+                candidate_budget=candidate_budget,
+                budget=budget,
+                rrf_k=float(rrf_k),
+                eff_dense_w=eff_dense_w,
+                eff_lex_w=eff_lex_w,
+                eff_exact_w=eff_exact_w,
+                vector_hits=vector_hits,
+                lexical_pairs=lexical_pairs,
+                exact_pairs=exact_pairs,
+                overlap_ids=overlap_ids,
+                all_candidate_ids=all_candidate_ids,
+                vector_ranks=vector_ranks,
+                lexical_ranks=lexical_ranks,
+                exact_ranks=exact_ranks,
+                rrf_candidates=[],
+                tie_count=0,
+                expanded_chunks_list=[],
+                merged_candidates=[],
+                reranked_candidates=[],
+                final_results=[],
+                chunks_map={},
+                filtered_candidates={},
+                locked_security_scope=locked_security_scope,
+                validated_filters=validated_filters,
+                rejected_filter_overrides=rejected_filter_overrides,
+                empty_reason=empty_reason,
+                accumulated_tokens=0,
+                truncated_count=0,
+                graph_status='skipped_no_seeds',
+                graph_degraded=False,
+                graph_max_depth=graph_max_depth,
+                graph_res=None,
+                active_reranker=self.reranker,
+                shadow_diag=None,
+                embedding_status=embedding_status,
+                embedding_degraded=embedding_degraded,
+                embedding_reason=embedding_reason,
+                embedding_fingerprint=embedding_fingerprint,
+                timings_ms={
+                    'query_analysis_ms': max(0, int((t_qa_end - t_qa_start) * 1000)),
+                    'embedding_ms': max(0, int((t_emb_end - t_emb_start) * 1000)),
+                    'vector_ms': max(1, int((t_vec_end - t_vec_start) * 1000)) if run_dense else 0,
+                    'lexical_ms': max(1, int((t_lex_end - t_lex_start) * 1000)) if run_lexical else 0,
+                    'exact_ms': max(0, int((t_exact_end - t_exact_start) * 1000)) if run_exact else 0,
                     'fusion_ms': 0,
+                    'filter_ms': 0,
                     'graph_ms': 0,
                     'rerank_ms': 0,
-                    'total_ms': total_elapsed,
+                    'total_ms': int((time.time() - t_start) * 1000),
                 },
-                'candidate_counts': {
-                    'vector_candidates': len(vector_hits),
-                    'lexical_candidates': len(lexical_pairs),
-                    'unique_fused_candidates': 0,
-                    'graph_expanded_candidates': 0,
-                    'reranked_candidates': 0,
-                    'selected_final_count': 0,
-                },
-                'context_budget': {
-                    'configured_budget_tokens': budget,
-                    'consumed_tokens': 0,
-                    'truncated_candidates_count': 0,
-                },
-                'graph_traversal': {
-                    'enabled': enable_graph_expansion,
-                    'status': 'skipped_no_seeds',
-                    'degraded': False,
-                    'nodes_expanded_count': 0,
-                },
-                'lexical_backend': self.lexical_service.get_backend_info(),
-                'embedding_provider': self.embedder.provider_name,
-                'embedding_model': self.embedder.model_name,
-                'embedding_status': getattr(self.embedder, 'status', 'healthy')
-            }
+            )
             return []
 
-        # Relational Authoritative Gate:
-        # Load chunks from PostgreSQL with strict publication and version validation
+        t_filter_start = time.time()
+        # Authoritative Relational Gate (tenant/workspace/status/ACL NEVER overridable)
         chunks_qs = DocumentChunk.objects.filter(
             id__in=all_candidate_ids,
             workspace_id=workspace_id,
             organization_id=organization_id,
         ).exclude(
             document__status__in=['quarantined', 'failed', 'deleted', 'uploaded', 'needs_review', 'queued']
+        ).exclude(
+            chunk_level='parent'
         ).select_related('document', 'document__collection', 'document_version', 'document__permissions')
 
         if collection_id:
             chunks_qs = chunks_qs.filter(document__collection_id=collection_id)
-        if document_id:
+        if document_id and str(document_id).lower() != 'all':
             chunks_qs = chunks_qs.filter(document_id=document_id)
 
-        # Check if query explicitly asks about older/historical versions (Requirement 7)
+        # Distinguish genuine historical/specific-version queries from "current/latest as of October 2026"
+        explicit_ver_match = re.search(r'\b(?:v\d+|version\s*\d+|older\s+version|prior\s+version|previous\s+version|historical|archived|superseded)\b', query_clean.lower())
         is_historical_or_version_query = bool(
-            effective_as_of or
-            analysis.is_historical or
-            re.search(r'\b(?:v\d+|version\s*\d+|older\s+version|prior\s+version|previous\s+version|historical)\b', query_clean.lower())
+            (analysis.is_historical or explicit_ver_match or (effective_as_of and analysis.intent == QueryIntent.HISTORICAL_AS_OF_LOOKUP))
+            and not getattr(analysis, 'is_latest_query', False)
         )
 
         filtered_candidates = {}
         chunks_map = {}
         for c in chunks_qs:
             cid_str = str(c.id)
-            # 1. Access permissions filter before evidence enters model context (Requirement 5)
+            # 1. Access permissions filter before evidence enters model context
             if hasattr(c.document, 'permissions'):
                 perm = getattr(c.document, 'permissions', None)
                 if perm and not perm.is_user_permitted(user=user, user_role=user_role):
                     filtered_candidates[cid_str] = f'FILTERED_PERMISSION_DENIED_{perm.access_level.upper()}'
                     continue
 
-            # 2. Temporal validity filter using validated metadata (Requirement 5)
-            from .query_understanding import QueryIntent
-            if analysis.intent == QueryIntent.HISTORICAL_AS_OF_LOOKUP and effective_as_of:
-                if c.document.effective_from and c.document.effective_from.isoformat() > effective_as_of:
-                    filtered_candidates[cid_str] = f'FILTERED_NOT_YET_EFFECTIVE_AS_OF_{effective_as_of}'
+            # 2. Temporal validity gate (enforced whenever effective_as_of or HISTORICAL_AS_OF_LOOKUP applies)
+            if effective_as_of and (analysis.intent == QueryIntent.HISTORICAL_AS_OF_LOOKUP or getattr(analysis, 'is_latest_query', False) or validated_filters.get('effective_as_of')):
+                if c.document.effective_from and c.document.effective_from.isoformat()[:10] > str(effective_as_of)[:10]:
+                    filtered_candidates[cid_str] = f'FILTERED_NOT_YET_EFFECTIVE_AS_OF_{str(effective_as_of)[:10]}'
                     continue
-                if c.document.effective_to and c.document.effective_to.isoformat() < effective_as_of:
-                    filtered_candidates[cid_str] = f'FILTERED_EXPIRED_PRIOR_TO_{effective_as_of}'
+                if c.document.effective_to and c.document.effective_to.isoformat()[:10] < str(effective_as_of)[:10]:
+                    filtered_candidates[cid_str] = f'FILTERED_EXPIRED_PRIOR_TO_{str(effective_as_of)[:10]}'
                     continue
 
-            # 3. Version and supersession filter (Requirement 4 & 5)
+            # 3. Version and supersession gate
             if not is_historical_or_version_query:
                 if c.document_version and c.document_version.version_number < c.document.current_version_number:
                     filtered_candidates[cid_str] = 'FILTERED_SUPERSEDED_HISTORICAL_VERSION'
@@ -408,24 +669,126 @@ class HybridRetrievalService:
                     filtered_candidates[cid_str] = 'FILTERED_SUPERSEDED_DOCUMENT'
                     continue
 
+            # 4. Extended user-requested validated metadata filters
+            if validated_filters:
+                if validated_filters.get('document_id'):
+                    req_docs = validated_filters['document_id']
+                    req_set = set(req_docs) if isinstance(req_docs, list) else {str(req_docs)}
+                    if str(c.document_id) not in req_set:
+                        filtered_candidates[cid_str] = 'FILTERED_METADATA_DOCUMENT'
+                        continue
+                if validated_filters.get('document_code') and (c.document.document_code or '').upper() != validated_filters['document_code']:
+                    filtered_candidates[cid_str] = 'FILTERED_METADATA_DOCUMENT_CODE'
+                    continue
+                if validated_filters.get('page_number') is not None and int(c.page_number or 1) != int(validated_filters['page_number']):
+                    filtered_candidates[cid_str] = 'FILTERED_METADATA_PAGE'
+                    continue
+                if validated_filters.get('page_range'):
+                    lo_p, hi_p = validated_filters['page_range']
+                    p_val = int(c.page_number or 1)
+                    if not (lo_p <= p_val <= hi_p):
+                        filtered_candidates[cid_str] = 'FILTERED_METADATA_PAGE_RANGE'
+                        continue
+                if validated_filters.get('section_identifier'):
+                    sec_req = validated_filters['section_identifier'].lower()
+                    if sec_req not in (c.section_identifier or '').lower() and sec_req not in (c.heading_path or '').lower():
+                        filtered_candidates[cid_str] = 'FILTERED_METADATA_SECTION'
+                        continue
+                if validated_filters.get('document_version') is not None:
+                    c_ver = c.document_version.version_number if c.document_version else c.document.current_version_number
+                    if int(c_ver) != int(validated_filters['document_version']):
+                        filtered_candidates[cid_str] = 'FILTERED_METADATA_VERSION'
+                        continue
+                if validated_filters.get('source_type') and (c.document.document_type or '').lower() != validated_filters['source_type']:
+                    filtered_candidates[cid_str] = 'FILTERED_METADATA_SOURCE_TYPE'
+                    continue
+                if validated_filters.get('status'):
+                    st_req = validated_filters['status']
+                    st_allowed = set(st_req) if isinstance(st_req, list) else {str(st_req)}
+                    c_gov = (c.document.governance_status or c.document.status or '').lower()
+                    if c_gov not in st_allowed:
+                        filtered_candidates[cid_str] = 'FILTERED_METADATA_STATUS'
+                        continue
+                if validated_filters.get('language'):
+                    has_bn_chk = bool(re.search(r'[\u0980-\u09ff]', c.text or ''))
+                    c_lang = 'bn' if has_bn_chk else 'en'
+                    if c_lang != validated_filters['language']:
+                        filtered_candidates[cid_str] = 'FILTERED_METADATA_LANGUAGE'
+                        continue
+                if validated_filters.get('entity'):
+                    ent_req = validated_filters['entity'].lower()
+                    if ent_req not in f"{c.document.title} {c.contextual_header} {c.text}".lower():
+                        filtered_candidates[cid_str] = 'FILTERED_METADATA_ENTITY'
+                        continue
+
             chunks_map[cid_str] = c
 
         for cid in all_candidate_ids:
             if cid not in chunks_map and cid not in filtered_candidates:
                 filtered_candidates[cid] = 'FILTERED_STATUS_OR_SCOPE_EXCLUDED'
+        t_filter_end = time.time()
 
+        # Fusion Computation: Reciprocal Rank Fusion (default) or Calibrated Linear Blend ('hybrid')
         rrf_candidates = []
         k = float(rrf_k)
-        for cid in all_candidate_ids:
-            chk = chunks_map.get(cid)
-            if not chk:
-                continue
+        # Precompute min-max normalized scores for calibrated linear mode if selected
+        v_norm_map: Dict[str, float] = {}
+        l_norm_map: Dict[str, float] = {}
+        if normalized_mode == 'hybrid':
+            v_vals = list(vector_scores.values())
+            l_vals = list(lexical_scores.values())
+            v_lo, v_hi = (min(v_vals), max(v_vals)) if v_vals else (0.0, 1.0)
+            l_lo, l_hi = (min(l_vals), max(l_vals)) if l_vals else (0.0, 1.0)
+            v_norm_map = {
+                cid: (1.0 if v_hi <= v_lo else (sc - v_lo) / (v_hi - v_lo))
+                for cid, sc in vector_scores.items()
+            }
+            l_norm_map = {
+                cid: (1.0 if l_hi <= l_lo else (sc - l_lo) / (l_hi - l_lo))
+                for cid, sc in lexical_scores.items()
+            }
 
-            r_vec = vector_ranks.get(cid, 999)
-            r_lex = lexical_ranks.get(cid, 999)
+        fused_sort_records: List[Tuple[Tuple[float, int, int, str], float, Any]] = []
+        score_freq: Counter = Counter()
+        for cid in chunks_map:
+            chk = chunks_map[cid]
+            in_vec = cid in vector_ranks
+            in_lex = cid in lexical_ranks
+            in_ex = cid in exact_ranks
 
-            rrf_score = (1.0 / (k + r_vec)) + (1.0 / (k + r_lex))
-            rrf_candidates.append((rrf_score, chk))
+            branch_count = int(in_vec) + int(in_lex) + int(in_ex)
+            best_rank = min(
+                vector_ranks.get(cid, 9999),
+                lexical_ranks.get(cid, 9999),
+                exact_ranks.get(cid, 9999),
+            )
+
+            if normalized_mode == 'hybrid':
+                denom_w = (eff_dense_w if vector_ranks else 0.0) + (eff_lex_w if lexical_ranks else 0.0)
+                if denom_w <= 0:
+                    denom_w = 1.0
+                fused_score = (
+                    (eff_dense_w * v_norm_map.get(cid, 0.0) if in_vec else 0.0)
+                    + (eff_lex_w * l_norm_map.get(cid, 0.0) if in_lex else 0.0)
+                    + (eff_exact_w * 0.25 if in_ex else 0.0)
+                ) / denom_w
+            else:
+                fused_score = 0.0
+                if in_vec:
+                    fused_score += eff_dense_w * (1.0 / (k + vector_ranks[cid]))
+                if in_lex:
+                    fused_score += eff_lex_w * (1.0 / (k + lexical_ranks[cid]))
+                if in_ex:
+                    fused_score += eff_exact_w * (1.0 / (k + exact_ranks[cid]))
+
+            score_freq[round(fused_score, 8)] += 1
+            # Deterministic tie-breaking: score desc, branch overlap desc, best single rank asc, cid asc
+            sort_key = (-round(fused_score, 8), -branch_count, best_rank, cid)
+            fused_sort_records.append((sort_key, fused_score, chk))
+
+        fused_sort_records.sort(key=lambda item: item[0])
+        tie_count = sum(cnt - 1 for cnt in score_freq.values() if cnt > 1)
+        rrf_candidates = [(f_score, chk) for _, f_score, chk in fused_sort_records]
 
         t_fusion_end = time.time()
 
@@ -503,6 +866,7 @@ class HybridRetrievalService:
                 'document_type': chk.document.document_type,
                 'document_version': ver_num,
                 'page_number': chk.page_number,
+                'page_end': getattr(chk, 'page_end', chk.page_number),
                 'heading_path': chk.heading_path,
                 'section_identifier': chk.section_identifier or "",
                 'governance_status': chk.document.governance_status or chk.document.status or "ready",
@@ -511,6 +875,10 @@ class HybridRetrievalService:
                 'text': chk.text,
                 'contextual_header': chk.contextual_header,
                 'authority_level': chk.document.authority_level,
+                'chunk_level': getattr(chk, 'chunk_level', 'standard'),
+                'chunk_strategy': getattr(chk, 'chunk_strategy', 'structural_section'),
+                'chunker_version': getattr(chk, 'chunker_version', '2.0.0'),
+                'parent_chunk_id': str(chk.parent_chunk_id) if getattr(chk, 'parent_chunk_id', None) else None,
                 'rrf_score': rrf_score,
                 'token_count': tokens,
                 'graph_expanded': False,
@@ -631,12 +999,12 @@ class HybridRetrievalService:
                     sc = item[0]
                     meta = item[2] if len(item) > 2 and isinstance(item[2], dict) else {}
                     hits = meta.get('exact_salience_hits', 0)
-                    auth = meta.get('authority_level', getattr(getattr(item[1], 'document', None), 'authority_level', 3))
+                    orig = meta.get('original_retrieval_score', meta.get('rrf_score', 0.0))
                 else:
                     sc = item.get('score', 0.0)
                     hits = item.get('exact_salience_hits', item.get('reranking_scores', {}).get('exact_salience_hits', 0))
-                    auth = item.get('authority_level', 3)
-                return (round(sc, 3), hits, sc, auth)
+                    orig = item.get('original_retrieval_score', item.get('rrf_score', 0.0))
+                return (round(sc, 3), hits, sc, orig)
 
             adjusted_reranked.sort(key=_tiebreak_key, reverse=True)
             reranked_candidates = adjusted_reranked
@@ -650,12 +1018,15 @@ class HybridRetrievalService:
         if getattr(settings, 'RERANKER_SHADOW_MODE', False) and active_reranker.backend_name == 'heuristic':
             try:
                 from .reranking.shadow import ShadowRerankerEvaluator
-                from .reranking.neural import NeuralCrossEncoderReranker
+                shadow_reranker = RerankerFactory.get_reranker(
+                    backend='neural',
+                    fallback_policy='fail',
+                )
                 shadow_diag = ShadowRerankerEvaluator.evaluate(
                     query=query_clean,
                     eligible_candidates=merged_candidates,
                     primary_results=reranked_candidates,
-                    shadow_reranker=NeuralCrossEncoderReranker(),
+                    shadow_reranker=shadow_reranker,
                     top_k=candidate_budget
                 )
             except Exception as se:
@@ -689,6 +1060,8 @@ class HybridRetrievalService:
                     sibling_chunks = DocumentChunk.objects.filter(
                         document_id=c_doc_id,
                         chunk_index__in=[c_idx - 1, c_idx + 1]
+                    ).exclude(
+                        chunk_level='parent'
                     ).exclude(
                         document__status__in=['quarantined', 'failed', 'deleted', 'uploaded', 'needs_review', 'queued']
                     ).select_related('document', 'document_version')
@@ -729,6 +1102,75 @@ class HybridRetrievalService:
                             })
             if expanded_with_siblings:
                 reranked_candidates = list(reranked_candidates) + expanded_with_siblings
+
+        # ---------------- Stage 4c: Adaptive Parent-Child Context Promotion ----------------
+        # Retrieve children for precision, expanding to parent section context ONLY when:
+        #   - child belongs to a parent section (parent_chunk_id is set) AND
+        #   - parent is not already represented, budget allows, and deep/policy/exception context helps.
+        if reranked_candidates:
+            seen_parent_ids = set()
+            promoted_parents = []
+            for cand_item in reranked_candidates[:4]:
+                chk_obj = cand_item[1] if isinstance(cand_item, tuple) else None
+                cand_dict = cand_item if isinstance(cand_item, dict) else None
+                c_id = str(getattr(chk_obj, 'id', '') or (cand_dict.get('chunk_id', '') if cand_dict else ''))
+                if not c_id or c_id.startswith('missing-'):
+                    continue
+                db_chk = chk_obj if hasattr(chk_obj, 'parent_chunk_id') else DocumentChunk.objects.select_related('parent_chunk', 'document', 'document_version').filter(id=c_id).first()
+                if not db_chk or not getattr(db_chk, 'parent_chunk_id', None):
+                    continue
+                p_obj = getattr(db_chk, 'parent_chunk', None)
+                if not p_obj:
+                    continue
+                p_id = str(p_obj.id)
+                if p_id in seen_parent_ids:
+                    continue
+                child_txt = (getattr(db_chk, 'text', '') or '').lower()
+                parent_txt = getattr(p_obj, 'text', '') or ''
+                has_additional_exception = (
+                    any(k in parent_txt.lower() for k in ('exception', 'unless', 'provided that', 'subject to'))
+                    and not any(k in child_txt for k in ('exception', 'unless', 'provided that', 'subject to'))
+                )
+                if not (deep_context or synthesis_mode == 'generative' or budget > 800 or has_additional_exception):
+                    continue
+                seen_parent_ids.add(p_id)
+                parent_tokens = p_obj.token_count or len(parent_txt.split())
+                if parent_tokens <= max(200, int(budget * 0.5)):
+                    base_score = cand_item[0] if isinstance(cand_item, tuple) else float(cand_dict.get('score', 0.5))
+                    p_ver = db_chk.document_version.version_number if db_chk.document_version else db_chk.document.current_version_number
+                    promoted_parents.append({
+                        'chunk_id': p_id,
+                        'chunk_index': p_obj.chunk_index,
+                        'document_id': str(p_obj.document_id),
+                        'document_title': db_chk.document.canonical_title or db_chk.document.title,
+                        'document_code': db_chk.document.document_code or "",
+                        'document_type': db_chk.document.document_type,
+                        'document_version': p_ver,
+                        'page_number': p_obj.page_number,
+                        'page_end': getattr(p_obj, 'page_end', p_obj.page_number),
+                        'heading_path': p_obj.heading_path,
+                        'section_identifier': p_obj.section_identifier or "",
+                        'governance_status': db_chk.document.governance_status or db_chk.document.status or "ready",
+                        'effective_from': db_chk.document.effective_from.isoformat() if db_chk.document.effective_from else "",
+                        'effective_to': db_chk.document.effective_to.isoformat() if db_chk.document.effective_to else "",
+                        'text': parent_txt,
+                        'contextual_header': p_obj.contextual_header,
+                        'authority_level': db_chk.document.authority_level,
+                        'rrf_score': round(float(base_score) * 0.92, 4),
+                        'score': round(float(base_score) * 0.94, 4),
+                        'token_count': parent_tokens,
+                        'chunk_level': 'parent',
+                        'chunk_strategy': getattr(p_obj, 'chunk_strategy', 'parent_child'),
+                        'chunker_version': getattr(p_obj, 'chunker_version', '2.0.0'),
+                        'parent_chunk_id': p_id,
+                        'expanded_from_child_id': c_id,
+                        'graph_expanded': False,
+                        'candidate_ranks': {'vector_rank': None, 'lexical_rank': None},
+                        'fusion_params': {'k': float(rrf_k), 'rrf_score': round(float(base_score) * 0.92, 4)},
+                        'retrieval_status': 'parent_expanded',
+                    })
+            if promoted_parents:
+                reranked_candidates = list(reranked_candidates) + promoted_parents
 
         # Phase 3 Per-Entity Quota Prioritization for Comparison Queries:
         # Guarantee each compared entity gets its top chunks evaluated first into final_results
@@ -816,6 +1258,7 @@ class HybridRetrievalService:
                 r_vec = c_ranks.get('vector_rank')
                 r_lex = c_ranks.get('lexical_rank')
 
+            expanded_from_child_id = cand.get('expanded_from_child_id') if isinstance(cand, dict) else None
             # Requirement 4 & Phase 3: Deduplicate identical and overlapping same-page chunks (e.g. SLANet table vs OCR text)
             # keeping the richer/higher-scoring chunk while retaining strongest provenance
             clean_text_cand = re.sub(r'\s+', ' ', (text or '').lower().strip())
@@ -823,6 +1266,12 @@ class HybridRetrievalService:
             is_dup = False
             dup_existing_idx = None
             for idx, existing in enumerate(final_results):
+                if ret_stat == 'parent_expanded' and (
+                    existing.get('parent_chunk_id') == cid
+                    or (expanded_from_child_id and existing.get('chunk_id') == expanded_from_child_id)
+                ):
+                    # Preserve precision child citation alongside its promoted parent section
+                    continue
                 if existing.get('document_id') == doc_id or existing.get('document_title') == doc_title:
                     ex_clean = re.sub(r'\s+', ' ', (existing.get('text') or '').lower().strip())
                     # Distinct pages from the same document represent different sections/chapters
@@ -944,6 +1393,7 @@ class HybridRetrievalService:
                 'document_type': doc_type,
                 'document_version': ver_num,
                 'page_number': page_num,
+                'page_end': getattr(chk, 'page_end', page_num) if isinstance(cand, tuple) else cand.get('page_end', page_num),
                 'heading_path': heading_path,
                 'section_identifier': sec_id,
                 'governance_status': doc_gov_status,
@@ -952,8 +1402,13 @@ class HybridRetrievalService:
                 'text': text,
                 'contextual_header': header,
                 'authority_level': auth_level,
+                'chunk_level': getattr(chk, 'chunk_level', 'standard') if isinstance(cand, tuple) else cand.get('chunk_level', 'standard'),
+                'chunk_strategy': getattr(chk, 'chunk_strategy', 'structural_section') if isinstance(cand, tuple) else cand.get('chunk_strategy', 'structural_section'),
+                'chunker_version': getattr(chk, 'chunker_version', '2.0.0') if isinstance(cand, tuple) else cand.get('chunker_version', '2.0.0'),
+                'parent_chunk_id': (str(chk.parent_chunk_id) if getattr(chk, 'parent_chunk_id', None) else None) if isinstance(cand, tuple) else cand.get('parent_chunk_id'),
                 'role': cand_role,
                 'score': round(final_score, 4),
+                'original_retrieval_score': meta.get('original_retrieval_score', meta.get('rrf_score', 0)),
                 'rrf_score': meta.get('rrf_score', 0),
                 'token_coverage': meta.get('token_coverage', 0),
                 'phrase_match': meta.get('phrase_match', False),
@@ -969,6 +1424,12 @@ class HybridRetrievalService:
                 },
                 'reranking_scores': {
                     'relevance_score': round(final_score, 4),
+                    'original_retrieval_score': meta.get('original_retrieval_score', meta.get('rrf_score', 0)),
+                    'neural_score': meta.get('neural_score'),
+                    'raw_logit': meta.get('raw_logit'),
+                    'calibrated_score': meta.get('calibrated_score'),
+                    'calibration_mode': meta.get('calibration_mode'),
+                    'reranker_backend': meta.get('reranker_backend', active_reranker.backend_name),
                     'norm_rrf': meta.get('norm_rrf', 0),
                     'token_coverage': meta.get('token_coverage', 0),
                     'phrase_bonus': meta.get('phrase_bonus', 0),
@@ -1040,88 +1501,269 @@ class HybridRetrievalService:
                 'role': selected_item.get('role') if selected_item else None
             })
 
-        self.last_diagnostics = {
-            'query_length': len(query_clean),
-            'query_tokens_count': len(q_tokens),
-            'retrieval_mode': 'degraded_lexical_only' if vector_degraded else ('hybrid_graph' if enable_graph_expansion else 'hybrid'),
-            'vector_store_healthy': not vector_degraded,
-            'circuit_breaker_active': vector_degraded,
-            'stage_timings_ms': {
-                'vector_ms': max(1, int((t_vec_end - t_vec_start) * 1000)),
-                'lexical_ms': max(1, int((t_lex_end - t_lex_start) * 1000)),
+        self.last_diagnostics = self._build_search_diagnostics(
+            query_clean=query_clean,
+            q_sha256=q_sha256,
+            q_tokens=q_tokens,
+            include_query_text=include_query_text_in_diagnostics,
+            normalized_mode=normalized_mode,
+            vector_degraded=vector_degraded,
+            enable_graph_expansion=enable_graph_expansion,
+            analysis=analysis,
+            effective_dense_k=effective_dense_k,
+            effective_lex_k=effective_lex_k,
+            effective_exact_k=effective_exact_k,
+            candidate_budget=candidate_budget,
+            budget=budget,
+            rrf_k=k,
+            eff_dense_w=eff_dense_w,
+            eff_lex_w=eff_lex_w,
+            eff_exact_w=eff_exact_w,
+            vector_hits=vector_hits,
+            lexical_pairs=lexical_pairs,
+            exact_pairs=exact_pairs,
+            overlap_ids=overlap_ids,
+            all_candidate_ids=all_candidate_ids,
+            vector_ranks=vector_ranks,
+            lexical_ranks=lexical_ranks,
+            exact_ranks=exact_ranks,
+            rrf_candidates=rrf_candidates,
+            tie_count=tie_count,
+            expanded_chunks_list=expanded_chunks_list,
+            merged_candidates=merged_candidates,
+            reranked_candidates=reranked_candidates,
+            final_results=final_results,
+            chunks_map=chunks_map,
+            filtered_candidates=filtered_candidates,
+            locked_security_scope=locked_security_scope,
+            validated_filters=validated_filters,
+            rejected_filter_overrides=rejected_filter_overrides,
+            empty_reason=None if final_results else "filtered_all_candidates",
+            accumulated_tokens=accumulated_tokens,
+            truncated_count=truncated_count,
+            graph_status=graph_status,
+            graph_degraded=graph_degraded,
+            graph_max_depth=graph_max_depth,
+            graph_res=graph_res,
+            active_reranker=active_reranker,
+            shadow_diag=shadow_diag,
+            embedding_status=embedding_status,
+            embedding_degraded=embedding_degraded,
+            embedding_reason=embedding_reason,
+            embedding_fingerprint=embedding_fingerprint,
+            candidate_traces=candidate_traces,
+            timings_ms={
+                'query_analysis_ms': max(0, int((t_qa_end - t_qa_start) * 1000)),
+                'embedding_ms': max(0, int((t_emb_end - t_emb_start) * 1000)),
+                'vector_ms': max(1, int((t_vec_end - t_vec_start) * 1000)) if run_dense else 0,
+                'lexical_ms': max(1, int((t_lex_end - t_lex_start) * 1000)) if run_lexical else 0,
+                'exact_ms': max(0, int((t_exact_end - t_exact_start) * 1000)) if run_exact else 0,
                 'fusion_ms': max(1, int((t_fusion_end - t_fusion_start) * 1000)),
+                'filter_ms': max(0, int((t_filter_end - t_filter_start) * 1000)),
                 'graph_ms': max(1, int((t_graph_end - t_graph_start) * 1000)) if enable_graph_expansion else 0,
                 'rerank_ms': max(1, int((t_rerank_end - t_rerank_start) * 1000)),
                 'total_ms': total_ms,
             },
-            'candidate_counts': {
-                'vector_candidates': len(vector_hits),
-                'lexical_candidates': len(lexical_pairs),
-                'unique_fused_candidates': len(rrf_candidates),
-                'graph_expanded_candidates': len(expanded_chunks_list),
-                'merged_candidates': len(merged_candidates),
-                'reranked_candidates': len(reranked_candidates),
-                'selected_final_count': len(final_results),
+        )
+
+        return final_results
+
+    # ------------------------------------------------------------------
+    # Private diagnostic helper — builds structured self.last_diagnostics
+    # consistently across early-return and full-pipeline paths without PII leaks.
+    # ------------------------------------------------------------------
+    def _build_search_diagnostics(  # noqa: PLR0913
+        self,
+        *,
+        query_clean: str,
+        q_sha256: str,
+        q_tokens: list,
+        include_query_text: bool,
+        normalized_mode: str,
+        vector_degraded: bool,
+        enable_graph_expansion: bool,
+        analysis,
+        effective_dense_k: int,
+        effective_lex_k: int,
+        effective_exact_k: int,
+        candidate_budget: int,
+        budget: int,
+        rrf_k: float,
+        eff_dense_w: float,
+        eff_lex_w: float,
+        eff_exact_w: float,
+        vector_hits: list,
+        lexical_pairs: list,
+        exact_pairs: list,
+        overlap_ids: set,
+        all_candidate_ids: list,
+        vector_ranks: dict,
+        lexical_ranks: dict,
+        exact_ranks: dict,
+        rrf_candidates: list,
+        tie_count: int,
+        expanded_chunks_list: list,
+        merged_candidates: list,
+        reranked_candidates: list,
+        final_results: list,
+        chunks_map: dict,
+        filtered_candidates: dict,
+        locked_security_scope: dict,
+        validated_filters: dict,
+        rejected_filter_overrides: list,
+        empty_reason: Optional[str],
+        accumulated_tokens: int,
+        truncated_count: int,
+        graph_status: str,
+        graph_degraded: bool,
+        graph_max_depth: int,
+        graph_res,
+        active_reranker,
+        shadow_diag,
+        embedding_status: str,
+        embedding_degraded: bool,
+        embedding_reason,
+        embedding_fingerprint,
+        timings_ms: dict,
+        candidate_traces: Optional[list] = None,
+    ) -> dict:
+        """Return a fully-populated, privacy-safe diagnostics dict."""
+        if vector_degraded:
+            r_mode = "degraded_lexical_only"
+        elif enable_graph_expansion and normalized_mode in ("hybrid_rrf", "hybrid") and final_results:
+            r_mode = "hybrid_graph"
+        else:
+            r_mode = normalized_mode
+
+        qa_payload = (
+            analysis.to_dict()
+            if include_query_text or not hasattr(analysis, "to_safe_diagnostics_dict")
+            else analysis.to_safe_diagnostics_dict()
+        )
+
+        diag: dict = {
+            "query_length": len(query_clean),
+            "query_tokens_count": len(q_tokens),
+            "search_mode": normalized_mode,
+            "retrieval_mode": r_mode,
+            "vector_store_healthy": not vector_degraded,
+            "circuit_breaker_active": vector_degraded,
+            "empty_retrieval_reason": empty_reason,
+            "dense_top_k": effective_dense_k,
+            "lexical_top_k": effective_lex_k,
+            "exact_top_k": effective_exact_k,
+            "tie_count": tie_count,
+            "overlap_count": len(overlap_ids),
+            "validated_metadata_filters": validated_filters,
+            "rejected_filter_overrides": rejected_filter_overrides,
+            "stage_timings_ms": timings_ms,
+            "candidate_counts": {
+                "vector_candidates": len(vector_hits),
+                "lexical_candidates": len(lexical_pairs),
+                "exact_candidates": len(exact_pairs),
+                "unique_fused_candidates": len(rrf_candidates),
+                "graph_expanded_candidates": len(expanded_chunks_list),
+                "merged_candidates": len(merged_candidates),
+                "reranked_candidates": len(reranked_candidates),
+                "selected_final_count": len(final_results),
             },
-            'context_budget': {
-                'configured_budget_tokens': budget,
-                'consumed_tokens': accumulated_tokens,
-                'truncated_candidates_count': truncated_count,
+            "context_budget": {
+                "configured_budget_tokens": budget,
+                "consumed_tokens": accumulated_tokens,
+                "truncated_candidates_count": truncated_count,
             },
-            'graph_traversal': {
-                'enabled': enable_graph_expansion,
-                'status': graph_status,
-                'degraded': graph_degraded,
-                'max_depth_configured': graph_max_depth,
-                'nodes_expanded_count': len(expanded_chunks_list),
-                'traversal_paths_count': len(graph_res['traversal_paths']) if (graph_res and isinstance(graph_res.get('traversal_paths'), list)) else 0,
-                'elapsed_ms': graph_res.get('elapsed_ms', 0) if graph_res else 0,
+            "fusion_params": {
+                "rrf_k": rrf_k,
+                "dense_weight": eff_dense_w,
+                "lexical_weight": eff_lex_w,
+                "exact_weight": eff_exact_w,
+                "candidate_budget": candidate_budget,
             },
-            'surfaced_entities': {
-                'conflicts': graph_res.get('surfaced_conflicts', []) if graph_res else [],
-                'requirements': graph_res.get('surfaced_requirements', []) if graph_res else [],
-                'exceptions': graph_res.get('surfaced_exceptions', []) if graph_res else [],
-                'dependencies': graph_res.get('surfaced_dependencies', []) if graph_res else [],
-                'supersessions': graph_res.get('surfaced_supersessions', []) if graph_res else [],
-                'lineage': graph_res.get('surfaced_lineage', []) if graph_res else [],
+            "graph_traversal": {
+                "enabled": enable_graph_expansion,
+                "status": graph_status,
+                "degraded": graph_degraded,
+                "max_depth_configured": graph_max_depth,
+                "nodes_expanded_count": len(expanded_chunks_list),
+                "traversal_paths_count": (
+                    len(graph_res["traversal_paths"])
+                    if (graph_res and isinstance(graph_res.get("traversal_paths"), list))
+                    else 0
+                ),
+                "elapsed_ms": graph_res.get("elapsed_ms", 0) if graph_res else 0,
             },
-            'reranker': {
-                'backend': active_reranker.backend_name,
-                'model_name': active_reranker.model_name,
-                'model_revision': active_reranker.model_revision,
-                'device': getattr(active_reranker, 'device', getattr(getattr(active_reranker, '_last_diagnostics', None), 'device', None)),
-                'candidate_budget': candidate_budget,
-                'is_fallback': getattr(getattr(active_reranker, '_last_diagnostics', None), 'is_fallback', False),
-                'fallback_reason': getattr(getattr(active_reranker, '_last_diagnostics', None), 'fallback_reason', None),
-                'rerank_duration_ms': max(1, int((t_rerank_end - t_rerank_start) * 1000)),
-                'shadow_evaluation': shadow_diag
+            "surfaced_entities": {
+                "conflicts": graph_res.get("surfaced_conflicts", []) if graph_res else [],
+                "requirements": graph_res.get("surfaced_requirements", []) if graph_res else [],
+                "exceptions": graph_res.get("surfaced_exceptions", []) if graph_res else [],
+                "dependencies": graph_res.get("surfaced_dependencies", []) if graph_res else [],
+                "supersessions": graph_res.get("surfaced_supersessions", []) if graph_res else [],
+                "lineage": graph_res.get("surfaced_lineage", []) if graph_res else [],
             },
-            'lexical_backend': self.lexical_service.get_backend_info(),
-            'embedding_provider': self.embedder.provider_name,
-            'embedding_model': self.embedder.model_name,
-            'embedding_status': getattr(self.embedder, 'status', 'healthy'),
-            'candidate_traces': candidate_traces,
-            'selected_evidence': [
+            "reranker": {
+                "backend": getattr(active_reranker, "backend_name", "none"),
+                "model_name": getattr(active_reranker, "model_name", None),
+                "model_revision": getattr(active_reranker, "model_revision", None),
+                "device": getattr(
+                    active_reranker,
+                    "device",
+                    getattr(getattr(active_reranker, "_last_diagnostics", None), "device", None),
+                ),
+                "candidate_budget": candidate_budget,
+                "is_fallback": getattr(
+                    getattr(active_reranker, "_last_diagnostics", None), "is_fallback", False
+                ),
+                "fallback_reason": getattr(
+                    getattr(active_reranker, "_last_diagnostics", None), "fallback_reason", None
+                ),
+                "circuit_breaker_state": getattr(
+                    getattr(active_reranker, "_last_diagnostics", None), "circuit_breaker_state", "CLOSED"
+                ),
+                "cpu_quantized": getattr(
+                    getattr(active_reranker, "_last_diagnostics", None), "cpu_quantized", False
+                ),
+                "calibration_mode": getattr(
+                    getattr(active_reranker, "_last_diagnostics", None), "calibration_mode", None
+                ),
+                "windowed_passages_count": getattr(
+                    getattr(active_reranker, "_last_diagnostics", None), "windowed_passages_count", 0
+                ),
+                "rerank_duration_ms": timings_ms.get("rerank_ms", 0),
+                "shadow_evaluation": shadow_diag,
+            },
+            "lexical_backend": self.lexical_service.get_backend_info(),
+            "embedding_provider": self.embedder.provider_name,
+            "embedding_model": self.embedder.model_name,
+            "embedding_model_revision": getattr(self.embedder, "model_revision", "local"),
+            "embedding_status": embedding_status,
+            "embedding_degraded": embedding_degraded,
+            "embedding_degradation_reason": embedding_reason,
+            "embedding_fingerprint": embedding_fingerprint,
+            "candidate_traces": candidate_traces if candidate_traces is not None else [],
+            "selected_evidence": [
                 {
-                    'candidate_id': item['chunk_id'],
-                    'document_code': item['document_code'],
-                    'document_title': item['document_title'],
-                    'document_version': item['document_version'],
-                    'governance_status': item['governance_status'],
-                    'authority_level': item['authority_level'],
-                    'effective_from': item.get('effective_from', ''),
-                    'effective_to': item.get('effective_to', ''),
-                    'section_identifier': item['section_identifier'],
-                    'page_number': item['page_number'],
-                    'retrieval_score': item['score'],
-                    'role': item.get('role', 'supporting_evidence')
+                    "candidate_id": item["chunk_id"],
+                    "document_code": item["document_code"],
+                    "document_title": item["document_title"],
+                    "document_version": item["document_version"],
+                    "governance_status": item["governance_status"],
+                    "authority_level": item["authority_level"],
+                    "effective_from": item.get("effective_from", ""),
+                    "effective_to": item.get("effective_to", ""),
+                    "section_identifier": item["section_identifier"],
+                    "page_number": item["page_number"],
+                    "retrieval_score": item["score"],
+                    "role": item.get("role", "supporting_evidence"),
                 }
                 for item in final_results
             ],
-            'query_analysis': analysis.to_dict()
+            "query_analysis": qa_payload,
         }
-
-        return final_results
+        if include_query_text:
+            diag["query_text"] = query_clean
+        else:
+            diag["query_sha256"] = q_sha256
+        return diag
 
     def multi_hop_search(
         self,
@@ -1152,7 +1794,12 @@ class HybridRetrievalService:
 
         # Step 1: Analyze the full query
         from .query_understanding import QueryUnderstandingService
-        base_analysis = QueryUnderstandingService.analyze(query=query, caller_as_of=as_of)
+        conversation_history = kwargs.get('conversation_history')
+        base_analysis = QueryUnderstandingService.analyze(
+            query=query,
+            caller_as_of=as_of,
+            conversation_history=conversation_history,
+        )
 
         # Step 2: Check if multi-hop is needed
         if not enable_multi_hop or not QueryDecomposer.is_compound_query(query):

@@ -60,15 +60,20 @@ class ShadowRerankerEvaluator:
         top1_match = bool(primary_ids and shadow_ids and primary_ids[0] == shadow_ids[0])
         overlap_count = len(set(primary_ids).intersection(set(shadow_ids)))
         jaccard = (overlap_count / len(set(primary_ids).union(set(shadow_ids)))) if (primary_ids or shadow_ids) else 1.0
+        top3_overlap = len(set(primary_ids[:3]).intersection(set(shadow_ids[:3])))
+        shadow_diag_obj = getattr(shadow_reranker, '_last_diagnostics', None)
 
         return {
             'shadow_enabled': True,
             'shadow_backend': shadow_reranker.backend_name,
             'shadow_model': shadow_reranker.model_name,
+            'shadow_model_revision': getattr(shadow_reranker, 'model_revision', None),
             'shadow_duration_ms': round(shadow_duration_ms, 2),
             'shadow_error': shadow_error,
+            'shadow_diagnostics': shadow_diag_obj.to_dict() if hasattr(shadow_diag_obj, 'to_dict') else None,
             'agreement': {
                 'top1_match': top1_match,
+                'top3_overlap': top3_overlap,
                 'top_k_overlap': overlap_count,
                 'jaccard_similarity': round(jaccard, 3),
             }

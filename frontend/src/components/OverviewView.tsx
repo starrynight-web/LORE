@@ -999,6 +999,20 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <span className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--sage-deep)' }} />
             <span>Qdrant</span>
           </div>
+          <div className="flex items-center gap-1.5 text-[var(--text-primary)]" title={telemetry?.embedding_health?.degradation_reason || 'Embedding Service'}>
+            <span
+              className="w-2 h-2 rounded-full"
+              style={{
+                backgroundColor:
+                  telemetry?.embedding_health && telemetry.embedding_health.is_healthy === false
+                    ? '#dc2626'
+                    : 'var(--sage-deep)',
+              }}
+            />
+            <span>
+              Embeddings{telemetry?.embedding_health?.status && telemetry.embedding_health.is_healthy === false ? ` (${telemetry.embedding_health.status})` : ''}
+            </span>
+          </div>
           <div className="flex items-center gap-1.5 text-[var(--text-primary)]">
             <span className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--sage-deep)' }} />
             <span>Tesseract</span>

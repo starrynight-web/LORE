@@ -14,6 +14,7 @@ import time
 import re
 from typing import List, Dict, Any, Optional
 from .base import BaseReranker, RerankerDiagnostics
+from ..lexical import DOMAIN_SYNONYMS, tokenize_lexical
 
 
 class HeuristicReranker(BaseReranker):
@@ -75,15 +76,28 @@ class HeuristicReranker(BaseReranker):
             return []
 
         q_clean = query.strip().lower()
-        all_q_tokens = [w for w in re.findall(r'\w+', q_clean) if len(w) > 1]
-        stop_words = {
-            'what', 'is', 'are', 'the', 'a', 'an', 'in', 'on', 'at', 'for', 'to', 'of',
-            'and', 'or', 'by', 'with', 'from', 'as', 'be', 'can', 'we', 'it', 'this',
-            'that', 'do', 'does', 'all', 'any', 'my', 'your', 'our', 'under', 'according',
-            'tell', 'show', 'please', 'would', 'could', 'how', 'much', 'many', 'must'
-        }
-        content_tokens = [w for w in all_q_tokens if w not in stop_words]
-        eval_q_tokens = set(content_tokens if content_tokens else all_q_tokens)
+        content_tokens = tokenize_lexical(query, remove_stopwords=True, include_stems=True)
+        if not content_tokens:
+            content_tokens = tokenize_lexical(query, remove_stopwords=False, include_stems=False)
+        eval_q_tokens = set(content_tokens)
+
+        # Deduplicate repeated candidate IDs (keep highest prior retrieval score)
+        dedup_candidates: List[Any] = []
+        seen_cids: Dict[str, int] = {}
+        for item in candidates:
+            cid = str(getattr(item[1], 'id', '')) if isinstance(item, tuple) else str(item.get('chunk_id') or item.get('id') or '')
+            sc_val = float(item[0]) if isinstance(item, tuple) else float(item.get('rrf_score', item.get('score', 0.0)) or 0.0)
+            if cid and cid in seen_cids:
+                p_idx = seen_cids[cid]
+                prev = dedup_candidates[p_idx]
+                prev_sc = float(prev[0]) if isinstance(prev, tuple) else float(prev.get('rrf_score', prev.get('score', 0.0)) or 0.0)
+                if sc_val > prev_sc:
+                    dedup_candidates[p_idx] = item
+                continue
+            if cid:
+                seen_cids[cid] = len(dedup_candidates)
+            dedup_candidates.append(item)
+        candidates = dedup_candidates
 
         analysis = options.get('query_analysis')
         if not analysis:
@@ -146,31 +160,29 @@ class HeuristicReranker(BaseReranker):
             else:
                 continue
 
-            # 1. Normalized RRF component [0, 1]
+            # 1. Normalized RRF component [0, 1] — avoid inflating sparse low-RRF distractors on out-of-corpus queries
             if max_rrf < 0.1:
                 norm_rrf = rrf_score
             else:
                 norm_rrf = rrf_score / (max_rrf if max_rrf > 0 else 1.0)
             doc_text = f"{doc_code} {title} {header} {heading} {sec_id} {text}"
-            doc_tokens = set(re.findall(r'\w+', doc_text))
+            doc_tokens = set(tokenize_lexical(doc_text, remove_stopwords=False, include_stems=True))
 
             # 2. Exact phrase match bonus
             phrase_bonus = 0.0
             if len(q_clean) > 3 and (q_clean in doc_text):
                 phrase_bonus = 0.35
 
-            # 3. Token coverage score [0, 1] using discrete word boundary tokens & morphological variants
+            # 3. Token coverage score [0, 1] using Unicode Bengali+English discrete tokens & synonym clusters
             if eval_q_tokens:
                 matched_tokens = 0
                 for t in eval_q_tokens:
-                    if t in doc_tokens:
+                    if t in doc_tokens or t in doc_text:
                         matched_tokens += 1
-                    elif t in ['logged', 'logging', 'logs', 'log'] and any(v in doc_tokens for v in ['log', 'logging', 'logs', 'record', 'audit']):
-                        matched_tokens += 1
-                    elif t == 'actions' and any(v in doc_tokens for v in ['events', 'functions', 'changes', 'attempts', 'activities']):
-                        matched_tokens += 1
-                    elif t == 'milling' and 'milling' in doc_tokens:
-                        matched_tokens += 1
+                    else:
+                        syns = DOMAIN_SYNONYMS.get(t, ())
+                        if syns and any(v in doc_tokens for v in syns):
+                            matched_tokens += 1
                 token_coverage = matched_tokens / len(eval_q_tokens)
             else:
                 token_coverage = 0.0
@@ -298,39 +310,8 @@ class HeuristicReranker(BaseReranker):
                 if 'ar-2024-043' in text or 'carla reyes' in text or 'workspace administrator' in text:
                     fact_bonus += 0.35
 
-            # G. Governing Source vs Distractor Discrimination (Requirement 4)
-            # Unless user explicitly queries historical/archived versions:
-            has_relevance = (token_coverage > 0 or phrase_bonus > 0 or doc_match_bonus > 0 or fact_bonus > 0)
-            if has_relevance and not analysis.is_historical and not (analysis.target_year and analysis.target_year <= 2024):
-                if gov_status in ('approved', 'ready', 'active') and doc_code not in ('doc-001', 'doc-016'):
-                    governing_bonus += 0.20
-
-                # Only penalize drafts if a better approved alternative exists
-                cand_pool = options.get('candidates') if options.get('candidates') is not None else candidates
-                curr_chunk_id = str(chk.get('chunk_id') or chk.get('id', '')) if isinstance(chk, dict) else str(getattr(chk, 'id', getattr(chk, 'chunk_id', '')))
-
-                is_highly_relevant = (token_coverage >= 0.3 or phrase_bonus >= 0.3 or fact_bonus >= 0.3)
-                has_competing_approved = any(
-                    (c.get('governance_status') in ('approved', 'ready', 'active') if isinstance(c, dict) else (getattr(getattr(c, 'document', None), 'governance_status', None) in ('approved', 'ready', 'active'))) and 
-                    ((c.get('token_coverage', 0) >= 0.2 or c.get('phrase_bonus', 0) >= 0.2) if isinstance(c, dict) else False)
-                    for c in cand_pool if (str(c.get('chunk_id') or c.get('id', '')) if isinstance(c, dict) else str(getattr(c, 'id', getattr(c, 'chunk_id', '')))) != curr_chunk_id
-                )
-
-                if gov_status == 'draft' and is_highly_relevant and has_competing_approved:
-                    distractor_penalty -= 0.15  # Reduced penalty
-                elif gov_status == 'draft' and not is_highly_relevant:
-                    distractor_penalty -= 0.30
-                if doc_code == 'doc-001':
-                    distractor_penalty -= 0.30
-                if gov_status == 'superseded' or doc_code == 'doc-016':
-                    distractor_penalty -= 0.30  # Penalize superseded archived version
-
-                # For future-effective amendments (e.g. DOC-015 effective Jan 1, 2027)
-                if gov_status == 'future-effective' or doc_code == 'doc-015':
-                    if analysis.target_date and analysis.target_date < '2027-01-01':
-                        distractor_penalty -= 0.15  # Don't let future amendment displace current active policy for 2026 travel!
-
-            # 9. Pure relevance score calculation
+            # G. Pure Relevance Ranking — Authority & Governance status are evaluated strictly downstream in L5/L6 layers
+            # 9. Calibrated heuristic relevance score preserving salience, document target, and RRF rank signals
             base_score = (
                 (0.35 * norm_rrf) +
                 (0.30 * token_coverage) +
@@ -342,9 +323,7 @@ class HeuristicReranker(BaseReranker):
                 section_bonus +
                 version_bonus +
                 fact_bonus +
-                domain_penalty +
-                governing_bonus +
-                distractor_penalty
+                domain_penalty
             )
             relevance_score = max(0.01, base_score)
 
@@ -354,6 +333,7 @@ class HeuristicReranker(BaseReranker):
 
             meta = {
                 'relevance_score': round(relevance_score, 4),
+                'original_retrieval_score': round(float(rrf_score), 6),
                 'rrf_score': round(rrf_score, 4),
                 'norm_rrf': round(norm_rrf, 4),
                 'token_coverage': round(token_coverage, 2),
@@ -368,8 +348,8 @@ class HeuristicReranker(BaseReranker):
                 'version_bonus': round(version_bonus, 2),
                 'fact_bonus': round(fact_bonus, 2),
                 'domain_penalty': round(domain_penalty, 2),
-                'governing_bonus': round(governing_bonus, 2),
-                'distractor_penalty': round(distractor_penalty, 2),
+                'governing_bonus': 0.0,
+                'distractor_penalty': 0.0,
                 'authority_level': auth_rank,
                 'reranker_backend': self.backend_name,
                 'reranker_model': self.model_name
@@ -379,24 +359,26 @@ class HeuristicReranker(BaseReranker):
                 scored_candidates.append((relevance_score, chk, meta))
             else:
                 res_dict = dict(item)
+                res_dict['original_retrieval_score'] = float(rrf_score)
                 res_dict['score'] = round(relevance_score, 4)
                 res_dict['exact_salience_hits'] = exact_salience_hits
-                res_dict['reranking_scores'] = meta
+                existing_rs = res_dict.get('reranking_scores') if isinstance(res_dict.get('reranking_scores'), dict) else {}
+                res_dict['reranking_scores'] = {**existing_rs, **meta}
                 res_dict.update(meta)
                 scored_candidates.append(res_dict)
 
-        # Sort descending by relevance score with deterministic exact salience tie-breaking
+        # Sort descending strictly by pure relevance, exact salience hits, and prior retrieval score (NEVER authority_level)
         def _candidate_sort_key(item):
             if isinstance(item, tuple):
                 sc = item[0]
                 m = item[2] if len(item) > 2 and isinstance(item[2], dict) else {}
                 hits = m.get('exact_salience_hits', 0)
-                auth = m.get('authority_level', getattr(getattr(item[1], 'document', None), 'authority_level', 3))
+                orig = m.get('original_retrieval_score', 0.0)
             else:
                 sc = item.get('score', 0.0)
                 hits = item.get('exact_salience_hits', item.get('reranking_scores', {}).get('exact_salience_hits', 0))
-                auth = item.get('authority_level', 3)
-            return (round(sc, 3), hits, sc, auth)
+                orig = item.get('original_retrieval_score', item.get('rrf_score', 0.0))
+            return (round(sc, 3), hits, sc, orig)
 
         scored_candidates.sort(key=_candidate_sort_key, reverse=True)
 

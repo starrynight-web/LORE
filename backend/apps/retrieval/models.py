@@ -32,6 +32,38 @@ class RetrievalConfiguration(models.Model):
         default=8,
         help_text="Top-K candidates passed to downstream reranking and budgeting"
     )
+    search_mode = models.CharField(
+        max_length=32,
+        default="hybrid_rrf",
+        choices=[
+            ("hybrid_rrf", "Hybrid RRF"),
+            ("hybrid", "Hybrid Linear Normalized"),
+            ("dense", "Dense Vector Only"),
+            ("lexical", "Lexical BM25 Only"),
+            ("exact_match", "Exact Identifier Match"),
+        ],
+        help_text="Active retrieval portfolio mode",
+    )
+    dense_top_k = models.PositiveIntegerField(
+        default=32,
+        help_text="Independent dense candidate pool size before rank fusion",
+    )
+    lexical_top_k = models.PositiveIntegerField(
+        default=32,
+        help_text="Independent lexical/BM25 candidate pool size before rank fusion",
+    )
+    exact_top_k = models.PositiveIntegerField(
+        default=12,
+        help_text="Exact-match identifier/phrase candidate pool size",
+    )
+    dense_weight = models.FloatField(
+        default=1.0,
+        help_text="Default dense branch RRF/blend weight multiplier",
+    )
+    lexical_weight = models.FloatField(
+        default=1.0,
+        help_text="Default lexical branch RRF/blend weight multiplier",
+    )
     rrf_k = models.FloatField(
         default=60.0,
         help_text="Reciprocal Rank Fusion smoothing parameter (higher value dampens top rank outliers)"
@@ -76,6 +108,12 @@ class RetrievalConfiguration(models.Model):
             'name': self.name,
             'is_active': self.is_active,
             'limit': self.limit,
+            'search_mode': self.search_mode,
+            'dense_top_k': self.dense_top_k,
+            'lexical_top_k': self.lexical_top_k,
+            'exact_top_k': self.exact_top_k,
+            'dense_weight': self.dense_weight,
+            'lexical_weight': self.lexical_weight,
             'rrf_k': self.rrf_k,
             'min_relevance_threshold': self.min_relevance_threshold,
             'context_budget_tokens': self.context_budget_tokens,

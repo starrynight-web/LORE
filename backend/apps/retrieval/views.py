@@ -505,3 +505,21 @@ def optimization_runs_view(request):
     return Response({'runs': output})
 
 
+@api_view(['GET'])
+@permission_classes([permissions.AllowAny])
+def reranker_health_view(request):
+    """Returns active reranker readiness, model calibration profile, and circuit breaker telemetry."""
+    from apps.retrieval.reranking import RerankerFactory, MODEL_CALIBRATION_PROFILES
+    from apps.retrieval.resilience import reranker_circuit_breaker
+
+    reranker = RerankerFactory.get_reranker()
+    return Response({
+        'reranker': reranker.check_health(),
+        'circuit_breaker': reranker_circuit_breaker.get_metrics(),
+        'candidate_budget_default_8': RerankerFactory.get_candidate_budget(limit=8),
+        'configured_backend': getattr(settings, 'RERANKER_BACKEND', 'heuristic'),
+        'shadow_mode': getattr(settings, 'RERANKER_SHADOW_MODE', False),
+        'supported_profiles': list(MODEL_CALIBRATION_PROFILES.keys()),
+    })
+
+

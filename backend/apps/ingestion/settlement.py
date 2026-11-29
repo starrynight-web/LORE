@@ -1013,17 +1013,27 @@ class StagedMergeService:
                 authority_rank=doc.authority_level,
                 pages_data=pages_data,
                 document_code=doc_code,
-                status=doc_gov_status
+                status=doc_gov_status,
+                document_type=getattr(doc, 'document_type', '') or '',
+                original_filename=getattr(doc, 'original_filename', '') or '',
+                mime_type=getattr(doc, 'mime_type', '') or '',
+                version_number=doc_version.version_number,
+                effective_from=doc.effective_from.isoformat() if doc.effective_from else '',
+                effective_to=doc.effective_to.isoformat() if doc.effective_to else '',
             )
 
             with transaction.atomic():
                 DocumentChunk.objects.filter(document=doc).delete()
                 created_chunks = []
                 embedder_ref = get_embedding_adapter()
+                fp_ref = embedder_ref.get_fingerprint() if hasattr(embedder_ref, 'get_fingerprint') else None
                 for c in raw_chunks:
                     norm_t = " ".join(c['text'].strip().split())
                     norm_h = " ".join((c.get('contextual_header') or '').strip().split())
-                    c_hash = hashlib.sha256(f"{norm_h}\n---\n{norm_t}:{embedder_ref.model_name}:{embedder_ref.dimension}".encode('utf-8')).hexdigest()
+                    if fp_ref is not None:
+                        c_hash = hashlib.sha256(f"{norm_h}\n---\n{norm_t}:{fp_ref.identity_key}".encode('utf-8')).hexdigest()
+                    else:
+                        c_hash = hashlib.sha256(f"{norm_h}\n---\n{norm_t}:{embedder_ref.model_name}:{embedder_ref.dimension}".encode('utf-8')).hexdigest()
                     c_meta = dict(c.get('metadata', {}) or {})
                     p_info = page_info_by_num.get(c['page_number'])
                     if p_info and isinstance(p_info.get('visual_provenance'), dict):
@@ -1047,23 +1057,45 @@ class StagedMergeService:
                         text=c['text'],
                         contextual_header=c['contextual_header'],
                         page_number=c['page_number'],
+                        page_end=c.get('page_end', c['page_number']),
                         heading_path=c['heading_path'],
                         section_identifier=c.get('section_identifier', ''),
                         char_offset_start=c['char_offset_start'],
                         char_offset_end=c['char_offset_end'],
                         token_count=c['token_count'],
+                        chunk_level=c.get('chunk_level', 'standard'),
+                        chunk_strategy=c.get('chunk_strategy', 'structural_section'),
+                        chunker_version=c.get('chunker_version', '2.0.0'),
                         content_hash=c_hash,
                         metadata=c_meta,
                     ))
-                DocumentChunk.objects.bulk_create(created_chunks)
+                persisted_chunks = DocumentChunk.objects.bulk_create(created_chunks)
+                # Link child chunks cleanly to their persisted parent DocumentChunk row
+                for i, raw_c in enumerate(raw_chunks):
+                    p_local = raw_c.get('parent_local_index')
+                    if p_local is not None and 0 <= p_local < len(persisted_chunks):
+                        persisted_chunks[i].parent_chunk = persisted_chunks[p_local]
+                        persisted_chunks[i].save(update_fields=['parent_chunk'])
             chunking_ms = max(1, int((time.time() - t_chunk_start) * 1000))
 
-            # 3. Vector Embeddings
+            # 3. Vector Embeddings (index searchable leaf/standard chunks; parents live in DB for context expansion)
             t_embed_start = time.time()
-            saved_chunks = list(DocumentChunk.objects.filter(document=doc).order_by('chunk_index'))
+            from apps.retrieval.embeddings import validate_embedding_batch, EmbeddingCompatibilityError
+            saved_chunks = list(
+                DocumentChunk.objects.filter(document=doc)
+                .exclude(chunk_level='parent')
+                .order_by('chunk_index')
+            )
             embed_texts = [f"{c.contextual_header}\n---\n{c.text}" for c in saved_chunks]
             embedder = get_embedding_adapter()
-            vectors = embedder.embed_batch(embed_texts)
+            embed_fp = embedder.get_fingerprint_dict() if hasattr(embedder, 'get_fingerprint_dict') else None
+            raw_vectors = embedder.embed_batch(embed_texts)
+            vectors = validate_embedding_batch(
+                raw_vectors,
+                expected_count=len(saved_chunks),
+                expected_dim=int(getattr(embedder, 'dimension', 384)),
+                normalization_policy=(embed_fp or {}).get('normalization_policy', 'l2_unit'),
+            )
             embedding_ms = max(1, int((time.time() - t_embed_start) * 1000))
 
             # 4. Atomic Vector Upsert to Qdrant
@@ -1083,6 +1115,9 @@ class StagedMergeService:
                     'workspace_id': str(doc.workspace.id),
                     'collection_id': str(doc.collection.id) if doc.collection else "",
                     'page_number': c.page_number,
+                    'page_end': getattr(c, 'page_end', c.page_number),
+                    'document_type': doc.document_type,
+                    'language': 'bn' if any('\u0980' <= ch <= '\u09ff' for ch in (c.text or '')) else 'en',
                     'heading_path': c.heading_path,
                     'section_identifier': c.section_identifier or "",
                     'authority_level': doc.authority_level,
@@ -1091,17 +1126,30 @@ class StagedMergeService:
                     'effective_to': doc.effective_to.isoformat() if doc.effective_to else "",
                     'visual_schema_version': (c.metadata or {}).get('visual_schema_version', ''),
                     'source_file_hash': (c.metadata or {}).get('source_file_hash', '') or doc.file_hash,
+                    'embedding_fingerprint': (embed_fp or {}).get('fingerprint_id', ''),
+                    'embedding_provider': embedder.provider_name,
+                    'embedding_model': embedder.model_name,
+                    'embedding_model_revision': getattr(embedder, 'model_revision', 'local'),
                     'text': c.text[:300]
                 }
                 for c in saved_chunks
             ]
 
-            vstore.upsert_chunks(
-                collection_name="lore_chunks",
-                vectors=vectors,
-                payloads=payloads,
-                ids=ids
-            )
+            try:
+                vstore.upsert_chunks(
+                    collection_name="lore_chunks",
+                    vectors=vectors,
+                    payloads=payloads,
+                    ids=ids,
+                    embedding_fingerprint=embed_fp,
+                )
+            except TypeError:
+                vstore.upsert_chunks(
+                    collection_name="lore_chunks",
+                    vectors=vectors,
+                    payloads=payloads,
+                    ids=ids,
+                )
 
             for i, c in enumerate(saved_chunks):
                 c.vector_id = ids[i]
@@ -1155,6 +1203,9 @@ class StagedMergeService:
             "chunking_ms": chunking_ms,
             "embedding_ms": embedding_ms,
             "indexing_ms": indexing_ms,
+            "embedding_status": getattr(embedder, "status", "healthy"),
+            "embedding_degraded": bool(getattr(embedder, "is_fallback", False) or getattr(embedder, "status", "healthy") == "degraded"),
+            "embedding_fingerprint": embed_fp,
         }
         if require_approval:
             details["publication"] = "pending_human_approval"

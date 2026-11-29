@@ -44,7 +44,14 @@ class CircuitBreaker:
         self.total_failures = 0
         self.total_fallbacks = 0
 
-    def call(self, func: Callable, *args, fallback: Optional[Callable] = None, **kwargs) -> Any:
+    def call(
+        self,
+        func: Callable,
+        *args,
+        fallback: Optional[Callable] = None,
+        non_breaker_exceptions: Optional[tuple] = None,
+        **kwargs,
+    ) -> Any:
         with self._lock:
             self.total_calls += 1
             current_time = time.time()
@@ -67,6 +74,8 @@ class CircuitBreaker:
             self._on_success()
             return result
         except self.expected_exceptions as exc:
+            if non_breaker_exceptions and isinstance(exc, non_breaker_exceptions):
+                raise
             self._on_failure(exc)
             if fallback is not None:
                 with self._lock:
@@ -122,6 +131,7 @@ class CircuitBreaker:
 # Process-wide circuit breakers
 qdrant_circuit_breaker = CircuitBreaker("qdrant_vector_store", failure_threshold=3, recovery_timeout=30.0)
 llm_circuit_breaker = CircuitBreaker("llm_inference", failure_threshold=3, recovery_timeout=30.0)
+reranker_circuit_breaker = CircuitBreaker("neural_reranker", failure_threshold=3, recovery_timeout=60.0)
 
 def resilient_vector_search(
     vector_store,
@@ -130,27 +140,58 @@ def resilient_vector_search(
     filter_dict: Optional[Dict[str, Any]] = None,
     limit: int = 10,
     workspace_id: Optional[str] = None,
-    query_text: Optional[str] = None
+    query_text: Optional[str] = None,
+    embedding_fingerprint: Optional[Dict[str, Any]] = None,
+    min_score: Optional[float] = None,
+    max_per_document: Optional[int] = None,
+    metadata_filters: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, Any]]:
     """
     Executes vector search wrapped in the Qdrant circuit breaker.
-    If Qdrant fails or circuit is open, gracefully falls back to PostgreSQL chunk search.
+    Rejects incompatible or invalid query embeddings explicitly without tripping
+    the vector-store availability circuit breaker, falling back cleanly to lexical search.
     """
-    def _execute_primary():
-        return vector_store.search(
-            collection_name=collection_name,
-            query_vector=query_vector,
-            filter_dict=filter_dict,
-            limit=limit
-        )
+    from apps.retrieval.embeddings import EmbeddingCompatibilityError, EmbeddingIntegrityError
 
-    def _execute_fallback():
+    def _execute_primary():
+        try:
+            return vector_store.search(
+                collection_name=collection_name,
+                query_vector=query_vector,
+                filter_dict=filter_dict,
+                limit=limit,
+                embedding_fingerprint=embedding_fingerprint,
+                min_score=min_score,
+                max_per_document=max_per_document,
+            )
+        except TypeError:
+            try:
+                return vector_store.search(
+                    collection_name=collection_name,
+                    query_vector=query_vector,
+                    filter_dict=filter_dict,
+                    limit=limit,
+                    embedding_fingerprint=embedding_fingerprint,
+                )
+            except TypeError:
+                # Backwards-compatibility for custom/mocked stores without extended kwargs
+                return vector_store.search(
+                    collection_name=collection_name,
+                    query_vector=query_vector,
+                    filter_dict=filter_dict,
+                    limit=limit,
+                )
+
+    def _execute_fallback(
+        fallback_reason: str = "qdrant_outage",
+        compatibility_error: Optional[str] = None,
+    ):
         """Fallback: Query database lexically via LexicalSearchService with strict publication filtering."""
         from apps.knowledge.models import DocumentChunk
         from apps.retrieval.lexical import LexicalSearchService
 
         logger.warning(
-            f"[Qdrant Outage Fallback] Executing structured lexical fallback for workspace={workspace_id}, query='{query_text}'"
+            f"[Vector Search Fallback:{fallback_reason}] Executing structured lexical fallback for workspace={workspace_id}, query='{query_text}'"
         )
 
         org_id = filter_dict.get('organization_id') if filter_dict else ""
@@ -164,7 +205,8 @@ def resilient_vector_search(
             organization_id=str(org_id) if org_id else "",
             collection_id=col_id,
             document_id=doc_id,
-            limit=limit
+            limit=limit,
+            filters=metadata_filters,
         )
 
         fallback_results = []
@@ -189,10 +231,23 @@ def resilient_vector_search(
                     'authority_level': c.document.authority_level,
                     'text': c.text[:300],
                     'fallback_mode': 'lexical_only',
-                    'circuit_breaker_active': True,
+                    'fallback_reason': fallback_reason,
+                    'embedding_compatibility_error': compatibility_error,
+                    'circuit_breaker_active': fallback_reason == 'qdrant_outage',
                     'retrieval_status': 'degraded_lexical_only'
                 }
             })
         return fallback_results
 
-    return qdrant_circuit_breaker.call(_execute_primary, fallback=_execute_fallback)
+    try:
+        return qdrant_circuit_breaker.call(
+            _execute_primary,
+            fallback=_execute_fallback,
+            non_breaker_exceptions=(EmbeddingCompatibilityError, EmbeddingIntegrityError),
+        )
+    except (EmbeddingCompatibilityError, EmbeddingIntegrityError) as emb_err:
+        logger.error("[Embedding Integrity/Compatibility Rejection] %s. Switching to lexical fallback.", emb_err)
+        return _execute_fallback(
+            fallback_reason="embedding_incompatible_or_invalid",
+            compatibility_error=str(emb_err),
+        )

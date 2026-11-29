@@ -224,10 +224,16 @@ class EntityResolutionService:
         # Attempt local embedding if not provided for semantic matching
         if embedding is None:
             try:
-                from apps.retrieval.embeddings import get_embedding_adapter
+                from apps.retrieval.embeddings import get_embedding_adapter, validate_embedding_vector
                 adapter = get_embedding_adapter()
-                if hasattr(adapter, 'embed_text'):
-                    embedding = adapter.embed_text(clean_name)
+                if hasattr(adapter, 'embed_text') and not getattr(adapter, 'is_fallback', False):
+                    raw_emb = adapter.embed_text(clean_name)
+                    embedding = validate_embedding_vector(
+                        raw_emb,
+                        expected_dim=int(getattr(adapter, 'dimension', 384)),
+                        normalization_policy=getattr(adapter, 'normalization_policy', 'l2_unit'),
+                        context_label='canonical_entity',
+                    )
             except Exception:
                 embedding = None
 

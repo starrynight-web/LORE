@@ -59,7 +59,11 @@ class StoreReconciliationService:
             doc_id_str = str(doc.id)
             doc_ids_checked.add(doc_id_str)
 
-            pg_chunks = list(DocumentChunk.objects.filter(document=doc).order_by('chunk_index'))
+            pg_chunks = list(
+                DocumentChunk.objects.filter(document=doc)
+                .exclude(chunk_level='parent')
+                .order_by('chunk_index')
+            )
             pg_chunk_count = len(pg_chunks)
             vector_chunk_count = vstore.count_document_chunks(collection_name, doc_id_str)
 
@@ -82,8 +86,15 @@ class StoreReconciliationService:
                         # Purge mismatched vectors and re-index
                         vstore.delete_document_chunks(collection_name, doc_id_str)
                         embedder = get_embedding_adapter()
+                        embed_fp = embedder.get_fingerprint_dict() if hasattr(embedder, 'get_fingerprint_dict') else None
                         embed_texts = [f"{c.contextual_header}\n---\n{c.text}" for c in pg_chunks]
-                        vectors = embedder.embed_batch(embed_texts)
+                        from apps.retrieval.embeddings import validate_embedding_batch
+                        vectors = validate_embedding_batch(
+                            embedder.embed_batch(embed_texts),
+                            expected_count=len(pg_chunks),
+                            expected_dim=int(getattr(embedder, 'dimension', 384)),
+                            normalization_policy=(embed_fp or {}).get('normalization_policy', 'l2_unit'),
+                        )
                         ids = [str(c.id) for c in pg_chunks]
                         payloads = [
                             {
@@ -103,12 +114,21 @@ class StoreReconciliationService:
                             }
                             for c in pg_chunks
                         ]
-                        vstore.upsert_chunks(
-                            collection_name=collection_name,
-                            vectors=vectors,
-                            payloads=payloads,
-                            ids=ids
-                        )
+                        try:
+                            vstore.upsert_chunks(
+                                collection_name=collection_name,
+                                vectors=vectors,
+                                payloads=payloads,
+                                ids=ids,
+                                embedding_fingerprint=embed_fp,
+                            )
+                        except TypeError:
+                            vstore.upsert_chunks(
+                                collection_name=collection_name,
+                                vectors=vectors,
+                                payloads=payloads,
+                                ids=ids,
+                            )
                         for idx, c in enumerate(pg_chunks):
                             c.vector_id = ids[idx]
                             c.save(update_fields=['vector_id'])

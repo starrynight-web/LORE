@@ -51,11 +51,13 @@ class TelemetryService:
         p95 = float(np.percentile(latencies_arr, 95))
         p99 = float(np.percentile(latencies_arr, 99))
 
-        # 3. Circuit Breaker Health
+        # 3. Circuit Breaker & Embedding Health
+        from apps.retrieval.embeddings import get_embedding_health
         circuit_breakers = {
             'qdrant_vector_store': qdrant_circuit_breaker.get_metrics(),
             'llm_inference_engine': llm_circuit_breaker.get_metrics(),
         }
+        embedding_health = get_embedding_health()
 
         # 4. SLO Compliance
         # Zero Hallucination SLO: 100% adherence (no unverified approvals allowed)
@@ -73,10 +75,11 @@ class TelemetryService:
                 'sample_size': len(latencies)
             },
             'circuit_breakers': circuit_breakers,
+            'embedding_health': embedding_health,
             'slo_compliance': {
                 'zero_hallucination_target': 1.00,
                 'current_adherence': round(slo_adherence, 4),
-                'status': 'HEALTHY' if slo_adherence >= 0.999 else 'DEGRADED'
+                'status': 'HEALTHY' if (slo_adherence >= 0.999 and embedding_health.get('is_healthy', True)) else 'DEGRADED'
             }
         }
 
