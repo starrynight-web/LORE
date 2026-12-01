@@ -636,15 +636,50 @@ class SequentialPipelineCoordinator:
         """
         t0 = time.time()
         chunks = list(DocumentChunk.objects.filter(document=doc))
+        searchable_chunks = [c for c in chunks if getattr(c, 'chunk_level', 'standard') != 'parent']
+        parent_chunks = [c for c in chunks if getattr(c, 'chunk_level', 'standard') == 'parent']
+        parent_ids = {c.id for c in parent_chunks}
         pages = list(DocumentPage.objects.filter(document=doc))
         vstore = QdrantVectorStore()
 
-        # 1. Index Completeness
+        # 1. Index Completeness & Canonical Identity (point.id == payload['chunk_id'] == DocumentChunk.id == vector_id)
         db_chunk_count = len(chunks)
+        searchable_chunk_count = len(searchable_chunks)
+        parent_chunk_count = len(parent_chunks)
         vector_count = vstore.count_document_chunks("lore_chunks", str(doc.id))
-        index_complete = (db_chunk_count > 0) and (db_chunk_count == vector_count)
+        parent_child_intact = all(
+            (c.parent_chunk_id in parent_ids)
+            for c in searchable_chunks
+            if getattr(c, 'parent_chunk_id', None) is not None
+        ) and all(not getattr(p, 'vector_id', '') for p in parent_chunks)
+        canonical_ids_match = all(
+            str(getattr(c, 'vector_id', '') or '') == str(c.id)
+            for c in searchable_chunks
+        )
+        enum_doc = (
+            vstore.enumerate_collection_points("lore_chunks", document_id=str(doc.id), with_vectors=False)
+            if hasattr(vstore, 'enumerate_collection_points')
+            else None
+        )
+        if isinstance(enum_doc, dict) and enum_doc.get('complete'):
+            pts = enum_doc.get('points', [])
+            pt_map = {str(p.get('id')): str((p.get('payload') or {}).get('chunk_id') or '') for p in pts}
+            ws_ok = all(
+                str((p.get('payload') or {}).get('workspace_id') or str(doc.workspace_id)) == str(doc.workspace_id)
+                for p in pts
+            )
+            no_dup_identity = (len(pts) == searchable_chunk_count) and (len({str((p.get('payload') or {}).get('chunk_id') or '') for p in pts}) == searchable_chunk_count)
+            canonical_ids_match = canonical_ids_match and ws_ok and no_dup_identity and all(
+                pt_map.get(str(c.id)) == str(c.id) for c in searchable_chunks
+            )
+        index_complete = (
+            (searchable_chunk_count > 0)
+            and (searchable_chunk_count == vector_count)
+            and parent_child_intact
+            and canonical_ids_match
+        )
 
-        # 2. Citation Locator Verification (Page numbers & Offsets)
+        # 2. Citation Locator Verification (Page numbers & Offsets across all chunks)
         valid_citations = all(c.page_number >= 1 and c.char_offset_end >= c.char_offset_start for c in chunks)
 
         # 3. Governance and Authority Alignment
@@ -679,6 +714,9 @@ class SequentialPipelineCoordinator:
         diagnostics = {
             'index_completeness': index_complete,
             'db_chunk_count': db_chunk_count,
+            'searchable_chunk_count': searchable_chunk_count,
+            'parent_chunk_count': parent_chunk_count,
+            'parent_child_intact': parent_child_intact,
             'vector_count': vector_count,
             'citation_locators_valid': valid_citations,
             'authority_intact': authority_intact,

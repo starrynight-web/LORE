@@ -78,10 +78,20 @@ class Command(BaseCommand):
 
             vstore = QdrantVectorStore()
             if vstore.client and vector_data:
-                ids = [p['id'] for p in vector_data]
-                vectors = [p['vector'] for p in vector_data]
-                payloads = [p['payload'] for p in vector_data]
-                vstore.upsert_chunks("lore_chunks", vectors, payloads, ids)
+                ids = []
+                vectors = []
+                payloads = []
+                for p in vector_data:
+                    pid = str(p['id'])
+                    pl = dict(p.get('payload') or {})
+                    pl['chunk_id'] = str(pl.get('chunk_id') or pid)
+                    ids.append(pid)
+                    vectors.append(p['vector'])
+                    payloads.append(pl)
+                try:
+                    vstore.upsert_chunks("lore_chunks", vectors, payloads, ids, validate_canonical=True)
+                except TypeError:
+                    vstore.upsert_chunks("lore_chunks", vectors, payloads, ids)
                 vectors_restored = len(ids)
 
         self.stdout.write(self.style.SUCCESS(f"[RESTORE] Restored {vectors_restored} Qdrant vectors."))

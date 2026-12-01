@@ -279,7 +279,7 @@ class BoundedGraphTraversalService:
                         DocumentChunk.objects.filter(
                             document=next_doc,
                             document_version__version_number=next_doc.current_version_number
-                        ).order_by('chunk_index')[:2]
+                        ).exclude(chunk_level='parent').order_by('chunk_index')[:2]
                     )
                     for dc in doc_chunks:
                         if str(dc.id) not in expanded_chunk_ids:

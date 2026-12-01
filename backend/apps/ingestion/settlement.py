@@ -1142,6 +1142,8 @@ class StagedMergeService:
                     payloads=payloads,
                     ids=ids,
                     embedding_fingerprint=embed_fp,
+                    validate_canonical=True,
+                    chunks=saved_chunks,
                 )
             except TypeError:
                 vstore.upsert_chunks(
@@ -1158,10 +1160,9 @@ class StagedMergeService:
             # Sync to SQLite FTS index for index freshness
             try:
                 from apps.retrieval.lexical import SqliteFullTextSearchBackend
-                for sc in saved_chunks:
-                    SqliteFullTextSearchBackend.sync_chunk_to_fts(sc)
+                SqliteFullTextSearchBackend.sync_document_chunks_to_fts(str(doc.id), saved_chunks)
             except Exception as fts_ex:
-                logger.debug(f"SQLite FTS sync note: {fts_ex}")
+                logger.warning(f"SQLite FTS sync failed for doc {doc.id}: {fts_ex}")
 
             # 5. Post-Merge Smoke Test: Verify retrieval of newly merged vectors
             if vectors:
@@ -1248,6 +1249,17 @@ class StagedMergeService:
             DocumentChunk.objects.filter(document=doc).delete()
         except Exception as ex:
             logger.warning(f"Rollback: Could not delete PostgreSQL chunks: {ex}")
+
+        try:
+            from apps.retrieval.lexical import SqliteFullTextSearchBackend
+            SqliteFullTextSearchBackend.delete_document_from_fts(str(doc.id))
+        except Exception as fts_ex:
+            logger.warning(f"Rollback: Could not delete FTS5 rows for doc {doc.id}: {fts_ex}")
+
+        try:
+            TenantSafeCacheService.invalidate_document(str(doc.workspace_id), str(doc.id))
+        except Exception as cex:
+            logger.warning(f"Rollback: Could not invalidate cache for doc {doc.id}: {cex}")
 
         doc.status = 'failed'
         doc.save(update_fields=['status'])

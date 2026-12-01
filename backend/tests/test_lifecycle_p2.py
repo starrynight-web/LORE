@@ -1,7 +1,10 @@
+import math
 import uuid
 import pytest
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
+
+from apps.retrieval.embeddings import EmbeddingIntegrityError
 
 from apps.identity.models import Organization, OrganizationMembership
 from apps.workspaces.models import Workspace, WorkspaceMembership
@@ -326,15 +329,34 @@ class TestEnterpriseLifecycleP2:
     def test_store_reconciliation_orphaned_vectors(self):
         """
         Verify StoreReconciliationService purges orphaned vectors in Qdrant whose
-        associated documents do not exist in PostgreSQL.
+        associated documents do not exist in PostgreSQL, while embedding norm
+        validation still rejects unnormalized vectors.
         """
         fake_doc_id = str(uuid.uuid4())
-        # Insert orphan points into Qdrant
+        unit_vec = [1.0 / math.sqrt(384)] * 384
+        orphan_id = str(uuid.uuid4())
+
+        # Embedding integrity gate must still reject unnormalized constant vectors
+        with pytest.raises(EmbeddingIntegrityError):
+            self.vstore.upsert_chunks(
+                collection_name="lore_chunks",
+                vectors=[[0.05] * 384],
+                payloads=[{
+                    'chunk_id': orphan_id,
+                    'document_id': fake_doc_id,
+                    'organization_id': str(self.org.id),
+                    'workspace_id': str(self.ws.id),
+                    'text': 'Invalid unnormalized vector',
+                }],
+                ids=[orphan_id],
+            )
+
+        # Insert valid normalized orphan point into Qdrant
         self.vstore.upsert_chunks(
             collection_name="lore_chunks",
-            vectors=[[0.05] * 384],
+            vectors=[unit_vec],
             payloads=[{
-                'chunk_id': str(uuid.uuid4()),
+                'chunk_id': orphan_id,
                 'document_id': fake_doc_id,
                 'document_title': 'Orphan Spec',
                 'organization_id': str(self.org.id),
@@ -344,7 +366,7 @@ class TestEnterpriseLifecycleP2:
                 'authority_level': 3,
                 'text': 'Orphan text'
             }],
-            ids=[str(uuid.uuid4())]
+            ids=[orphan_id]
         )
 
         assert self.vstore.count_document_chunks("lore_chunks", fake_doc_id) == 1

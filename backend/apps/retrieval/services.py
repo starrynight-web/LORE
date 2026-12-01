@@ -347,6 +347,7 @@ class HybridRetrievalService:
         lexical_pairs: List[Tuple[float, Any]] = []
         lexical_ranks: Dict[str, int] = {}
         lexical_scores: Dict[str, float] = {}
+        primary_lexical_stats: Dict[str, Any] = {}
         if run_lexical:
             try:
                 lexical_pairs = self.lexical_service.search_chunks(
@@ -367,6 +368,7 @@ class HybridRetrievalService:
                     document_id=effective_doc_id if not isinstance(effective_doc_id, list) else None,
                     limit=effective_lex_k,
                 )
+            primary_lexical_stats = dict(getattr(self.lexical_service, "last_search_stats", {}) or {})
 
             for rank, (lex_score, chk) in enumerate(lexical_pairs):
                 cid_s = str(chk.id)
@@ -484,6 +486,24 @@ class HybridRetrievalService:
                     exact_scores[ex_cid] = float(ex_score)
         t_exact_end = time.time()
 
+        fts_hit_count = int(primary_lexical_stats.get('fts5_hit_count', 0) or 0)
+        fts5_used = bool(primary_lexical_stats.get('fts5_used', False))
+        like_fallback_only = bool(primary_lexical_stats.get('like_fallback_only', False))
+        fts5_empty = bool(run_lexical and not fts5_used and fts_hit_count == 0)
+        channel_availability = {
+            'dense_enabled': bool(run_dense),
+            'dense_available': bool(run_dense and not vector_degraded and not embedding_degraded),
+            'dense_hit_count': len(vector_hits),
+            'lexical_enabled': bool(run_lexical),
+            'lexical_hit_count': len(lexical_pairs),
+            'fts5_used': fts5_used,
+            'fts5_hit_count': fts_hit_count,
+            'fts5_empty': fts5_empty,
+            'like_fallback_only': like_fallback_only,
+            'exact_enabled': bool(run_exact),
+            'exact_hit_count': len(exact_pairs),
+        }
+
         # ---------------- Stage 2b: Multi-Document Companion Guarantees ----------------
         all_candidate_ids = set(vector_ranks.keys()) | set(lexical_ranks.keys()) | set(exact_ranks.keys())
         overlap_ids = set(vector_ranks.keys()) & (set(lexical_ranks.keys()) | set(exact_ranks.keys()))
@@ -551,6 +571,13 @@ class HybridRetrievalService:
                 empty_reason = 'strict_metadata_filter_or_no_corpus_match'
             else:
                 empty_reason = 'no_corpus_matches'
+            from .evidence_decision import EvidenceDecisionEvaluator
+            ev_empty = EvidenceDecisionEvaluator.evaluate(
+                query=query_clean,
+                candidates=[],
+                target_workspace_id=str(workspace_id or ''),
+                retrieval_diagnostics={'channel_availability': channel_availability},
+            ).to_dict()
             self.last_diagnostics = self._build_search_diagnostics(
                 query_clean=query_clean,
                 q_sha256=q_sha256,
@@ -601,6 +628,8 @@ class HybridRetrievalService:
                 embedding_degraded=embedding_degraded,
                 embedding_reason=embedding_reason,
                 embedding_fingerprint=embedding_fingerprint,
+                channel_availability=channel_availability,
+                evidence_decision=ev_empty,
                 timings_ms={
                     'query_analysis_ms': max(0, int((t_qa_end - t_qa_start) * 1000)),
                     'embedding_ms': max(0, int((t_emb_end - t_emb_start) * 1000)),
@@ -890,7 +919,17 @@ class HybridRetrievalService:
                 'candidate_ranks': {
                     'vector_rank': vector_ranks.get(cid),
                     'lexical_rank': lexical_ranks.get(cid),
+                    'exact_rank': exact_ranks.get(cid),
                 },
+                'channel_scores': {
+                    'vector_score': round(float(vector_scores[cid]), 4) if cid in vector_scores else None,
+                    'lexical_score': round(float(lexical_scores[cid]), 4) if cid in lexical_scores else None,
+                    'exact_score': round(float(exact_scores[cid]), 4) if cid in exact_scores else None,
+                },
+                'vector_score': round(float(vector_scores[cid]), 4) if cid in vector_scores else None,
+                'lexical_score': round(float(lexical_scores[cid]), 4) if cid in lexical_scores else None,
+                'exact_score': round(float(exact_scores[cid]), 4) if cid in exact_scores else None,
+                'channel_availability': dict(channel_availability),
                 'fusion_params': {
                     'k': k,
                     'rrf_score': rrf_score,
@@ -919,7 +958,17 @@ class HybridRetrievalService:
                 exp_item['candidate_ranks'] = {
                     'vector_rank': vector_ranks.get(cid),
                     'lexical_rank': lexical_ranks.get(cid),
+                    'exact_rank': exact_ranks.get(cid),
                 }
+                exp_item['channel_scores'] = {
+                    'vector_score': round(float(vector_scores[cid]), 4) if cid in vector_scores else None,
+                    'lexical_score': round(float(lexical_scores[cid]), 4) if cid in lexical_scores else None,
+                    'exact_score': round(float(exact_scores[cid]), 4) if cid in exact_scores else None,
+                }
+                exp_item['vector_score'] = round(float(vector_scores[cid]), 4) if cid in vector_scores else None
+                exp_item['lexical_score'] = round(float(lexical_scores[cid]), 4) if cid in lexical_scores else None
+                exp_item['exact_score'] = round(float(exact_scores[cid]), 4) if cid in exact_scores else None
+                exp_item['channel_availability'] = dict(channel_availability)
                 exp_item['fusion_params'] = {
                     'k': k,
                     'rrf_score': exp_chk.get('rrf_score', 0.2),
@@ -1057,18 +1106,31 @@ class HybridRetrievalService:
                         c_idx = db_chunk.chunk_index
                 if c_idx is not None and c_doc_id:
                     parent_score = cand_item[0] if isinstance(cand_item, tuple) else (cand_dict.get('score', 0.5) if cand_dict else 0.5)
-                    sibling_chunks = DocumentChunk.objects.filter(
+                    sib_qs = DocumentChunk.objects.filter(
                         document_id=c_doc_id,
                         chunk_index__in=[c_idx - 1, c_idx + 1]
                     ).exclude(
                         chunk_level='parent'
                     ).exclude(
                         document__status__in=['quarantined', 'failed', 'deleted', 'uploaded', 'needs_review', 'queued']
-                    ).select_related('document', 'document_version')
+                    ).select_related('document', 'document_version', 'document__permissions')
 
-                    for sib in sibling_chunks:
+                    c_ver = cand_dict.get('document_version') if cand_dict else getattr(getattr(chk_obj, 'document_version', None), 'version_number', None)
+                    if c_ver is not None:
+                        sib_qs = sib_qs.filter(document_version__version_number=c_ver)
+
+                    for sib in sib_qs:
                         sib_id = str(sib.id)
-                        if sib_id not in seen_cand_cids:
+                        if sib_id in seen_cand_cids or sib_id in filtered_candidates:
+                            continue
+                        if hasattr(sib.document, 'permissions'):
+                            s_perm = getattr(sib.document, 'permissions', None)
+                            if s_perm and not s_perm.is_user_permitted(user=user, user_role=user_role):
+                                continue
+                        if not is_historical_or_version_query and getattr(sib.document, 'governance_status', '') == 'superseded':
+                            continue
+                        seen_cand_cids.add(sib_id)
+                        if True:
                             seen_cand_cids.add(sib_id)
                             ver_num = sib.document_version.version_number if sib.document_version else sib.document.current_version_number
                             sib_tokens = sib.token_count or len((sib.text or '').split())
@@ -1128,8 +1190,8 @@ class HybridRetrievalService:
                 child_txt = (getattr(db_chk, 'text', '') or '').lower()
                 parent_txt = getattr(p_obj, 'text', '') or ''
                 has_additional_exception = (
-                    any(k in parent_txt.lower() for k in ('exception', 'unless', 'provided that', 'subject to'))
-                    and not any(k in child_txt for k in ('exception', 'unless', 'provided that', 'subject to'))
+                    any(k in parent_txt.lower() for k in ('exception', 'unless', 'provided that', 'subject to', 'তবে শর্ত থাকে', 'ব্যতিক্রম', 'শর্তসাপেক্ষে'))
+                    and not any(k in child_txt for k in ('exception', 'unless', 'provided that', 'subject to', 'তবে শর্ত থাকে', 'ব্যতিক্রম', 'শর্তসাপেক্ষে'))
                 )
                 if not (deep_context or synthesis_mode == 'generative' or budget > 800 or has_additional_exception):
                     continue
@@ -1170,7 +1232,24 @@ class HybridRetrievalService:
                         'retrieval_status': 'parent_expanded',
                     })
             if promoted_parents:
-                reranked_candidates = list(reranked_candidates) + promoted_parents
+                # Insert each promoted parent right after its triggering child so Stage 5 context budgeting sees it
+                # before lower-ranked overflow candidates consume the remaining token budget.
+                parents_by_child = {p['expanded_from_child_id']: p for p in promoted_parents}
+                updated_reranked = []
+                placed_parent_ids = set()
+                for item in reranked_candidates:
+                    updated_reranked.append(item)
+                    item_cid = str(
+                        getattr(item[1], 'id', '') if isinstance(item, tuple) else (item.get('chunk_id', '') if isinstance(item, dict) else '')
+                    )
+                    parent_payload = parents_by_child.get(item_cid)
+                    if parent_payload and parent_payload['chunk_id'] not in placed_parent_ids:
+                        updated_reranked.append(parent_payload)
+                        placed_parent_ids.add(parent_payload['chunk_id'])
+                for parent_payload in promoted_parents:
+                    if parent_payload['chunk_id'] not in placed_parent_ids:
+                        updated_reranked.append(parent_payload)
+                reranked_candidates = updated_reranked
 
         # Phase 3 Per-Entity Quota Prioritization for Comparison Queries:
         # Guarantee each compared entity gets its top chunks evaluated first into final_results
@@ -1331,6 +1410,8 @@ class HybridRetrievalService:
                 active_status = 'degraded_graph_timeout'
             elif is_graph:
                 active_status = 'graph_expanded'
+            elif ret_stat in ('parent_expanded', 'sibling_expanded'):
+                active_status = ret_stat
             else:
                 active_status = 'healthy_hybrid'
 
@@ -1388,6 +1469,7 @@ class HybridRetrievalService:
             item = {
                 'chunk_id': cid,
                 'document_id': doc_id,
+                'workspace_id': str(getattr(chk, 'workspace_id', None) or cand.get('workspace_id') or workspace_id) if isinstance(cand, tuple) else str(cand.get('workspace_id') or workspace_id),
                 'document_code': doc_code,
                 'document_title': doc_title,
                 'document_type': doc_type,
@@ -1417,7 +1499,17 @@ class HybridRetrievalService:
                 'candidate_ranks': {
                     'vector_rank': r_vec,
                     'lexical_rank': r_lex,
+                    'exact_rank': exact_ranks.get(cid),
                 },
+                'channel_scores': {
+                    'vector_score': round(float(vector_scores[cid]), 4) if cid in vector_scores else None,
+                    'lexical_score': round(float(lexical_scores[cid]), 4) if cid in lexical_scores else None,
+                    'exact_score': round(float(exact_scores[cid]), 4) if cid in exact_scores else None,
+                },
+                'vector_score': round(float(vector_scores[cid]), 4) if cid in vector_scores else None,
+                'lexical_score': round(float(lexical_scores[cid]), 4) if cid in lexical_scores else None,
+                'exact_score': round(float(exact_scores[cid]), 4) if cid in exact_scores else None,
+                'channel_availability': dict(channel_availability),
                 'fusion_params': {
                     'k': k,
                     'rrf_score': meta.get('rrf_score', 0),
@@ -1501,6 +1593,16 @@ class HybridRetrievalService:
                 'role': selected_item.get('role') if selected_item else None
             })
 
+        t_ev_start = time.time()
+        from .evidence_decision import EvidenceDecisionEvaluator
+        ev_decision = EvidenceDecisionEvaluator.evaluate(
+            query=query_clean,
+            candidates=final_results,
+            target_workspace_id=str(workspace_id or ''),
+            retrieval_diagnostics={'channel_availability': channel_availability},
+        ).to_dict()
+        ev_ms = max(0, int((time.time() - t_ev_start) * 1000))
+
         self.last_diagnostics = self._build_search_diagnostics(
             query_clean=query_clean,
             q_sha256=q_sha256,
@@ -1552,6 +1654,8 @@ class HybridRetrievalService:
             embedding_reason=embedding_reason,
             embedding_fingerprint=embedding_fingerprint,
             candidate_traces=candidate_traces,
+            channel_availability=channel_availability,
+            evidence_decision=ev_decision,
             timings_ms={
                 'query_analysis_ms': max(0, int((t_qa_end - t_qa_start) * 1000)),
                 'embedding_ms': max(0, int((t_emb_end - t_emb_start) * 1000)),
@@ -1562,6 +1666,7 @@ class HybridRetrievalService:
                 'filter_ms': max(0, int((t_filter_end - t_filter_start) * 1000)),
                 'graph_ms': max(1, int((t_graph_end - t_graph_start) * 1000)) if enable_graph_expansion else 0,
                 'rerank_ms': max(1, int((t_rerank_end - t_rerank_start) * 1000)),
+                'evidence_ms': ev_ms,
                 'total_ms': total_ms,
             },
         )
@@ -1626,6 +1731,8 @@ class HybridRetrievalService:
         embedding_fingerprint,
         timings_ms: dict,
         candidate_traces: Optional[list] = None,
+        channel_availability: Optional[dict] = None,
+        evidence_decision: Optional[dict] = None,
     ) -> dict:
         """Return a fully-populated, privacy-safe diagnostics dict."""
         if vector_degraded:
@@ -1739,6 +1846,8 @@ class HybridRetrievalService:
             "embedding_degraded": embedding_degraded,
             "embedding_degradation_reason": embedding_reason,
             "embedding_fingerprint": embedding_fingerprint,
+            "channel_availability": dict(channel_availability or {}),
+            "evidence_decision": dict(evidence_decision or {}),
             "candidate_traces": candidate_traces if candidate_traces is not None else [],
             "selected_evidence": [
                 {

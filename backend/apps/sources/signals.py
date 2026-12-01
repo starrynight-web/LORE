@@ -32,13 +32,23 @@ def on_source_document_deleted(sender, instance, **kwargs):
     org = instance.organization
     ws = instance.workspace
 
-    # 1. Purge vectors from Qdrant vector store
+    # 1. Purge vectors from configured Vector Store (and Qdrant)
     try:
-        vstore = QdrantVectorStore()
-        vstore.delete_document_chunks("lore_chunks", doc_id)
-        logger.info(f"[Cascade Delete] Purged vectors for document {doc_id} from Qdrant.")
+        from apps.retrieval.vector_store import get_vector_store
+        active_vstore = get_vector_store()
+        active_vstore.delete_document_chunks("lore_chunks", doc_id)
+        if not isinstance(active_vstore, QdrantVectorStore):
+            QdrantVectorStore().delete_document_chunks("lore_chunks", doc_id)
+        logger.info(f"[Cascade Delete] Purged vectors for document {doc_id}.")
     except Exception as ex:
         logger.warning(f"[Cascade Delete] Could not delete vectors for document {doc_id}: {ex}")
+
+    # 1b. Purge SQLite FTS5 lexical rows
+    try:
+        from apps.retrieval.lexical import SqliteFullTextSearchBackend
+        SqliteFullTextSearchBackend.delete_document_from_fts(doc_id)
+    except Exception as fts_ex:
+        logger.warning(f"[Cascade Delete] Could not purge FTS5 rows for document {doc_id}: {fts_ex}")
 
     # 2. Invalidate tenant-safe caches for workspace
     try:

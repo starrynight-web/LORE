@@ -195,7 +195,7 @@ class AdaptiveChunkingEngine:
     ]
 
     EXCEPTION_START_RE = re.compile(
-        r"^\s*(?:exceptions?|provided\s+that|unless|subject\s+to|exclusions?|carve[- ]?out|note:|important\s+note|তবে\s+শর্ত\s+থাকে)\b",
+        r"^\s*(?:(?:exceptions?|provided\s+that|unless|subject\s+to|exclusions?|carve[- ]?out|note:|important\s+note)\b|তবে\s+শর্ত\s+থাকে(?=\s|$|[:ঃ,।]))",
         re.IGNORECASE,
     )
     DEFINITION_RE = re.compile(

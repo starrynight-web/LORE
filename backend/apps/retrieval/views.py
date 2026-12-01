@@ -19,14 +19,78 @@ from apps.governance.layers import EnterpriseGovernanceEngine
 
 logger = logging.getLogger(__name__)
 
+def _resolve_workspace_and_role(user, workspace_id):
+    """
+    Verifies that the authenticated user belongs to the target workspace or its organization,
+    and resolves the caller's effective governance role without fallback impersonation.
+    """
+    from django.db.models import Q
+    from apps.workspaces.models import WorkspaceMembership
+    from apps.identity.models import OrganizationMembership
+
+    if not user or not getattr(user, 'is_authenticated', False):
+        return None, 'anonymous'
+
+    workspace = Workspace.objects.filter(id=workspace_id).filter(
+        Q(memberships__user=user) | Q(organization__memberships__user=user)
+    ).distinct().first()
+    if not workspace:
+        return None, 'anonymous'
+
+    if getattr(user, 'is_superuser', False) or getattr(user, 'is_staff', False):
+        return workspace, 'workspace_admin'
+
+    ws_role = WorkspaceMembership.objects.filter(
+        workspace=workspace, user=user
+    ).values_list('role', flat=True).first()
+    org_role = OrganizationMembership.objects.filter(
+        organization=workspace.organization, user=user
+    ).values_list('role', flat=True).first()
+
+    raw_role = (ws_role or org_role or 'member').lower()
+    if raw_role in ('workspace_admin', 'admin', 'owner'):
+        return workspace, 'workspace_admin'
+    if raw_role in ('viewer', 'guest', 'anonymous', 'compliance_auditor', 'auditor', 'legal_counsel', 'compliance_officer', 'analyst'):
+        return workspace, raw_role
+    return workspace, 'member'
+
+
+def _get_cache_context_signature(workspace):
+    """Returns compact (retrieval_config_sig, index_version) tuple for cache key isolation."""
+    cfg_sig = f"rr={getattr(settings, 'RERANKER_BACKEND', 'heuristic')}:{getattr(settings, 'RERANKER_MODEL_NAME', '')}"
+    try:
+        from apps.retrieval.models import RetrievalConfiguration
+        cfg = (
+            RetrievalConfiguration.objects.filter(workspace=workspace, is_active=True).first()
+            or RetrievalConfiguration.objects.filter(workspace=None, is_active=True).first()
+        )
+        if cfg:
+            cfg_sig = f"{cfg_sig}|rc={cfg.id}:v{cfg.version}:{getattr(cfg, 'search_mode', 'hybrid_rrf')}:{cfg.limit}"
+    except Exception:
+        pass
+
+    idx_ver = ""
+    try:
+        from apps.retrieval.embeddings import get_embedding_adapter
+        emb = get_embedding_adapter()
+        if hasattr(emb, 'get_fingerprint'):
+            idx_ver = emb.get_fingerprint().fingerprint_id
+    except Exception:
+        pass
+    return cfg_sig, idx_ver
+
+
 @api_view(['POST'])
-@permission_classes([permissions.AllowAny])
+@permission_classes([permissions.IsAuthenticated])
 def search_view(request):
     """Hybrid lexical + vector search across authorized workspace chunks."""
     workspace_id = request.data.get('workspace')
     query = request.data.get('query', '')
     collection_id = request.data.get('collection')
     document_id = request.data.get('document_id') or request.data.get('document')
+    as_of = request.data.get('as_of') or request.query_params.get('as_of')
+    raw_filters = request.data.get('filters')
+    filters = raw_filters if isinstance(raw_filters, dict) else None
     limit = int(request.data.get('limit', 8))
 
     if not workspace_id:
@@ -34,15 +98,9 @@ def search_view(request):
     if not query.strip():
         return Response({'results': []})
 
-    if request.user.is_authenticated:
-        from django.db.models import Q
-        workspace = Workspace.objects.filter(id=workspace_id).filter(
-            Q(memberships__user=request.user) | Q(organization__memberships__user=request.user)
-        ).distinct().first()
-        if not workspace:
-            return Response({'error': 'Workspace not found or access denied.'}, status=status.HTTP_404_NOT_FOUND)
-    else:
-        workspace = get_object_or_404(Workspace, id=workspace_id)
+    workspace, user_role = _resolve_workspace_and_role(request.user, workspace_id)
+    if not workspace:
+        return Response({'error': 'Workspace not found or access denied.'}, status=status.HTTP_404_NOT_FOUND)
 
     retrieval_service = HybridRetrievalService()
     enable_multi_hop = request.data.get('enable_multi_hop', True)
@@ -53,6 +111,10 @@ def search_view(request):
         collection_id=collection_id,
         document_id=document_id,
         limit=limit,
+        user=request.user,
+        user_role=user_role,
+        as_of=as_of,
+        filters=filters,
         enable_multi_hop=enable_multi_hop
     )
 
@@ -65,7 +127,7 @@ def search_view(request):
     })
 
 @api_view(['POST'])
-@permission_classes([permissions.AllowAny])
+@permission_classes([permissions.IsAuthenticated])
 @parser_classes([MultiPartParser, FormParser, JSONParser])
 def governed_query_view(request):
     """
@@ -94,18 +156,10 @@ def governed_query_view(request):
     if not query.strip() and not uploaded_file:
         return Response({'error': 'Query text or file attachment is required.'}, status=status.HTTP_400_BAD_REQUEST)
 
-    if request.user.is_authenticated:
-        from django.db.models import Q
-        workspace = Workspace.objects.filter(id=workspace_id).filter(
-            Q(memberships__user=request.user) | Q(organization__memberships__user=request.user)
-        ).distinct().first()
-        if not workspace:
-            return Response({'error': 'Workspace not found or access denied.'}, status=status.HTTP_404_NOT_FOUND)
-        effective_user = request.user
-    else:
-        workspace = get_object_or_404(Workspace, id=workspace_id)
-        first_mem = workspace.memberships.first()
-        effective_user = first_mem.user if first_mem else None
+    workspace, user_role = _resolve_workspace_and_role(request.user, workspace_id)
+    if not workspace:
+        return Response({'error': 'Workspace not found or access denied.'}, status=status.HTTP_404_NOT_FOUND)
+    effective_user = request.user
 
     # Check SaaS Monthly Query Quotas
     from apps.subscriptions.services import QuotaEnforcementService
@@ -128,11 +182,30 @@ def governed_query_view(request):
 
     document_id = request.data.get('document_id') or request.data.get('document')
     as_of = request.data.get('as_of') or request.query_params.get('as_of')
+    raw_filters = request.data.get('filters')
+    filters = raw_filters if isinstance(raw_filters, dict) else None
 
-    user_role = 'workspace_admin' if getattr(effective_user, 'is_staff', False) else 'member'
+    execution_mode = (
+        request.data.get('execution_mode') or 
+        request.headers.get('X-Execution-Mode') or 
+        None
+    )
+    synthesis_mode = (
+        request.data.get('synthesis_mode') or 
+        request.headers.get('X-Synthesis-Mode') or 
+        None
+    )
+    schema_version = (
+        request.data.get('schema_version') or 
+        request.headers.get('X-Schema-Version') or 
+        'lore.result/1'
+    )
+
     bypass_cache = request.data.get('bypass_cache', False) or request.headers.get('Cache-Control') == 'no-cache'
     if ephemeral_doc:
         bypass_cache = True
+
+    cfg_sig, index_version = _get_cache_context_signature(workspace)
 
     from apps.retrieval.cache import TenantSafeCacheService
     if not bypass_cache and not document_id:
@@ -141,7 +214,17 @@ def governed_query_view(request):
             workspace_id=str(workspace.id),
             user_role=user_role,
             query=query,
-            as_of=as_of
+            as_of=as_of,
+            user=effective_user,
+            user_id=str(effective_user.id),
+            collection_id=collection_id,
+            document_id=document_id,
+            filters=filters,
+            retrieval_config=cfg_sig,
+            index_version=index_version,
+            schema_version=schema_version,
+            execution_mode=execution_mode,
+            synthesis_mode=synthesis_mode,
         )
         if cached_envelope:
             cached_envelope['cached'] = True
@@ -164,27 +247,15 @@ def governed_query_view(request):
         user=effective_user,
         user_role=user_role,
         as_of=as_of,
+        filters=filters,
         enable_multi_hop=True
     )
 
     # 2. Evaluate via Complete 9-Layer Enterprise Governance Engine (L7 -> L0)
-    execution_mode = (
-        request.data.get('execution_mode') or
-        request.headers.get('X-Execution-Mode') or
-        None
-    )
-    synthesis_mode = (
-        request.data.get('synthesis_mode') or
-        request.headers.get('X-Synthesis-Mode') or
-        None
-    )
-
-    schema_version = (
-        request.data.get('schema_version') or 
-        request.headers.get('X-Schema-Version') or 
-        'lore.result/1'
-    )
-    policy_context = {'ephemeral_document': ephemeral_doc} if ephemeral_doc else None
+    policy_context = {
+        **({'ephemeral_document': ephemeral_doc} if ephemeral_doc else {}),
+        'retrieval_diagnostics': dict(getattr(retrieval_service, 'last_diagnostics', None) or {}),
+    }
     envelope = EnterpriseGovernanceEngine.evaluate(
         query=query,
         retrieved_chunks=candidate_chunks,
@@ -211,13 +282,25 @@ def governed_query_view(request):
         }
 
     if not bypass_cache and not document_id:
+        candidate_doc_ids = [str(c.get('document_id')) for c in (candidate_chunks or []) if isinstance(c, dict) and c.get('document_id')]
         TenantSafeCacheService.set(
             organization_id=str(workspace.organization.id),
             workspace_id=str(workspace.id),
             user_role=user_role,
             query=query,
             envelope=envelope,
-            as_of=as_of
+            as_of=as_of,
+            user=effective_user,
+            user_id=str(effective_user.id),
+            collection_id=collection_id,
+            document_id=document_id,
+            filters=filters,
+            retrieval_config=cfg_sig,
+            index_version=index_version,
+            schema_version=schema_version,
+            execution_mode=execution_mode,
+            synthesis_mode=synthesis_mode,
+            extra_doc_ids=candidate_doc_ids,
         )
 
     # 3. Record Metered Query Usage

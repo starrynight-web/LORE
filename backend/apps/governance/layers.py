@@ -1139,19 +1139,27 @@ class TemporalValidityLayer:
 
             # Separate attributes (Requirement 1)
             raw_status = (raw_chk.get('status') or (doc.status if doc else '') or raw_chk.get('document_status') or '').lower()
+            raw_gov = (raw_chk.get('governance_status') or (getattr(doc, 'governance_status', '') if doc else '') or '').lower()
             auth_rank = chk.get('authority_level') if chk.get('authority_level') is not None else (doc.authority_level if doc else 3)
-            eff_date = cls._parse_date(chk.get('effective_date') or (doc.effective_date if doc else None))
-            exp_date = cls._parse_date(chk.get('expiration_date') or (doc.expiration_date if doc else None))
+            eff_date = cls._parse_date(chk.get('effective_date') or chk.get('effective_from') or (doc.effective_date if doc else None))
+            exp_date = cls._parse_date(chk.get('expiration_date') or chk.get('effective_to') or (doc.expiration_date if doc else None))
             scope = (chk.get('scope') or '').lower()
 
             # Lifecycle check (P1 §6): Quarantined, failed, or processing records cannot serve as evidence.
-            if raw_status in ['quarantined', 'failed', 'needs_review'] or (doc and doc.status in ['quarantined', 'failed', 'needs_review']):
+            if (
+                raw_status in ['quarantined', 'failed', 'needs_review', 'pending_review']
+                or raw_gov in ['quarantined', 'failed', 'needs_review', 'pending_review']
+                or (doc and doc.status in ['quarantined', 'failed', 'needs_review', 'pending_review'])
+            ):
                 temporal_notes.append(
-                    f"Lifecycle Exclusion (P1 §6): Document '{doc_title}' has status '{raw_status or (doc.status if doc else '')}'. "
+                    f"Lifecycle Exclusion (P1 §6): Document '{doc_title}' has status '{raw_gov or raw_status or (doc.status if doc else '')}'. "
                     "Quarantined, unverified, or processing records cannot serve as authoritative evidence."
                 )
                 reason_codes.append(GovernanceReasonCode.L5_LIFECYCLE_EXCLUSION.value)
                 continue
+
+            if raw_gov and raw_gov not in ('approved', 'ready', 'active', 'unknown'):
+                raw_status = raw_gov
 
             # Check if document is superseded as of ref_time (Requirements 4 & 7)
             is_superseded_now = (
@@ -1174,8 +1182,8 @@ class TemporalValidityLayer:
                 resolved_status = 'draft'
             elif is_superseded_now:
                 resolved_status = 'superseded'
-            elif chk.get('is_archived') or raw_status == 'archived':
-                resolved_status = 'archived'
+            elif chk.get('is_archived') or raw_status in ('archived', 'historical'):
+                resolved_status = raw_status if raw_status in ('archived', 'historical') else 'archived'
             elif chk.get('is_future_effective') or raw_status == 'future-effective' or (eff_date and eff_date > ref_time):
                 resolved_status = 'future-effective'
             elif raw_status in ['ready', 'approved', 'active']:
@@ -1229,21 +1237,22 @@ class TemporalValidityLayer:
                     continue
 
             # Step B: Future-Effective check (Requirement 5)
-            if eff_date and eff_date > ref_time:
+            if (eff_date and eff_date > ref_time) or (not eff_date and resolved_status == 'future-effective'):
                 user_asking_amend = bool(re.search(r'\b(amendment|doc-015|future|scheduled|new policy|upcoming|hotel|travel|cap)\b', (query or '').lower()))
                 is_chk_relevant = cls._is_chunk_relevant(chk, query)
                 val_m = re.search(r'\$\s*(\d+(?:\.\d{2})?)', chk.get('text', ''))
                 rate_str = f" proposing ${val_m.group(1)}" if val_m else ""
+                eff_str = eff_date.strftime('%Y-%m-%d') if eff_date else 'TBD'
                 if user_asking_amend:
                     chk['is_future_effective'] = True
                     valid_chunks.append(chk)
                     temporal_notes.append(
-                        f"Document '{doc_title}' is not yet effective (effective {eff_date.strftime('%Y-%m-%d')}{rate_str}). Current policy remains in force until that date."
+                        f"Document '{doc_title}' is not yet effective (effective {eff_str}{rate_str}). Current policy remains in force until that date."
                     )
                     continue
                 else:
                     temporal_notes.append(
-                        f"Document '{doc_title}' is not yet effective (effective {eff_date.strftime('%Y-%m-%d')}{rate_str}). Excluded from active context."
+                        f"Document '{doc_title}' is not yet effective (effective {eff_str}{rate_str}). Excluded from active context."
                     )
                     reason_codes.append(GovernanceReasonCode.L5_FUTURE_EFFECTIVE_EXCLUSION.value)
                     continue
@@ -1253,7 +1262,7 @@ class TemporalValidityLayer:
                 r'\b(doc-016|2024|archived|supersed|prior|earlier|historical|replaced|former|replace)\b',
                 (query or '').lower()
             ))
-            if is_superseded_now:
+            if is_superseded_now or resolved_status in ('archived', 'historical'):
                 if user_asking_historical:
                     valid_chunks.append(chk)
                     temporal_notes.append(
@@ -2034,12 +2043,47 @@ class EnterpriseGovernanceEngine:
                         if is_violation:
                             break
 
+        from apps.retrieval.evidence_decision import EvidenceDecisionEvaluator
+        retrieval_diag = (req.policy_context or {}).get('retrieval_diagnostics') if isinstance(req.policy_context, dict) else None
+        has_ephemeral_doc = bool(isinstance(req.policy_context, dict) and req.policy_context.get('ephemeral_document'))
+        has_runtime_telemetry = bool(
+            (retrieval_diag and retrieval_diag.get('channel_availability'))
+            or any(
+                isinstance(c, dict) and (c.get('channel_availability') or c.get('vector_score') is not None or c.get('lexical_score') is not None)
+                for c in active_chunks
+            )
+        )
+        ev_decision_res = EvidenceDecisionEvaluator.evaluate(
+            query=req.query,
+            candidates=active_chunks,
+            target_workspace_id=ws_id,
+            retrieval_diagnostics=retrieval_diag,
+            has_unresolved_conflict=has_unresolved_conflict,
+            is_denied=is_denied,
+        )
+        intent_ctx = getattr(decision_info, 'query_intent', 'informational')
+        is_action_gate_ctx = (intent_ctx in ('action_request', 'action_authorization')) or (dt in (
+            'vendor_approval', 'access_request', 'procurement_authorization',
+            'action_request', 'action_authorization', 'policy_exception',
+        ))
+        ev_abstaining = bool(
+            has_runtime_telemetry
+            and not has_ephemeral_doc
+            and ev_decision_res.must_abstain
+            and len(active_chunks) > 0
+            and not is_denied
+            and not is_violation
+            and not has_unresolved_conflict
+            and is_sufficient
+            and not is_action_gate_ctx
+        )
+
         state_res = AnswerStateLayer.resolve_state(
             is_denied=is_denied,
             is_violation=is_violation,
             has_unresolved_conflict=has_unresolved_conflict,
             is_sufficient=is_sufficient,
-            is_abstain=False,
+            is_abstain=ev_abstaining,
             requires_human_review=requires_human_review,
             is_qualified=is_qualified,
             chunks_count=len(active_chunks)
@@ -2125,6 +2169,13 @@ class EnterpriseGovernanceEngine:
                 as_of=req.as_of,
                 policy_context=req.policy_context
             )
+        elif state == 'abstain':
+            reasons_txt = "; ".join(ev_decision_res.reasons) if ev_decision_res.reasons else "weak_or_uncorroborated_evidence"
+            answer = (
+                f"Abstaining: Retrieved records for '{req.query}' do not provide sufficient verified evidence "
+                f"({ev_decision_res.decision}: {reasons_txt})."
+            )
+            citations = []
         elif state == 'no_knowledge':
             answer = f"No governed knowledge found in active workspace matching '{req.query}'."
             citations = []
@@ -2313,6 +2364,7 @@ class EnterpriseGovernanceEngine:
             'items': evidence_found,
             'evidence_found': evidence_found,
             'evidence_missing': evidence_missing,
+            'evidence_decision': ev_decision_res.to_dict(),
             'requirements_applied': requirements_applied,
             'conflicts_resolved': conflicts_resolved,
             'exceptions_applied': matched_exceptions,

@@ -61,11 +61,38 @@ def readiness_check(request):
             embed_status = 'incompatible_index'
             embed_degraded = True
 
-    is_ready = db_ok and qdrant_ok and embed_status != 'unavailable' and index_compat_ok
+    index_health_report = None
+    index_ready = False
+    index_ready_reason = 'not_evaluated'
+    try:
+        from apps.retrieval.index_health import IndexHealthGate
+        index_health_report = IndexHealthGate.evaluate(
+            collection_name='lore_chunks',
+            allow_degraded_fallback=False,
+        )
+        index_ready, index_ready_reason = IndexHealthGate.is_enterprise_ready(
+            index_health_report,
+            allow_degraded_exception=bool(getattr(settings, 'ALLOW_INDEX_DEGRADED_EXCEPTION', False)),
+        )
+    except Exception as ih_err:
+        index_health_report = {'status': 'UNKNOWN', 'ready_for_serving': False, 'error': str(ih_err)}
+        index_ready = False
+        index_ready_reason = 'index_health_evaluation_failed'
+
+    ih_status = str((index_health_report or {}).get('status') or 'UNKNOWN').upper()
+    index_corrupted = ih_status == 'CORRUPTED'
+    is_ready = db_ok and qdrant_ok and embed_status != 'unavailable' and index_compat_ok and index_ready
     status_code = 200 if is_ready else 503
 
+    if not index_ready:
+        overall_status = ih_status.lower() if ih_status in ('CORRUPTED', 'INCOMPLETE', 'UNKNOWN', 'DEGRADED') else 'unknown'
+    else:
+        overall_status = 'ready' if (is_ready and not embed_degraded) else 'degraded'
+
     return Response({
-        'status': 'ready' if (is_ready and not embed_degraded) else 'degraded',
+        'status': overall_status,
+        'enterprise_ready': is_ready,
+        'index_ready_reason': index_ready_reason,
         'service': 'lore-enterprise-backend',
         'dependencies': {
             'postgresql_database': 'connected' if db_ok else 'unreachable',
@@ -79,6 +106,7 @@ def readiness_check(request):
             'compatible': index_compat_ok,
             'reason': index_compat_reason,
         },
+        'index_health': index_health_report,
     }, status=status_code)
 
 from apps.governance.views import telemetry_view

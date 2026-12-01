@@ -562,26 +562,127 @@ def test_run4_explicit_decision_synthesis(pipeline_env):
     doc_ver = DocumentVersion.objects.create(document=doc, version_number=1, file_hash=doc.file_hash, is_current=True)
     job = IngestionJob.objects.create(organization=org, workspace=ws, document=doc, status="extracting")
 
-    DocumentChunk.objects.create(
+    chunk = DocumentChunk.objects.create(
         organization=org, workspace=ws, document=doc, document_version=doc_ver,
         chunk_index=1, text="Valid citation chunk.", contextual_header="Header",
-        page_number=1, char_offset_start=0, char_offset_end=20, token_count=5, vector_id="v_dec"
+        page_number=1, char_offset_start=0, char_offset_end=20, token_count=5, vector_id=""
+    )
+    chunk.vector_id = str(chunk.id)
+    chunk.save(update_fields=["vector_id"])
+
+    vstore = pipeline_env["vstore"]
+    unit_vec = [1.0 / (384 ** 0.5)] * 384
+    vstore.upsert_chunks(
+        collection_name="lore_chunks",
+        vectors=[unit_vec],
+        payloads=[{
+            "chunk_id": str(chunk.id),
+            "document_id": str(doc.id),
+            "workspace_id": str(ws.id),
+            "organization_id": str(org.id),
+            "document_version": 1,
+            "text": chunk.text,
+        }],
+        ids=[str(chunk.id)],
     )
 
-    # 1. When all previous runs passed and vector parity matches
-    with patch.object(QdrantVectorStore, 'count_document_chunks', return_value=1):
-        prev_runs = [{'status': 'passed'}, {'status': 'passed'}, {'status': 'passed'}]
-        res = SequentialPipelineCoordinator._execute_run_4(job, doc, doc_ver, prev_runs)
-        assert res['status'] == 'passed'
-        assert res['diagnostics']['decision'] == 'passed'
-        assert res['diagnostics']['citation_locators_valid'] is True
+    # 1. When all previous runs passed and canonical vector identity matches
+    prev_runs = [{'status': 'passed'}, {'status': 'passed'}, {'status': 'passed'}]
+    res = SequentialPipelineCoordinator._execute_run_4(job, doc, doc_ver, prev_runs)
+    assert res['status'] == 'passed'
+    assert res['diagnostics']['decision'] == 'passed'
+    assert res['diagnostics']['citation_locators_valid'] is True
 
     # 2. When upstream run had needs_review
-    with patch.object(QdrantVectorStore, 'count_document_chunks', return_value=1):
-        prev_runs = [{'status': 'passed'}, {'status': 'needs_review'}, {'status': 'passed'}]
-        res = SequentialPipelineCoordinator._execute_run_4(job, doc, doc_ver, prev_runs)
-        assert res['status'] == 'improvement_proposed'
-        assert res['diagnostics']['decision'] == 'improvement_proposed'
+    prev_runs = [{'status': 'passed'}, {'status': 'needs_review'}, {'status': 'passed'}]
+    res = SequentialPipelineCoordinator._execute_run_4(job, doc, doc_ver, prev_runs)
+    assert res['status'] == 'improvement_proposed'
+    assert res['diagnostics']['decision'] == 'improvement_proposed'
+
+
+@pytest.mark.django_db
+def test_run4_canonical_identity_negative_cases(pipeline_env):
+    """Run 4 must fail closed on every canonical vector identity defect."""
+    org, ws = pipeline_env["org"], pipeline_env["ws"]
+    vstore = pipeline_env["vstore"]
+    unit_vec = [1.0 / (384 ** 0.5)] * 384
+    prev_runs = [{'status': 'passed'}, {'status': 'passed'}, {'status': 'passed'}]
+
+    def _new_doc_and_chunk(suffix: str, level: str = "standard"):
+        d = SourceDocument.objects.create(
+            organization=org, workspace=ws, title=f"Neg {suffix}", original_filename=f"{suffix}.txt",
+            file_hash=f"hash_{suffix}_{uuid.uuid4().hex[:6]}", file_size=120, mime_type="text/plain",
+            document_type="txt", authority_level=3, status="extracting",
+        )
+        dv = DocumentVersion.objects.create(document=d, version_number=1, file_hash=d.file_hash, is_current=True)
+        jb = IngestionJob.objects.create(organization=org, workspace=ws, document=d, status="extracting")
+        ch = DocumentChunk.objects.create(
+            organization=org, workspace=ws, document=d, document_version=dv,
+            chunk_index=1, chunk_level=level, text="Negative test content.", contextual_header="H",
+            page_number=1, char_offset_start=0, char_offset_end=22, token_count=4, vector_id="",
+        )
+        return d, dv, jb, ch
+
+    # A. Noncanonical vector_id (even with matching vector count)
+    d1, dv1, j1, c1 = _new_doc_and_chunk("noncanon")
+    c1.vector_id = str(uuid.uuid4())
+    c1.save(update_fields=["vector_id"])
+    vstore.upsert_chunks("lore_chunks", [unit_vec], [{"chunk_id": str(c1.id), "document_id": str(d1.id), "workspace_id": str(ws.id)}], [str(c1.id)])
+    assert SequentialPipelineCoordinator._execute_run_4(j1, d1, dv1, prev_runs)['status'] == 'failed'
+
+    # B. Missing vector in store
+    d2, dv2, j2, c2 = _new_doc_and_chunk("missing_vec")
+    c2.vector_id = str(c2.id)
+    c2.save(update_fields=["vector_id"])
+    assert SequentialPipelineCoordinator._execute_run_4(j2, d2, dv2, prev_runs)['status'] == 'failed'
+
+    # C. Wrong Qdrant point ID
+    d3, dv3, j3, c3 = _new_doc_and_chunk("wrong_pid")
+    c3.vector_id = str(c3.id)
+    c3.save(update_fields=["vector_id"])
+    vstore.upsert_chunks("lore_chunks", [unit_vec], [{"chunk_id": str(c3.id), "document_id": str(d3.id), "workspace_id": str(ws.id)}], [str(uuid.uuid4())])
+    assert SequentialPipelineCoordinator._execute_run_4(j3, d3, dv3, prev_runs)['status'] == 'failed'
+
+    # D. Wrong payload['chunk_id']
+    d4, dv4, j4, c4 = _new_doc_and_chunk("wrong_pl_cid")
+    c4.vector_id = str(c4.id)
+    c4.save(update_fields=["vector_id"])
+    vstore.upsert_chunks("lore_chunks", [unit_vec], [{"chunk_id": str(uuid.uuid4()), "document_id": str(d4.id), "workspace_id": str(ws.id)}], [str(c4.id)])
+    assert SequentialPipelineCoordinator._execute_run_4(j4, d4, dv4, prev_runs)['status'] == 'failed'
+
+    # E. Wrong workspace_id in payload
+    d5, dv5, j5, c5 = _new_doc_and_chunk("wrong_ws")
+    c5.vector_id = str(c5.id)
+    c5.save(update_fields=["vector_id"])
+    vstore.upsert_chunks("lore_chunks", [unit_vec], [{"chunk_id": str(c5.id), "document_id": str(d5.id), "workspace_id": str(uuid.uuid4())}], [str(c5.id)])
+    assert SequentialPipelineCoordinator._execute_run_4(j5, d5, dv5, prev_runs)['status'] == 'failed'
+
+    # F. Parent chunk mistakenly holds a vector_id
+    d6, dv6, j6, c6 = _new_doc_and_chunk("parent_vec")
+    c6.vector_id = str(c6.id)
+    c6.save(update_fields=["vector_id"])
+    vstore.upsert_chunks("lore_chunks", [unit_vec], [{"chunk_id": str(c6.id), "document_id": str(d6.id), "workspace_id": str(ws.id)}], [str(c6.id)])
+    DocumentChunk.objects.create(
+        organization=org, workspace=ws, document=d6, document_version=dv6,
+        chunk_index=0, chunk_level="parent", text="Parent chunk text.", contextual_header="P",
+        page_number=1, char_offset_start=0, char_offset_end=18, token_count=4, vector_id=str(uuid.uuid4()),
+    )
+    assert SequentialPipelineCoordinator._execute_run_4(j6, d6, dv6, prev_runs)['status'] == 'failed'
+
+    # G. Duplicate point referencing same chunk_id
+    d7, dv7, j7, c7 = _new_doc_and_chunk("dup_id")
+    c7.vector_id = str(c7.id)
+    c7.save(update_fields=["vector_id"])
+    vstore.upsert_chunks(
+        "lore_chunks",
+        [unit_vec, unit_vec],
+        [
+            {"chunk_id": str(c7.id), "document_id": str(d7.id), "workspace_id": str(ws.id)},
+            {"chunk_id": str(c7.id), "document_id": str(d7.id), "workspace_id": str(ws.id)},
+        ],
+        [str(c7.id), str(uuid.uuid4())],
+    )
+    assert SequentialPipelineCoordinator._execute_run_4(j7, d7, dv7, prev_runs)['status'] == 'failed'
 
 
 @pytest.mark.django_db

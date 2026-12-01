@@ -59,6 +59,19 @@ class TelemetryService:
         }
         embedding_health = get_embedding_health()
 
+        try:
+            from apps.retrieval.index_health import IndexHealthGate
+            index_health = IndexHealthGate.evaluate(
+                workspace_id=workspace_id,
+                collection_name='lore_chunks',
+                allow_degraded_fallback=False,
+            )
+            index_ready, index_ready_reason = IndexHealthGate.is_enterprise_ready(index_health)
+        except Exception as ih_ex:
+            index_health = {'status': 'UNKNOWN', 'ready_for_serving': False, 'error': str(ih_ex)}
+            index_ready = False
+            index_ready_reason = 'index_health_evaluation_failed'
+
         # 4. SLO Compliance
         # Zero Hallucination SLO: 100% adherence (no unverified approvals allowed)
         unsupported_count = state_distribution.get('violation', 0)
@@ -76,10 +89,17 @@ class TelemetryService:
             },
             'circuit_breakers': circuit_breakers,
             'embedding_health': embedding_health,
+            'index_health': index_health,
+            'enterprise_ready': bool(index_ready and embedding_health.get('is_healthy', True)),
+            'enterprise_ready_reason': index_ready_reason,
             'slo_compliance': {
                 'zero_hallucination_target': 1.00,
                 'current_adherence': round(slo_adherence, 4),
-                'status': 'HEALTHY' if (slo_adherence >= 0.999 and embedding_health.get('is_healthy', True)) else 'DEGRADED'
+                'status': (
+                    'HEALTHY'
+                    if (slo_adherence >= 0.999 and embedding_health.get('is_healthy', True) and index_ready)
+                    else ('CORRUPTED' if index_health.get('status') == 'CORRUPTED' else 'DEGRADED')
+                )
             }
         }
 

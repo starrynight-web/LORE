@@ -1000,5 +1000,115 @@ def validate_embedding_configuration(
     }
 
 
+# ==============================================================================
+# Four-Tier Embedding Provenance Model
+# ==============================================================================
+PROVENANCE_FRESH_VERIFIED = "FRESH_VERIFIED"
+PROVENANCE_AUTHORITATIVE_REEMBED = "AUTHORITATIVE_REEMBED"
+PROVENANCE_LEGACY_COMPATIBLE = "LEGACY_COMPATIBLE"
+PROVENANCE_UNKNOWN = "UNKNOWN_PROVENANCE"
+
+ALL_PROVENANCE_TIERS = (
+    PROVENANCE_FRESH_VERIFIED,
+    PROVENANCE_AUTHORITATIVE_REEMBED,
+    PROVENANCE_LEGACY_COMPATIBLE,
+    PROVENANCE_UNKNOWN,
+)
+
+
+def classify_point_provenance(
+    payload: Optional[Dict[str, Any]],
+    vector: Any = None,
+    *,
+    expected_fingerprint: Optional[str] = None,
+    expected_dim: int = DEFAULT_EMBEDDING_DIM,
+    sample_cosine: Optional[float] = None,
+) -> Dict[str, Any]:
+    """
+    Honestly classifies an existing vector point into one of 4 provenance tiers.
+    NEVER stamps legacy or metadata-less vectors with cryptographic encoder provenance.
+    """
+    pl = dict(payload or {})
+    pt_fp = str(pl.get("embedding_fingerprint") or "").strip()
+    declared_tier = str(pl.get("embedding_provenance") or "").strip()
+
+    vec_valid = False
+    vec_reason = "missing_vector"
+    if isinstance(vector, (list, tuple)) and len(vector) == expected_dim:
+        try:
+            vals = [float(x) for x in vector]
+            if all(math.isfinite(x) for x in vals):
+                norm = math.sqrt(sum(x * x for x in vals))
+                if abs(norm - 1.0) <= NORM_TOLERANCE:
+                    vec_valid = True
+                    vec_reason = "valid_unit_norm"
+                elif norm > 0.0:
+                    vec_reason = f"unnormalized_norm:{norm:.4f}"
+                else:
+                    vec_reason = "zero_norm"
+            else:
+                vec_reason = "non_finite"
+        except (TypeError, ValueError):
+            vec_reason = "non_numeric"
+    elif isinstance(vector, (list, tuple)):
+        vec_reason = f"dimension_mismatch:{len(vector)}!={expected_dim}"
+
+    reasons: List[str] = [vec_reason]
+    if pt_fp:
+        reasons.append(f"fingerprint:{pt_fp}")
+    else:
+        reasons.append("missing_fingerprint_metadata")
+
+    if not vec_valid:
+        return {
+            "provenance_tier": PROVENANCE_UNKNOWN,
+            "cryptographic_encoder_verified": False,
+            "fingerprint_id": pt_fp or "UNKNOWN",
+            "vector_valid": False,
+            "reasons": reasons,
+        }
+
+    # Explicit fingerprint mismatch -> UNKNOWN / incompatible provenance
+    if expected_fingerprint and pt_fp and pt_fp != expected_fingerprint:
+        reasons.append(f"fingerprint_mismatch:{pt_fp}!={expected_fingerprint}")
+        return {
+            "provenance_tier": PROVENANCE_UNKNOWN,
+            "cryptographic_encoder_verified": False,
+            "fingerprint_id": pt_fp,
+            "vector_valid": True,
+            "reasons": reasons,
+        }
+
+    # Explicit fingerprint matching (or present when expected_fingerprint unspecified)
+    if pt_fp:
+        if declared_tier == PROVENANCE_AUTHORITATIVE_REEMBED or pl.get("reembedded_from_db"):
+            return {
+                "provenance_tier": PROVENANCE_AUTHORITATIVE_REEMBED,
+                "cryptographic_encoder_verified": True,
+                "fingerprint_id": pt_fp,
+                "vector_valid": True,
+                "reasons": reasons + ["authoritative_db_reembed_verified"],
+            }
+        return {
+            "provenance_tier": PROVENANCE_FRESH_VERIFIED,
+            "cryptographic_encoder_verified": True,
+            "fingerprint_id": pt_fp,
+            "vector_valid": True,
+            "reasons": reasons + ["fresh_encoder_fingerprint_verified"],
+        }
+
+    # Missing fingerprint yet valid 384-d unit vector -> LEGACY_COMPATIBLE (never cryptographic)
+    compat_reasons = reasons + ["legacy_point_without_encoder_fingerprint"]
+    if sample_cosine is not None:
+        compat_reasons.append(f"sample_cosine:{float(sample_cosine):.4f}")
+    return {
+        "provenance_tier": PROVENANCE_LEGACY_COMPATIBLE,
+        "cryptographic_encoder_verified": False,
+        "fingerprint_id": "LEGACY_UNSTAMPED",
+        "vector_valid": True,
+        "reasons": compat_reasons,
+    }
+
+
 # Backward-compatibility alias
 LocalEmbeddingService = get_embedding_adapter

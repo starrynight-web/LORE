@@ -43,11 +43,26 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
+import atexit
+import shutil
+import tempfile
+
+_ISOLATED_QDRANT_TMP = tempfile.mkdtemp(prefix=f"lore_eval_suite_qdrant_{os.getpid()}_")
+atexit.register(lambda: shutil.rmtree(_ISOLATED_QDRANT_TMP, ignore_errors=True))
+
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'lore_enterprise.settings')
 os.environ.setdefault('ALLOW_HASH_PROJECTION_FALLBACK', 'True')
+os.environ['QDRANT_LOCAL_PATH'] = _ISOLATED_QDRANT_TMP
+os.environ['QDRANT_URL'] = ''
 
 import django
 django.setup()
+
+from django.conf import settings
+settings.QDRANT_LOCAL_PATH = _ISOLATED_QDRANT_TMP
+settings.QDRANT_URL = ''
+from apps.retrieval.vector_store import assert_test_vector_store_isolated
+assert_test_vector_store_isolated(_ISOLATED_QDRANT_TMP, qdrant_url='')
 
 from django.conf import settings
 from django.utils import timezone

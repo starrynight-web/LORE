@@ -129,12 +129,11 @@ class SourceDocument(models.Model):
 
         # 2. Clean up SQLite FTS index if applicable
         try:
-            from django.db import connection
-            if connection.vendor == 'sqlite':
-                with connection.cursor() as cursor:
-                    cursor.execute("DELETE FROM knowledge_documentchunk_fts WHERE document_id = ?", [doc_id])
-        except Exception:
-            pass
+            from apps.retrieval.lexical import SqliteFullTextSearchBackend
+            SqliteFullTextSearchBackend.delete_document_from_fts(doc_id)
+        except Exception as fts_ex:
+            import logging
+            logging.getLogger(__name__).warning("FTS delete failed for doc %s: %s", doc_id, fts_ex)
 
         # 3. Invalidate cache
         try:

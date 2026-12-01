@@ -143,11 +143,26 @@ def purge_unsettled_partial_state(
 
     deleted_vectors = False
     try:
-        vstore = QdrantVectorStore()
-        vstore.delete_document_chunks('lore_chunks', str(doc.id))
+        from apps.retrieval.vector_store import get_vector_store, QdrantVectorStore as _QdrantVectorStoreCls
+        active_vstore = get_vector_store()
+        active_vstore.delete_document_chunks('lore_chunks', str(doc.id))
+        if isinstance(_QdrantVectorStoreCls, type) and not isinstance(active_vstore, _QdrantVectorStoreCls):
+            _QdrantVectorStoreCls().delete_document_chunks('lore_chunks', str(doc.id))
         deleted_vectors = True
     except Exception as ex:
-        logger.warning(f"Could not purge Qdrant vectors for doc {doc.id}: {ex}")
+        logger.warning(f"Could not purge vectors for doc {doc.id}: {ex}")
+
+    try:
+        from apps.retrieval.lexical import SqliteFullTextSearchBackend
+        SqliteFullTextSearchBackend.delete_document_from_fts(str(doc.id))
+    except Exception as fts_ex:
+        logger.warning(f"Could not purge FTS5 rows for doc {doc.id}: {fts_ex}")
+
+    try:
+        from apps.retrieval.cache import TenantSafeCacheService
+        TenantSafeCacheService.invalidate_document(str(doc.workspace_id), str(doc.id))
+    except Exception:
+        pass
 
     deleted_chunks = 0
     try:

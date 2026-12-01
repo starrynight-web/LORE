@@ -1,9 +1,12 @@
 import os
+import sys
 import json
 import math
+import uuid
 import logging
 import threading
-from typing import List, Dict, Any, Optional, Tuple
+from pathlib import Path
+from typing import List, Dict, Any, Optional, Tuple, Sequence, Union
 from django.conf import settings
 
 from apps.retrieval.embeddings import (
@@ -17,6 +20,161 @@ from apps.retrieval.embeddings import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+class VectorStoreIsolationError(RuntimeError):
+    """Raised when a test environment attempts to touch a live/protected vector store path."""
+
+
+class VectorIdentityError(EmbeddingIntegrityError):
+    """Raised when vector point IDs, payload chunk_ids, or canonical DB identities conflict."""
+
+
+def normalize_uuid_str(val: Any) -> str:
+    if val is None or val == "":
+        return ""
+    try:
+        return str(uuid.UUID(str(val).strip()))
+    except (ValueError, TypeError, AttributeError):
+        return str(val).strip().lower()
+
+
+def get_protected_live_qdrant_paths() -> List[Path]:
+    paths: List[Path] = []
+    base_dir = Path(getattr(settings, "BASE_DIR", Path(__file__).resolve().parent.parent.parent))
+    candidates = [base_dir / "qdrant_storage"]
+    custom_protected = os.environ.get("LORE_PROTECTED_QDRANT_PATH")
+    if custom_protected:
+        candidates.append(Path(custom_protected))
+    for cand in candidates:
+        try:
+            resolved = Path(os.path.realpath(str(cand)))
+            if resolved not in paths:
+                paths.append(resolved)
+        except Exception:
+            pass
+    return paths
+
+
+def is_test_runtime() -> bool:
+    if getattr(settings, "TESTING", False):
+        return True
+    if "pytest" in sys.modules or os.environ.get("PYTEST_CURRENT_TEST"):
+        return True
+    argv = [str(a).lower() for a in sys.argv[:3]]
+    if any(a == "test" or a.endswith("pytest") or "pytest" in a for a in argv):
+        return True
+    return False
+
+
+def _paths_overlap(a: Path, b: Path) -> bool:
+    try:
+        ra = Path(os.path.normcase(os.path.realpath(str(a))))
+        rb = Path(os.path.normcase(os.path.realpath(str(b))))
+    except Exception:
+        return True
+    if ra == rb:
+        return True
+    return (ra in rb.parents) or (rb in ra.parents)
+
+
+def assert_test_vector_store_isolated(
+    candidate_path: Optional[Union[str, Path]] = None,
+    *,
+    qdrant_url: Optional[str] = None,
+) -> Path:
+    """
+    Fail-closed guard verifying test vector operations cannot resolve to or overlap
+    the protected live qdrant_storage directory (including symlink/junction aliases).
+    """
+    eff_url = qdrant_url if qdrant_url is not None else getattr(settings, "QDRANT_URL", "")
+    if eff_url and os.environ.get("LORE_ALLOW_REMOTE_TEST_QDRANT", "").lower() not in ("1", "true", "yes"):
+        raise VectorStoreIsolationError(
+            "Test runtime configured remote QDRANT_URL without LORE_ALLOW_REMOTE_TEST_QDRANT=1; refusing non-isolated vector access."
+        )
+
+    raw_path = (
+        str(candidate_path)
+        if candidate_path is not None
+        else str(getattr(settings, "QDRANT_LOCAL_PATH", "") or os.environ.get("QDRANT_LOCAL_PATH", "") or "")
+    )
+    if not raw_path.strip():
+        raise VectorStoreIsolationError(
+            "Test QDRANT_LOCAL_PATH is empty; cannot fall back to live qdrant_storage directory."
+        )
+    if raw_path.strip() == ":memory:":
+        return Path(":memory:")
+
+    resolved = Path(os.path.realpath(raw_path))
+    for protected in get_protected_live_qdrant_paths():
+        if _paths_overlap(resolved, protected):
+            raise VectorStoreIsolationError(
+                f"Blocked test vector store initialization at '{resolved}': overlaps protected live storage '{protected}'. "
+                "Configure an isolated temporary QDRANT_LOCAL_PATH."
+            )
+    return resolved
+
+
+def validate_canonical_chunk_records(
+    ids: Sequence[str],
+    payloads: Sequence[Dict[str, Any]],
+    *,
+    chunks: Optional[Sequence[Any]] = None,
+    allow_parent: bool = False,
+) -> None:
+    """
+    Enforces LORE's canonical chunk/vector identity contract:
+      str(DocumentChunk.id) == DocumentChunk.vector_id == point.id == payload['chunk_id']
+    plus valid document_id/workspace_id ownership and non-parent eligibility.
+    """
+    if len(ids) != len(payloads):
+        raise VectorIdentityError(f"Mismatched ids ({len(ids)}) and payloads ({len(payloads)}).")
+    if chunks is not None and len(chunks) != len(ids):
+        raise VectorIdentityError(f"Mismatched chunks ({len(chunks)}) and ids ({len(ids)}).")
+
+    seen_ids = set()
+    for i, raw_pid in enumerate(ids):
+        pid = normalize_uuid_str(raw_pid)
+        if not pid:
+            raise VectorIdentityError(f"Empty vector point ID at index {i}.")
+        try:
+            uuid.UUID(pid)
+        except ValueError as exc:
+            raise VectorIdentityError(f"Vector point ID at index {i} is not a valid UUID: {raw_pid!r}") from exc
+        if pid in seen_ids:
+            raise VectorIdentityError(f"Duplicate canonical vector point ID '{pid}' in upsert batch.")
+        seen_ids.add(pid)
+
+        pl = payloads[i] or {}
+        pl_cid = normalize_uuid_str(pl.get("chunk_id"))
+        if not pl_cid or pl_cid != pid:
+            raise VectorIdentityError(
+                f"Canonical identity mismatch at index {i}: point_id='{pid}' != payload['chunk_id']='{pl_cid}'."
+            )
+        if not allow_parent and str(pl.get("chunk_level") or "").lower() == "parent":
+            raise VectorIdentityError(f"Parent chunk '{pid}' cannot be indexed into searchable vectors.")
+        if not normalize_uuid_str(pl.get("document_id")):
+            raise VectorIdentityError(f"Payload missing document_id for canonical chunk '{pid}'.")
+        if not normalize_uuid_str(pl.get("workspace_id")):
+            raise VectorIdentityError(f"Payload missing workspace_id for canonical chunk '{pid}'.")
+
+        if chunks is not None:
+            chk = chunks[i]
+            chk_id = normalize_uuid_str(getattr(chk, "id", ""))
+            chk_vid = normalize_uuid_str(getattr(chk, "vector_id", ""))
+            chk_level = str(getattr(chk, "chunk_level", "standard") or "standard").lower()
+            if not allow_parent and chk_level == "parent":
+                raise VectorIdentityError(f"Refusing vector upsert for parent DocumentChunk '{chk_id}'.")
+            if chk_id != pid:
+                raise VectorIdentityError(f"DB chunk ID '{chk_id}' != target vector point ID '{pid}'.")
+            if chk_vid and chk_vid != pid:
+                raise VectorIdentityError(f"DB vector_id '{chk_vid}' != canonical chunk ID '{pid}'.")
+            chk_doc = normalize_uuid_str(getattr(chk, "document_id", ""))
+            chk_ws = normalize_uuid_str(getattr(chk, "workspace_id", ""))
+            if chk_doc and normalize_uuid_str(pl.get("document_id")) != chk_doc:
+                raise VectorIdentityError(f"Payload document_id mismatch for chunk '{pid}'.")
+            if chk_ws and normalize_uuid_str(pl.get("workspace_id")) != chk_ws:
+                raise VectorIdentityError(f"Payload workspace_id mismatch for chunk '{pid}'.")
 
 SECURITY_LOCKED_FILTER_KEYS = frozenset({
     'organization_id',
@@ -259,6 +417,7 @@ class QdrantVectorStore(BaseVectorStore):
     and disparate in-memory fallback instances.
     """
     _shared_client = None
+    _shared_client_target: Optional[str] = None
     _client_lock = threading.RLock()
     _client_fingerprints: Dict[int, Dict[str, Dict[str, Any]]] = {}
     _known_collections: Dict[int, set] = {}
@@ -271,38 +430,63 @@ class QdrantVectorStore(BaseVectorStore):
 
     def _init_client(self):
         with QdrantVectorStore._client_lock:
+            qdrant_url = getattr(settings, 'QDRANT_URL', '')
+            if qdrant_url:
+                storage_path = None
+                if is_test_runtime():
+                    assert_test_vector_store_isolated(qdrant_url=qdrant_url)
+                desired_target = f"url:{qdrant_url}"
+            else:
+                default_live = os.path.join(settings.BASE_DIR, 'qdrant_storage')
+                storage_path = getattr(settings, 'QDRANT_LOCAL_PATH', '') or os.environ.get('QDRANT_LOCAL_PATH', '') or default_live
+                if is_test_runtime():
+                    isolated_path = assert_test_vector_store_isolated(storage_path, qdrant_url='')
+                    storage_path = str(isolated_path)
+                desired_target = f"path:{os.path.realpath(storage_path) if storage_path != ':memory:' else ':memory:'}"
+
             if QdrantVectorStore._shared_client is not None:
-                self.client = QdrantVectorStore._shared_client
-                qdrant_url = getattr(settings, 'QDRANT_URL', '')
-                if not qdrant_url:
-                    self._storage_path = getattr(settings, 'QDRANT_LOCAL_PATH', os.path.join(settings.BASE_DIR, 'qdrant_storage'))
-                return
+                if QdrantVectorStore._shared_client_target == desired_target:
+                    self.client = QdrantVectorStore._shared_client
+                    self._storage_path = None if qdrant_url or storage_path == ':memory:' else storage_path
+                    return
+                # Target path/URL changed cleanly close previous client before re-opening
+                old_cid = id(QdrantVectorStore._shared_client)
+                try:
+                    if hasattr(QdrantVectorStore._shared_client, 'close'):
+                        QdrantVectorStore._shared_client.close()
+                except Exception:
+                    pass
+                QdrantVectorStore._client_fingerprints.pop(old_cid, None)
+                QdrantVectorStore._known_collections.pop(old_cid, None)
+                QdrantVectorStore._shared_client = None
+                QdrantVectorStore._shared_client_target = None
 
             try:
                 from qdrant_client import QdrantClient
                 from qdrant_client.http import models as rest_models
                 self.models = rest_models
 
-                qdrant_url = getattr(settings, 'QDRANT_URL', '')
                 if qdrant_url:
                     api_key = getattr(settings, 'QDRANT_API_KEY', None)
                     self.client = QdrantClient(url=qdrant_url, api_key=api_key)
+                elif storage_path == ':memory:':
+                    self._storage_path = None
+                    self.client = QdrantClient(':memory:')
                 else:
-                    storage_path = getattr(settings, 'QDRANT_LOCAL_PATH', os.path.join(settings.BASE_DIR, 'qdrant_storage'))
                     os.makedirs(storage_path, exist_ok=True)
                     self._storage_path = storage_path
                     self.client = QdrantClient(path=storage_path)
 
                 QdrantVectorStore._shared_client = self.client
+                QdrantVectorStore._shared_client_target = desired_target
 
             except Exception as e:
                 err_msg = str(e)
                 logger.warning(f"Could not initialize primary QdrantClient: {err_msg}.")
                 replica_client = None
-                if "already accessed by another instance" in err_msg or "locked" in err_msg.lower():
+                if not is_test_runtime() and ("already accessed by another instance" in err_msg or "locked" in err_msg.lower()):
                     try:
                         import shutil, tempfile
-                        storage_path = getattr(settings, 'QDRANT_LOCAL_PATH', os.path.join(settings.BASE_DIR, 'qdrant_storage'))
                         replica_dir = os.path.join(tempfile.gettempdir(), f"lore_qdrant_replica_{os.getpid()}")
                         shutil.rmtree(replica_dir, ignore_errors=True)
                         shutil.copytree(storage_path, replica_dir, ignore=shutil.ignore_patterns('*.lock', '.lock'))
@@ -316,6 +500,11 @@ class QdrantVectorStore(BaseVectorStore):
                 if replica_client is not None:
                     self.client = replica_client
                     QdrantVectorStore._shared_client = self.client
+                    QdrantVectorStore._shared_client_target = f"path:{os.path.realpath(self._storage_path)}"
+                elif is_test_runtime():
+                    raise VectorStoreIsolationError(
+                        f"Isolated test Qdrant initialization failed at '{storage_path}': {e}"
+                    ) from e
                 else:
                     logger.warning("Falling back to shared in-memory mode.")
                     try:
@@ -323,6 +512,7 @@ class QdrantVectorStore(BaseVectorStore):
                         self._storage_path = None
                         self.client = QdrantClient(":memory:")
                         QdrantVectorStore._shared_client = self.client
+                        QdrantVectorStore._shared_client_target = "path::memory:"
                     except Exception:
                         self.client = None
 
@@ -477,12 +667,20 @@ class QdrantVectorStore(BaseVectorStore):
         payloads: List[Dict[str, Any]],
         ids: List[str],
         embedding_fingerprint: Optional[Dict[str, Any]] = None,
+        *,
+        validate_canonical: bool = False,
+        chunks: Optional[Sequence[Any]] = None,
+        allow_parent: bool = False,
     ):
         if not vectors and not ids:
             return
         if len(ids) != len(vectors) or len(payloads) != len(vectors):
             raise EmbeddingIntegrityError(
                 f"Mismatched upsert lengths: ids={len(ids)}, vectors={len(vectors)}, payloads={len(payloads)}."
+            )
+        if validate_canonical or chunks is not None:
+            validate_canonical_chunk_records(
+                ids, payloads, chunks=chunks, allow_parent=allow_parent
             )
 
         norm_policy = (embedding_fingerprint or {}).get("normalization_policy", DEFAULT_NORMALIZATION_POLICY)
@@ -509,6 +707,7 @@ class QdrantVectorStore(BaseVectorStore):
                     pt_payload.setdefault("embedding_provider", bound_fp.get("provider", ""))
                     pt_payload.setdefault("embedding_model", bound_fp.get("model_name", ""))
                     pt_payload.setdefault("embedding_model_revision", bound_fp.get("model_revision", ""))
+                    pt_payload.setdefault("embedding_provenance", "FRESH_VERIFIED")
                 points.append(
                     rest_models.PointStruct(
                         id=ids[i],
@@ -517,9 +716,89 @@ class QdrantVectorStore(BaseVectorStore):
                     )
                 )
             self.client.upsert(collection_name=collection_name, points=points)
+            return True
         except Exception as e:
             logger.error(f"Error upserting vectors to Qdrant: {e}")
             raise
+
+    def upsert_canonical_chunks(
+        self,
+        collection_name: str,
+        chunks: Sequence[Any],
+        vectors: List[List[float]],
+        payloads: List[Dict[str, Any]],
+        *,
+        embedding_fingerprint: Optional[Dict[str, Any]] = None,
+    ):
+        ids = [str(getattr(c, "id", "")) for c in chunks]
+        return self.upsert_chunks(
+            collection_name=collection_name,
+            vectors=vectors,
+            payloads=payloads,
+            ids=ids,
+            embedding_fingerprint=embedding_fingerprint,
+            validate_canonical=True,
+            chunks=chunks,
+            allow_parent=False,
+        )
+
+    def replace_document_chunks_safely(
+        self,
+        collection_name: str,
+        document_id: str,
+        chunks: Sequence[Any],
+        vectors: List[List[float]],
+        payloads: List[Dict[str, Any]],
+        *,
+        embedding_fingerprint: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """
+        Validates replacement embeddings and canonical identity BEFORE deleting any existing
+        vectors, ensuring a validation failure never leaves a document unindexed.
+        """
+        doc_id_norm = normalize_uuid_str(document_id)
+        if not doc_id_norm:
+            raise VectorIdentityError("replace_document_chunks_safely requires a valid document_id.")
+        ids = [str(getattr(c, "id", "")) for c in chunks]
+        validate_canonical_chunk_records(ids, payloads, chunks=chunks, allow_parent=False)
+        norm_policy = (embedding_fingerprint or {}).get("normalization_policy", DEFAULT_NORMALIZATION_POLICY)
+        validated_vectors = validate_embedding_batch(
+            vectors,
+            expected_count=len(ids),
+            expected_dim=self.vector_dim,
+            normalization_policy=norm_policy,
+        )
+        # Verify fingerprint compatibility before mutating existing points
+        self._bind_or_verify_fingerprint(collection_name, embedding_fingerprint, bind_if_absent=True)
+
+        existing = self.enumerate_collection_points(
+            collection_name, document_id=doc_id_norm, with_vectors=False
+        )
+        new_id_set = {normalize_uuid_str(i) for i in ids}
+        obsolete_ids = [
+            p["id"] for p in existing.get("points", []) if normalize_uuid_str(p["id"]) not in new_id_set
+        ]
+
+        if chunks:
+            self.upsert_chunks(
+                collection_name=collection_name,
+                vectors=validated_vectors,
+                payloads=payloads,
+                ids=ids,
+                embedding_fingerprint=embedding_fingerprint,
+                validate_canonical=True,
+                chunks=chunks,
+                allow_parent=False,
+            )
+        if obsolete_ids:
+            self.delete_verified(collection_name, chunk_ids=obsolete_ids, document_id=doc_id_norm)
+        elif not chunks:
+            self.delete_verified(collection_name, document_id=doc_id_norm)
+        return {
+            "document_id": doc_id_norm,
+            "upserted_count": len(ids),
+            "deleted_obsolete_count": len(obsolete_ids),
+        }
 
     def search(
         self,
@@ -784,31 +1063,172 @@ class QdrantVectorStore(BaseVectorStore):
             return 0
 
     def list_indexed_document_ids(self, collection_name: str) -> set:
+        enum_res = self.enumerate_collection_points(collection_name, with_vectors=False)
+        return {
+            str((p.get("payload") or {}).get("document_id"))
+            for p in enum_res.get("points", [])
+            if (p.get("payload") or {}).get("document_id")
+        }
+
+    def enumerate_collection_points(
+        self,
+        collection_name: str,
+        *,
+        workspace_id: Optional[str] = None,
+        document_id: Optional[str] = None,
+        with_vectors: bool = False,
+        batch_size: int = 250,
+    ) -> Dict[str, Any]:
+        """
+        Paginated read-only enumeration verifying completeness against Qdrant count().
+        Never relies on partial/truncated samples when reporting collection state.
+        """
         if not self.client:
-            return set()
+            return {"points": [], "enumerated_count": 0, "expected_count": 0, "complete": False, "error": "client_unavailable"}
         self._ensure_collection(collection_name)
         try:
-            doc_ids = set()
+            from qdrant_client.http import models as rest_models
+            must = []
+            if workspace_id:
+                must.append(rest_models.FieldCondition(key="workspace_id", match=rest_models.MatchValue(value=str(workspace_id))))
+            if document_id:
+                must.append(rest_models.FieldCondition(key="document_id", match=rest_models.MatchValue(value=str(document_id))))
+            flt = rest_models.Filter(must=must) if must else None
+
+            expected_count = int(getattr(self.client.count(collection_name=collection_name, count_filter=flt, exact=True), "count", 0))
+            points_out: List[Dict[str, Any]] = []
+            seen_ids = set()
             offset = None
             while True:
-                scroll_res = self.client.scroll(
+                batch, next_offset = self.client.scroll(
                     collection_name=collection_name,
-                    limit=250,
+                    scroll_filter=flt,
+                    limit=max(1, int(batch_size)),
                     offset=offset,
                     with_payload=True,
-                    with_vectors=False
+                    with_vectors=with_vectors,
                 )
-                points, next_offset = scroll_res
-                for p in points:
-                    if p.payload and 'document_id' in p.payload:
-                        doc_ids.add(str(p.payload['document_id']))
-                if not next_offset:
+                for pt in batch:
+                    pid = str(pt.id)
+                    if pid in seen_ids:
+                        continue
+                    seen_ids.add(pid)
+                    points_out.append({
+                        "id": pid,
+                        "payload": dict(pt.payload or {}),
+                        "vector": list(pt.vector) if (with_vectors and pt.vector is not None) else None,
+                    })
+                if next_offset is None:
                     break
                 offset = next_offset
-            return doc_ids
+
+            complete = (len(points_out) == expected_count)
+            return {
+                "points": points_out,
+                "enumerated_count": len(points_out),
+                "expected_count": expected_count,
+                "complete": complete,
+                "error": None if complete else f"enumerated {len(points_out)} != expected {expected_count}",
+            }
         except Exception as e:
-            logger.warning(f"Error listing indexed document ids from Qdrant: {e}")
-            return set()
+            logger.warning(f"Error enumerating Qdrant collection '{collection_name}': {e}")
+            return {"points": [], "enumerated_count": 0, "expected_count": -1, "complete": False, "error": str(e)}
+
+    def delete_verified(
+        self,
+        collection_name: str,
+        *,
+        chunk_ids: Optional[Sequence[str]] = None,
+        document_id: Optional[str] = None,
+        workspace_id: Optional[str] = None,
+        expected_doc_workspace_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Scoped, verified deletion rejecting unbounded or ambiguous requests."""
+        if not chunk_ids and not document_id and not workspace_id:
+            raise ValueError("Refusing unbounded vector deletion without chunk_ids, document_id, or workspace_id.")
+        if expected_doc_workspace_id and workspace_id and normalize_uuid_str(expected_doc_workspace_id) != normalize_uuid_str(workspace_id):
+            raise VectorIdentityError("Workspace verification mismatch on vector deletion.")
+        if not self.client:
+            return {"deleted": False, "verified": False, "remaining": -1, "reason": "client_unavailable"}
+        self._ensure_collection(collection_name)
+        if expected_doc_workspace_id and document_id:
+            exp_ws = normalize_uuid_str(expected_doc_workspace_id)
+            doc_enum = self.enumerate_collection_points(
+                collection_name, document_id=str(document_id), with_vectors=False
+            )
+            for pt in doc_enum.get("points") or []:
+                pt_ws = normalize_uuid_str((pt.get("payload") or {}).get("workspace_id"))
+                if pt_ws and pt_ws != exp_ws:
+                    raise VectorIdentityError(
+                        f"Workspace verification mismatch for doc {document_id}: point {pt.get('id')} belongs to {pt_ws} != {exp_ws}."
+                    )
+        from qdrant_client.http import models as rest_models
+
+        if chunk_ids:
+            id_list = [str(cid) for cid in chunk_ids if cid]
+            if not id_list:
+                return {"deleted": False, "verified": True, "remaining": 0}
+            self.client.delete(
+                collection_name=collection_name,
+                points_selector=rest_models.PointIdsList(points=id_list),
+            )
+            rem = self.client.retrieve(collection_name=collection_name, ids=id_list, with_payload=False, with_vectors=False)
+            return {"deleted": True, "verified": len(rem) == 0, "remaining": len(rem), "requested_count": len(id_list)}
+
+        must = []
+        if document_id:
+            must.append(rest_models.FieldCondition(key="document_id", match=rest_models.MatchValue(value=str(document_id))))
+        if workspace_id:
+            must.append(rest_models.FieldCondition(key="workspace_id", match=rest_models.MatchValue(value=str(workspace_id))))
+        flt = rest_models.Filter(must=must)
+        self.client.delete(collection_name=collection_name, points_selector=flt)
+        rem_cnt = int(getattr(self.client.count(collection_name=collection_name, count_filter=flt, exact=True), "count", 0))
+        return {"deleted": True, "verified": rem_cnt == 0, "remaining": rem_cnt}
+
+    def plan_purge(
+        self,
+        collection_name: str,
+        *,
+        workspace_id: Optional[str] = None,
+        document_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        if not workspace_id and not document_id:
+            raise ValueError("Purge requires an explicit workspace_id or document_id scope.")
+        enum_res = self.enumerate_collection_points(
+            collection_name, workspace_id=workspace_id, document_id=document_id, with_vectors=False
+        )
+        pts = enum_res.get("points", [])
+        return {
+            "collection_name": collection_name,
+            "scope": {"workspace_id": workspace_id, "document_id": document_id},
+            "enumeration_complete": enum_res.get("complete", False),
+            "target_point_count": len(pts),
+            "target_point_ids": [p["id"] for p in pts],
+            "affected_document_ids": sorted({str((p.get("payload") or {}).get("document_id", "")) for p in pts if (p.get("payload") or {}).get("document_id")}),
+            "dry_run": True,
+        }
+
+    def execute_purge(
+        self,
+        collection_name: str,
+        *,
+        workspace_id: Optional[str] = None,
+        document_id: Optional[str] = None,
+        dry_run: bool = True,
+    ) -> Dict[str, Any]:
+        manifest = self.plan_purge(collection_name, workspace_id=workspace_id, document_id=document_id)
+        if dry_run:
+            return manifest
+        if not manifest["enumeration_complete"]:
+            raise RuntimeError("Refusing purge execution because target vector enumeration was incomplete.")
+        del_res = self.delete_verified(collection_name, workspace_id=workspace_id, document_id=document_id)
+        manifest["dry_run"] = False
+        manifest["deletion_result"] = del_res
+        logger.info(
+            "[Vector Purge] collection=%s ws=%s doc=%s purged=%s verified=%s",
+            collection_name, workspace_id, document_id, manifest["target_point_count"], del_res.get("verified"),
+        )
+        return manifest
 
 
 class PGVectorStore(BaseVectorStore):
@@ -966,6 +1386,7 @@ class PGVectorStore(BaseVectorStore):
                 if bound_fp:
                     payload.setdefault("embedding_fingerprint", bound_fp.get("fingerprint_id", ""))
                     payload.setdefault("embedding_model", bound_fp.get("model_name", ""))
+                    payload.setdefault("embedding_provenance", "FRESH_VERIFIED")
                 doc_id = str(payload.get('document_id', ''))
                 rule_id = str(payload.get('rule_id', payload.get('code', '')))
                 ws_id = str(payload.get('workspace_id', ''))
@@ -1239,6 +1660,35 @@ class PGVectorStore(BaseVectorStore):
             rows = cursor.fetchall()
             return {str(r[0]) for r in rows if r[0]}
 
+    def enumerate_collection_points(
+        self,
+        collection_name: str,
+        *,
+        workspace_id: Optional[str] = None,
+        document_id: Optional[str] = None,
+        with_vectors: bool = False,
+        batch_size: int = 250,
+    ) -> Dict[str, Any]:
+        from django.db import connection
+        self._ensure_table()
+        sql = "SELECT id, payload_data" + (", vector_data" if with_vectors else "") + " FROM lore_pgvector_storage WHERE collection_name = %s"
+        params: List[Any] = [collection_name]
+        if workspace_id:
+            sql += " AND workspace_id = %s"
+            params.append(str(workspace_id))
+        if document_id:
+            sql += " AND document_id = %s"
+            params.append(str(document_id))
+        with connection.cursor() as cursor:
+            cursor.execute(sql, params)
+            rows = cursor.fetchall()
+        pts = []
+        for row in rows:
+            pl = json.loads(row[1]) if row[1] else {}
+            vec = json.loads(row[2]) if with_vectors and len(row) > 2 and row[2] else None
+            pts.append({"id": str(row[0]), "payload": pl, "vector": vec})
+        return {"points": pts, "enumerated_count": len(pts), "expected_count": len(pts), "complete": True, "error": None}
+
 
 # Class Aliases for Enterprise Storage Parity
 PgVectorLexicalAdapter = PGVectorStore
@@ -1261,7 +1711,11 @@ def get_vector_store(backend: Optional[str] = None, vector_dim: int = 384) -> Ba
         or getattr(settings, 'VECTOR_STORE_BACKEND', 'qdrant')
     ).lower()
     if chosen in _VECTOR_STORE_REGISTRY:
-        return _VECTOR_STORE_REGISTRY[chosen]
+        store = _VECTOR_STORE_REGISTRY[chosen]
+        if isinstance(store, QdrantVectorStore):
+            # Re-verify runtime target & test isolation guard if settings/env changed
+            store._init_client()
+        return store
 
     if chosen in ('pgvector', 'postgres', 'postgresql'):
         store = PGVectorStore(vector_dim=vector_dim)
