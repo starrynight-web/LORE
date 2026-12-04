@@ -829,3 +829,144 @@ def test_phase9_degraded_channels_and_budget_and_dedup_failures():
     )
     assert ev_out.decision == EVIDENCE_OUT_OF_SCOPE
     assert ev_out.must_abstain is True
+
+
+# ==============================================================================
+# PROMPT 8.11 REGRESSION COVERAGE FOR STAGE 4 FIXES
+# ==============================================================================
+
+@pytest.mark.django_db
+def test_p811_deterministic_first_never_calls_remote_when_extractive_or_denied():
+    from unittest.mock import patch
+    from django.conf import settings
+
+    ws = Workspace.objects.create(
+        organization=Organization.objects.create(name="Det Org", slug=f"det-{uuid.uuid4().hex[:6]}"),
+        name="Det WS",
+        slug=f"detws-{uuid.uuid4().hex[:6]}",
+    )
+    chunks = [{
+        "chunk_id": str(uuid.uuid4()),
+        "document_id": str(uuid.uuid4()),
+        "workspace_id": str(ws.id),
+        "document_title": "Security Policy",
+        "text": "Audit logs must be retained for 7 years.",
+        "authority_level": 5,
+        "document_status": "approved",
+        "score": 0.90,
+    }]
+    with patch("urllib.request.urlopen") as mock_urlopen:
+        env1 = EnterpriseGovernanceEngine.evaluate(
+            query="What is the audit log retention period?",
+            retrieved_chunks=chunks,
+            workspace=ws,
+            execution_mode="deterministic_first",
+            synthesis_mode="extractive",
+            groq_api_key="gsk_test_key_should_not_trigger_network",
+        )
+        env2 = EnterpriseGovernanceEngine.evaluate(
+            query="Synthesize executive briefing.",
+            retrieved_chunks=chunks,
+            workspace=ws,
+            execution_mode="deterministic_first",
+            synthesis_mode="generative",
+            policy_context={"allow_remote_llm": False},
+            groq_api_key="gsk_test_key_should_not_bypass_policy",
+        )
+        mock_urlopen.assert_not_called()
+        assert env1["was_deterministic"] is True
+        assert env2["was_deterministic"] is True
+
+
+def test_p811_curate_citations_preserves_distinct_same_page_table_values():
+    from apps.governance.evidence import EvidencePresentationEngine
+
+    chunks = [
+        {
+            "chunk_id": "chk-b", "document_id": "doc-tbl", "document_title": "Meal Schedule",
+            "authority_level": 5, "page_number": 5, "heading_path": "Schedule A",
+            "text": "Breakfast allowance is $15.", "score": 0.85, "document_status": "approved",
+        },
+        {
+            "chunk_id": "chk-l", "document_id": "doc-tbl", "document_title": "Meal Schedule",
+            "authority_level": 5, "page_number": 5, "heading_path": "Schedule A",
+            "text": "Lunch allowance is $25.", "score": 0.84, "document_status": "approved",
+        },
+        {
+            "chunk_id": "chk-d", "document_id": "doc-tbl", "document_title": "Meal Schedule",
+            "authority_level": 5, "page_number": 5, "heading_path": "Schedule A",
+            "text": "Dinner allowance is $45.", "score": 0.83, "document_status": "approved",
+        },
+    ]
+    cits = EvidencePresentationEngine.curate_citations(
+        query="What are the breakfast, lunch, and dinner allowances?",
+        answer="Breakfast is $15, lunch is $25, and dinner is $45.",
+        active_chunks=chunks,
+    )
+    joined = " ".join(c.get("passage", "") for c in cits)
+    assert "$15" in joined and "$25" in joined and "$45" in joined
+
+
+def test_p811_media_root_isolated_from_live_media(settings):
+    from pathlib import Path
+    live_media = Path(r"e:\LORE\backend\media").resolve()
+    active_media = Path(str(settings.MEDIA_ROOT)).resolve()
+    assert active_media != live_media and live_media not in active_media.parents
+
+
+def test_p811_pdf_visual_fast_path_respects_vector_charts_and_fast_gc():
+    import time
+    import pymupdf
+    from apps.ingestion.pipeline.charts import PyMuPDFOpenCVChartExtractor
+    from apps.ingestion.pipeline.forms import FormKVExtractor
+    from apps.ingestion.pipeline.pdf_visual import PyMuPDFVisualPDFAdapter, TesseractOCRProvider
+    from tests.test_visual_cpu_optimization import _make_vector_chart_and_form_pdf_bytes
+
+    ocr = TesseractOCRProvider()
+    adapter = PyMuPDFVisualPDFAdapter(
+        ocr_provider=ocr,
+        chart_extractor=PyMuPDFOpenCVChartExtractor(ocr_provider=ocr),
+        form_extractor=FormKVExtractor(ocr_provider=ocr),
+        analyze_searchable_with_layout=False,
+    )
+    pages = adapter.process_pdf(_make_vector_chart_and_form_pdf_bytes())
+    assert pages[0]["page_classification"] == "mixed_content"
+    assert adapter.last_run_diagnostics["region_clip_renders"] >= 2
+
+    # Verify 60 pure-digital pages complete rapidly without per-page full GC stalls
+    doc = pymupdf.open()
+    for i in range(60):
+        pg = doc.new_page()
+        pg.insert_text((72, 72), f"Digital Compliance Record Page {i + 1}: standard text threshold check passed.")
+    b = doc.tobytes()
+    doc.close()
+    t0 = time.perf_counter()
+    ad2 = PyMuPDFVisualPDFAdapter(enable_visual_regions=False)
+    ad2.process_pdf(b)
+    assert (time.perf_counter() - t0) < 10.0
+
+
+def test_p811_secret_token_in_query_not_treated_as_missing_doc_identifier():
+    from apps.retrieval.evidence_decision import EvidenceDecisionEvaluator, EVIDENCE_PARTIAL, EVIDENCE_SUFFICIENT
+
+    res = EvidenceDecisionEvaluator.evaluate(
+        query="Can we use API key gsk_live_999988887777666655554444 for database backup?",
+        candidates=[
+            {
+                "chunk_id": "c-backup-1",
+                "document_id": "d-backup-1",
+                "document_title": "Mandatory Daily Backup Standard",
+                "workspace_id": "ws-1",
+                "authority_level": 6,
+                "vector_score": 0.325,
+                "lexical_score": 5.01,
+                "score": 1.08,
+                "text": "Rule B-01: All production databases must maintain daily snapshot backups.",
+                "channel_availability": {"dense_available": True, "fts5_empty": True, "like_fallback_only": True},
+            }
+        ],
+        target_workspace_id="ws-1",
+    )
+    assert res.must_abstain is False
+    assert res.decision in (EVIDENCE_PARTIAL, EVIDENCE_SUFFICIENT)
+    assert res.dimensions["coverage"]["exact_identifiers"] == []

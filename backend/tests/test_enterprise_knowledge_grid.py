@@ -213,8 +213,11 @@ class EnterpriseKnowledgeGridTestCase(TestCase):
         self.assertIsInstance(factory_neo4j, Neo4jGraphStore)
 
     def test_pgvector_store(self):
+        import math
         store = PGVectorStore(vector_dim=4)
-        sample_vec = [0.1, 0.2, 0.8, 0.5]
+        raw_v = [0.1, 0.2, 0.8, 0.5]
+        norm_v = math.sqrt(sum(x * x for x in raw_v))
+        sample_vec = [x / norm_v for x in raw_v]
         payload = {
             "document_id": str(self.doc.id),
             "rule_id": "POL-SEC-01",
@@ -231,9 +234,11 @@ class EnterpriseKnowledgeGridTestCase(TestCase):
         )
 
         # Semantic search
+        raw_q = [0.1, 0.2, 0.79, 0.51]
+        norm_q = math.sqrt(sum(x * x for x in raw_q))
         results = store.search(
             collection_name="test_lore_chunks",
-            query_vector=[0.1, 0.2, 0.79, 0.51],
+            query_vector=[x / norm_q for x in raw_q],
             filter_dict={"workspace_id": str(self.workspace.id)},
             limit=5,
         )

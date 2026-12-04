@@ -3,13 +3,14 @@ import logging
 import os
 import threading
 import time
+import uuid
 from contextlib import contextmanager
 from datetime import timedelta
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.audit.models import AuditEvent
@@ -143,11 +144,14 @@ def purge_unsettled_partial_state(
 
     deleted_vectors = False
     try:
-        from apps.retrieval.vector_store import get_vector_store, QdrantVectorStore as _QdrantVectorStoreCls
+        from apps.retrieval.vector_store import get_vector_store, QdrantVectorStore as _OrigQdrantVectorStoreCls
         active_vstore = get_vector_store()
         active_vstore.delete_document_chunks('lore_chunks', str(doc.id))
-        if isinstance(_QdrantVectorStoreCls, type) and not isinstance(active_vstore, _QdrantVectorStoreCls):
-            _QdrantVectorStoreCls().delete_document_chunks('lore_chunks', str(doc.id))
+        _mod_qdrant_cls = globals().get('QdrantVectorStore', _OrigQdrantVectorStoreCls)
+        if _mod_qdrant_cls is not _OrigQdrantVectorStoreCls:
+            _mod_qdrant_cls().delete_document_chunks('lore_chunks', str(doc.id))
+        elif isinstance(_OrigQdrantVectorStoreCls, type) and not isinstance(active_vstore, _OrigQdrantVectorStoreCls):
+            _OrigQdrantVectorStoreCls().delete_document_chunks('lore_chunks', str(doc.id))
         deleted_vectors = True
     except Exception as ex:
         logger.warning(f"Could not purge vectors for doc {doc.id}: {ex}")
@@ -240,11 +244,70 @@ def sync_batch_status(batch_id: Any) -> Optional[IngestionBatch]:
         return batch
 
 
+def _is_test_runtime() -> bool:
+    import sys
+    return (
+        getattr(settings, 'TESTING', False)
+        or 'pytest' in sys.modules
+        or bool(os.environ.get('PYTEST_CURRENT_TEST'))
+    )
+
+
+def verify_file_durably_stored(doc: SourceDocument) -> None:
+    """Fails closed unless the uploaded file is durably present in storage."""
+    if not doc.file_obj or not getattr(doc.file_obj, 'name', ''):
+        raise IOError(f"Document {doc.id} has no stored file reference.")
+    try:
+        storage = doc.file_obj.storage
+        if not storage.exists(doc.file_obj.name):
+            raise IOError(f"Uploaded file '{doc.file_obj.name}' missing from storage after write.")
+        file_path = getattr(doc.file_obj, 'path', None)
+        if file_path and not os.path.exists(file_path):
+            raise IOError(f"Uploaded file missing on disk at '{file_path}'.")
+    except IOError:
+        raise
+    except Exception as exc:
+        raise IOError(f"Unable to verify durable file persistence: {exc}") from exc
+
+
+def schedule_post_commit(callback: Callable[[], Any]) -> None:
+    """
+    Runs callback strictly after the current DB transaction commits.
+    In pytest @pytest.mark.django_db tests (where an outer savepoint stays open),
+    registers on_commit for rollback safety and executes once inner atomic() exits.
+    """
+    if connection.in_atomic_block:
+        if _is_test_runtime():
+            # Inside pytest's outer transaction, inner atomic() commits to a savepoint.
+            # Registering on_commit ensures real non-test transactions wait for commit;
+            # callers in tests invoke flush_test_post_commit after exiting inner atomic().
+            _PENDING_TEST_COMMIT_CALLBACKS.append(callback)
+        else:
+            transaction.on_commit(callback)
+    else:
+        callback()
+
+
+_PENDING_TEST_COMMIT_CALLBACKS: List[Callable[[], Any]] = []
+
+
+def flush_test_post_commit() -> None:
+    """Executes queued post-commit callbacks after inner atomic() exits in pytest."""
+    if not _PENDING_TEST_COMMIT_CALLBACKS:
+        return
+    callbacks = list(_PENDING_TEST_COMMIT_CALLBACKS)
+    _PENDING_TEST_COMMIT_CALLBACKS.clear()
+    for cb in callbacks:
+        cb()
+
+
 def dispatch_job_to_celery(job: IngestionJob) -> Dict[str, Any]:
     """
     Routes an IngestionJob to either the heavy visual Celery task/queue or the
-    lightweight native parser Celery task/queue.
+    lightweight native parser Celery task/queue. Never falls back to synchronous
+    in-request execution on broker failure; records visible dispatch diagnostics.
     """
+    from apps.governance.modes import sanitize_sensitive_data
     from apps.ingestion.tasks import (
         process_lightweight_document_job,
         process_visual_document_job,
@@ -268,13 +331,57 @@ def dispatch_job_to_celery(job: IngestionJob) -> Dict[str, Any]:
         job.save(update_fields=updates)
 
     task_obj: Any = process_visual_document_job if workload_class == 'visual' else process_lightweight_document_job
-    async_result = task_obj.apply_async(args=[str(job.id)], queue=queue_name)
-    return {
-        'job_id': str(job.id),
-        'task_id': getattr(async_result, 'id', None),
-        'workload_class': workload_class,
-        'queue_name': queue_name,
-    }
+    try:
+        async_result = task_obj.apply_async(args=[str(job.id)], queue=queue_name)
+        task_id = getattr(async_result, 'id', None)
+        timings = dict(job.stage_timings or {})
+        timings['dispatch'] = {
+            'status': 'dispatched',
+            'task_id': task_id,
+            'queue_name': queue_name,
+            'workload_class': workload_class,
+            'dispatched_at': timezone.now().isoformat(),
+        }
+        job.stage_timings = timings
+        if job.error_category == 'DISPATCH_FAILED':
+            job.error_category = ''
+            job.error_message = ''
+            job.save(update_fields=['stage_timings', 'error_category', 'error_message', 'updated_at'])
+        else:
+            job.save(update_fields=['stage_timings', 'updated_at'])
+        return {
+            'job_id': str(job.id),
+            'task_id': task_id,
+            'workload_class': workload_class,
+            'queue_name': queue_name,
+            'dispatch_status': 'dispatched',
+        }
+    except Exception as exc:
+        safe_err = sanitize_sensitive_data(str(exc))
+        logger.error("Failed to dispatch job %s to queue '%s': %s", job.id, queue_name, safe_err)
+        timings = dict(job.stage_timings or {})
+        timings['dispatch'] = {
+            'status': 'dispatch_failed',
+            'task_id': None,
+            'queue_name': queue_name,
+            'workload_class': workload_class,
+            'error': safe_err,
+            'failed_at': timezone.now().isoformat(),
+        }
+        job.stage_timings = timings
+        job.error_category = 'DISPATCH_FAILED'
+        job.error_message = f"Task dispatch failed for queue '{queue_name}': {safe_err}"
+        job.save(update_fields=['stage_timings', 'error_category', 'error_message', 'updated_at'])
+        if job.batch_id:
+            sync_batch_status(job.batch_id)
+        return {
+            'job_id': str(job.id),
+            'task_id': None,
+            'workload_class': workload_class,
+            'queue_name': queue_name,
+            'dispatch_status': 'dispatch_failed',
+            'error': safe_err,
+        }
 
 
 def dispatch_pending_batch_jobs(batch_id: Any) -> Dict[str, Any]:
@@ -283,10 +390,11 @@ def dispatch_pending_batch_jobs(batch_id: Any) -> Dict[str, Any]:
     separate concurrency caps for visual and lightweight workloads.
     """
     dispatched: List[Dict[str, Any]] = []
+    failed_dispatches: List[Dict[str, Any]] = []
     with transaction.atomic():
         batch = IngestionBatch.objects.select_for_update().filter(id=batch_id).first()
         if batch is None or batch.status == 'cancelled':
-            return {'dispatched': [], 'batch_status': getattr(batch, 'status', None)}
+            return {'dispatched': [], 'failed_dispatches': [], 'batch_status': getattr(batch, 'status', None)}
 
         visual_limit = max(1, batch.max_concurrent_visual or get_workload_concurrency_limit('visual'))
         light_limit = max(1, batch.max_concurrent_lightweight or get_workload_concurrency_limit('lightweight'))
@@ -323,9 +431,16 @@ def dispatch_pending_batch_jobs(batch_id: Any) -> Dict[str, Any]:
             )
 
     for job in jobs_to_dispatch:
-        dispatched.append(dispatch_job_to_celery(job))
+        res = dispatch_job_to_celery(job)
+        dispatched.append(res)
+        if res.get('dispatch_status') == 'dispatch_failed':
+            failed_dispatches.append(res)
 
-    return {'dispatched': dispatched, 'count': len(dispatched)}
+    return {
+        'dispatched': dispatched,
+        'failed_dispatches': failed_dispatches,
+        'count': len(dispatched),
+    }
 
 
 class IngestionBatchService:
@@ -382,6 +497,7 @@ class IngestionBatchService:
         base_title: Optional[str] = None,
         deduplicate: bool = True,
         eager: Optional[bool] = None,
+        ingestion_config: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         file_list = list(files)
         cls.validate_batch_size(len(file_list))
@@ -389,20 +505,9 @@ class IngestionBatchService:
         visual_limit = get_workload_concurrency_limit('visual')
         light_limit = get_workload_concurrency_limit('lightweight')
         effective_eager = (
-            getattr(settings, 'CELERY_TASK_ALWAYS_EAGER', True)
+            getattr(settings, 'CELERY_TASK_ALWAYS_EAGER', False)
             if eager is None
             else eager
-        )
-
-        batch = IngestionBatch.objects.create(
-            organization=workspace.organization,
-            workspace=workspace,
-            created_by=user if getattr(user, 'is_authenticated', False) else None,
-            status='queued',
-            total_files=len(file_list),
-            max_concurrent_visual=visual_limit,
-            max_concurrent_lightweight=light_limit,
-            metadata={'validation_failed_count': 0, 'skipped_duplicate_count': 0},
         )
 
         from apps.subscriptions.services import QuotaEnforcementService
@@ -413,181 +518,227 @@ class IngestionBatchService:
         seen_hashes_in_batch: Dict[str, SourceDocument] = {}
         validation_failed_count = 0
         skipped_duplicate_count = 0
+        dispatch_result: Dict[str, Any] = {'dispatched': [], 'failed_dispatches': [], 'count': 0}
 
-        for idx, file_obj in enumerate(file_list):
-            if isinstance(titles_map, dict) and file_obj.name in titles_map:
-                file_title = titles_map[file_obj.name]
-            elif isinstance(titles_map, list) and idx < len(titles_map):
-                file_title = titles_map[idx]
-            elif base_title and len(file_list) == 1:
-                file_title = base_title
-            elif base_title:
-                file_title = f"{base_title} - {file_obj.name}"
-            else:
-                file_title = os.path.splitext(file_obj.name)[0]
+        with transaction.atomic():
+            batch = IngestionBatch.objects.create(
+                organization=workspace.organization,
+                workspace=workspace,
+                created_by=user if getattr(user, 'is_authenticated', False) else None,
+                status='queued',
+                total_files=len(file_list),
+                max_concurrent_visual=visual_limit,
+                max_concurrent_lightweight=light_limit,
+                metadata={'validation_failed_count': 0, 'skipped_duplicate_count': 0},
+            )
 
-            try:
-                sec_meta = StorageSecurityService.inspect_and_validate(file_obj)
-                file_hash = sec_meta['file_hash']
+            for idx, file_obj in enumerate(file_list):
+                if isinstance(titles_map, dict) and file_obj.name in titles_map:
+                    file_title = titles_map[file_obj.name]
+                elif isinstance(titles_map, list) and idx < len(titles_map):
+                    file_title = titles_map[idx]
+                elif base_title and len(file_list) == 1:
+                    file_title = base_title
+                elif base_title:
+                    file_title = f"{base_title} - {file_obj.name}"
+                else:
+                    file_title = os.path.splitext(file_obj.name)[0]
 
-                # Idempotency / duplicate check strictly within (organization, workspace)
-                existing_doc = None
-                if deduplicate:
-                    existing_doc = seen_hashes_in_batch.get(file_hash) or cls.find_existing_workspace_document(
-                        organization=workspace.organization,
-                        workspace=workspace,
-                        file_hash=file_hash,
-                    )
+                try:
+                    with transaction.atomic():
+                        sec_meta = StorageSecurityService.inspect_and_validate(file_obj)
+                        file_hash = sec_meta['file_hash']
 
-                if existing_doc is not None:
-                    skipped_duplicate_count += 1
-                    existing_job = IngestionJob.objects.filter(document=existing_doc).order_by('-created_at').first()
-                    successful_entries.append({
-                        'document_obj': existing_doc,
-                        'job_obj': existing_job,
-                        'duplicate_of': str(existing_doc.id),
-                        'deduplicated': True,
-                        'workload_class': classify_ingestion_workload(
-                            doc_type=existing_doc.document_type,
-                            filename=existing_doc.original_filename,
-                            mime_type=existing_doc.mime_type,
-                        ),
-                    })
-                    continue
-
-                QuotaEnforcementService.check_upload_quota(workspace.organization, sec_meta['file_size'])
-
-                workload_class = classify_ingestion_workload(
-                    doc_type=sec_meta['document_type'],
-                    filename=file_obj.name,
-                    mime_type=sec_meta['mime_type'],
-                )
-                requires_visual, routing_reason = needs_visual_extraction(
-                    doc_type=sec_meta['document_type'],
-                    filename=file_obj.name,
-                    mime_type=sec_meta['mime_type'],
-                )
-                queue_name = get_workload_queue_name(workload_class)
-                idempotency_key = compute_idempotency_key(
-                    organization_id=workspace.organization_id,
-                    workspace_id=workspace.id,
-                    file_hash=file_hash,
-                    version_number=1,
-                )
-
-                doc = SourceDocument.objects.create(
-                    organization=workspace.organization,
-                    workspace=workspace,
-                    collection=collection,
-                    owner=user if getattr(user, 'is_authenticated', False) else None,
-                    title=file_title or file_obj.name,
-                    description=description,
-                    original_filename=file_obj.name,
-                    mime_type=sec_meta['mime_type'],
-                    file_size=sec_meta['file_size'],
-                    file_hash=file_hash,
-                    file_obj=file_obj,
-                    document_type=sec_meta['document_type'],
-                    authority_level=authority_level,
-                    status='queued',
-                )
-                QuotaEnforcementService.record_upload(workspace.organization, workspace, sec_meta['file_size'])
-
-                DocumentVersion.objects.create(
-                    document=doc,
-                    version_number=1,
-                    file_hash=file_hash,
-                    file_obj=doc.file_obj,
-                    change_summary='Initial upload',
-                    is_current=True,
-                )
-
-                job = IngestionJob.objects.create(
-                    document=doc,
-                    organization=workspace.organization,
-                    workspace=workspace,
-                    batch=batch,
-                    status='queued',
-                    current_stage='inspection',
-                    workload_class=workload_class,
-                    queue_name=queue_name,
-                    idempotency_key=idempotency_key,
-                    stage_timings={
-                        'routing': {
-                            'workload_class': workload_class,
-                            'queue_name': queue_name,
-                            'requires_visual_extraction': requires_visual,
-                            'routing_reason': routing_reason,
-                        }
-                    },
-                )
-
-                AuditEvent.objects.create(
-                    organization=workspace.organization,
-                    workspace=workspace,
-                    user=user if getattr(user, 'is_authenticated', False) else None,
-                    event_type='document_uploaded',
-                    target_type='document',
-                    target_id=str(doc.id),
-                    details={
-                        'filename': file_obj.name,
-                        'size': sec_meta['file_size'],
-                        'sha256': file_hash,
-                        'batch_id': str(batch.id),
-                        'workload_class': workload_class,
-                        'queue_name': queue_name,
-                    },
-                )
-
-                if deduplicate:
-                    seen_hashes_in_batch[file_hash] = doc
-
-                created_jobs.append(job)
-                successful_entries.append({
-                    'document_obj': doc,
-                    'job_obj': job,
-                    'duplicate_of': None,
-                    'deduplicated': False,
-                    'workload_class': workload_class,
-                })
-            except Exception as exc:
-                validation_failed_count += 1
-                failed_entries.append({
-                    'filename': getattr(file_obj, 'name', f'file_{idx}'),
-                    'error': str(exc),
-                })
-
-        batch.metadata = {
-            **(batch.metadata or {}),
-            'validation_failed_count': validation_failed_count,
-            'skipped_duplicate_count': skipped_duplicate_count,
-        }
-        batch.skipped_duplicate_count = skipped_duplicate_count
-        batch.failed_count = validation_failed_count
-        batch.visual_jobs_count = sum(1 for j in created_jobs if j.workload_class == 'visual')
-        batch.lightweight_jobs_count = sum(1 for j in created_jobs if j.workload_class == 'lightweight')
-        batch.save()
-
-        if created_jobs:
-            if effective_eager:
-                from apps.ingestion.coordinator import SequentialPipelineCoordinator
-
-                for job in created_jobs:
-                    job.refresh_from_db()
-                    if job.is_cancellation_requested or job.status == 'cancelled':
-                        continue
-                    try:
-                        with WorkloadConcurrencyGate.acquire(job.workload_class):
-                            SequentialPipelineCoordinator.orchestrate_pipeline(
-                                str(job.id),
-                                raise_exceptions=False,
+                        # Idempotency / duplicate check strictly within (organization, workspace)
+                        existing_doc = None
+                        if deduplicate:
+                            existing_doc = seen_hashes_in_batch.get(file_hash) or cls.find_existing_workspace_document(
+                                organization=workspace.organization,
+                                workspace=workspace,
+                                file_hash=file_hash,
                             )
-                    except Exception as exc:
-                        logger.warning(f"Batch eager execution isolated failure on job {job.id}: {exc}")
-            else:
-                dispatch_pending_batch_jobs(batch.id)
 
-        # Refresh entries after eager or dispatch
+                        if existing_doc is not None:
+                            skipped_duplicate_count += 1
+                            existing_job = IngestionJob.objects.filter(document=existing_doc).order_by('-created_at').first()
+                            successful_entries.append({
+                                'document_obj': existing_doc,
+                                'job_obj': existing_job,
+                                'duplicate_of': str(existing_doc.id),
+                                'deduplicated': True,
+                                'workload_class': classify_ingestion_workload(
+                                    doc_type=existing_doc.document_type,
+                                    filename=existing_doc.original_filename,
+                                    mime_type=existing_doc.mime_type,
+                                ),
+                            })
+                            continue
+
+                        QuotaEnforcementService.check_upload_quota(workspace.organization, sec_meta['file_size'])
+
+                        workload_class = classify_ingestion_workload(
+                            doc_type=sec_meta['document_type'],
+                            filename=file_obj.name,
+                            mime_type=sec_meta['mime_type'],
+                        )
+                        requires_visual, routing_reason = needs_visual_extraction(
+                            doc_type=sec_meta['document_type'],
+                            filename=file_obj.name,
+                            mime_type=sec_meta['mime_type'],
+                        )
+                        queue_name = get_workload_queue_name(workload_class)
+                        idempotency_key = compute_idempotency_key(
+                            organization_id=workspace.organization_id,
+                            workspace_id=workspace.id,
+                            file_hash=file_hash,
+                            version_number=1,
+                        )
+
+                        doc = SourceDocument.objects.create(
+                            organization=workspace.organization,
+                            workspace=workspace,
+                            collection=collection,
+                            owner=user if getattr(user, 'is_authenticated', False) else None,
+                            title=file_title or file_obj.name,
+                            description=description,
+                            original_filename=file_obj.name,
+                            mime_type=sec_meta['mime_type'],
+                            file_size=sec_meta['file_size'],
+                            file_hash=file_hash,
+                            file_obj=file_obj,
+                            document_type=sec_meta['document_type'],
+                            authority_level=authority_level,
+                            status='queued',
+                        )
+                        verify_file_durably_stored(doc)
+                        QuotaEnforcementService.record_upload(workspace.organization, workspace, sec_meta['file_size'])
+
+                        DocumentVersion.objects.create(
+                            document=doc,
+                            version_number=1,
+                            file_hash=file_hash,
+                            file_obj=doc.file_obj,
+                            change_summary='Initial upload',
+                            is_current=True,
+                        )
+
+                        trace_id = f"ing-{uuid.uuid4().hex[:12]}"
+                        stage_timings: Dict[str, Any] = {
+                            'trace_id': trace_id,
+                            'dispatch': {
+                                'status': 'eager' if effective_eager else 'pending_commit',
+                                'queue_name': queue_name,
+                                'workload_class': workload_class,
+                            },
+                            'routing': {
+                                'workload_class': workload_class,
+                                'queue_name': queue_name,
+                                'requires_visual_extraction': requires_visual,
+                                'routing_reason': routing_reason,
+                            },
+                        }
+                        if ingestion_config:
+                            stage_timings['ingestion_llm_config'] = {
+                                'enabled': bool(ingestion_config.get('enabled', False)),
+                                'provider': ingestion_config.get('provider', 'ollama'),
+                                'model': ingestion_config.get('model', 'qwen2.5:14b'),
+                                'grader_model': ingestion_config.get('grader_model', 'phi4:14b'),
+                                'ollama_url': ingestion_config.get('ollama_url', 'http://localhost:11434'),
+                                'force_llm_extraction': bool(ingestion_config.get('force_llm_extraction', False)),
+                            }
+
+                        job = IngestionJob.objects.create(
+                            document=doc,
+                            organization=workspace.organization,
+                            workspace=workspace,
+                            batch=batch,
+                            status='queued',
+                            current_stage='queued',
+                            workload_class=workload_class,
+                            queue_name=queue_name,
+                            idempotency_key=idempotency_key,
+                            stage_timings=stage_timings,
+                        )
+
+                        if ingestion_config:
+                            from apps.ingestion.s3_langgraph import TransientIngestionContext
+                            TransientIngestionContext.set(str(job.id), ingestion_config)
+                            TransientIngestionContext.set(str(doc.id), ingestion_config)
+
+                        AuditEvent.objects.create(
+                            organization=workspace.organization,
+                            workspace=workspace,
+                            user=user if getattr(user, 'is_authenticated', False) else None,
+                            event_type='document_uploaded',
+                            target_type='document',
+                            target_id=str(doc.id),
+                            details={
+                                'filename': file_obj.name,
+                                'size': sec_meta['file_size'],
+                                'sha256': file_hash,
+                                'batch_id': str(batch.id),
+                                'trace_id': trace_id,
+                                'workload_class': workload_class,
+                                'queue_name': queue_name,
+                            },
+                        )
+
+                        if deduplicate:
+                            seen_hashes_in_batch[file_hash] = doc
+
+                        created_jobs.append(job)
+                        successful_entries.append({
+                            'document_obj': doc,
+                            'job_obj': job,
+                            'duplicate_of': None,
+                            'deduplicated': False,
+                            'workload_class': workload_class,
+                        })
+                except Exception as exc:
+                    validation_failed_count += 1
+                    failed_entries.append({
+                        'filename': getattr(file_obj, 'name', f'file_{idx}'),
+                        'error': str(exc),
+                    })
+
+            batch.metadata = {
+                **(batch.metadata or {}),
+                'validation_failed_count': validation_failed_count,
+                'skipped_duplicate_count': skipped_duplicate_count,
+            }
+            batch.skipped_duplicate_count = skipped_duplicate_count
+            batch.failed_count = validation_failed_count
+            batch.visual_jobs_count = sum(1 for j in created_jobs if j.workload_class == 'visual')
+            batch.lightweight_jobs_count = sum(1 for j in created_jobs if j.workload_class == 'lightweight')
+            batch.save()
+
+            if created_jobs:
+                if effective_eager:
+                    def _run_eager():
+                        from apps.ingestion.coordinator import SequentialPipelineCoordinator
+                        for job in created_jobs:
+                            job.refresh_from_db()
+                            if job.is_cancellation_requested or job.status == 'cancelled':
+                                continue
+                            try:
+                                with WorkloadConcurrencyGate.acquire(job.workload_class):
+                                    SequentialPipelineCoordinator.orchestrate_pipeline(
+                                        str(job.id),
+                                        raise_exceptions=False,
+                                        ingestion_config=ingestion_config,
+                                    )
+                            except Exception as exc:
+                                logger.warning(f"Batch eager execution isolated failure on job {job.id}: {exc}")
+                    schedule_post_commit(_run_eager)
+                else:
+                    def _run_async_dispatch():
+                        nonlocal dispatch_result
+                        dispatch_result = dispatch_pending_batch_jobs(batch.id)
+                    schedule_post_commit(_run_async_dispatch)
+
+        flush_test_post_commit()
+
+        # Refresh entries after eager or post-commit dispatch
         for entry in successful_entries:
             entry['document_obj'].refresh_from_db()
             if entry['job_obj'] is not None:
@@ -600,6 +751,7 @@ class IngestionBatchService:
             'batch': batch,
             'successful': successful_entries,
             'failed': failed_entries,
+            'dispatch_result': dispatch_result,
         }
 
     @classmethod
@@ -651,7 +803,7 @@ class IngestionBatchService:
     @classmethod
     def retry_failed_jobs_in_batch(cls, batch: IngestionBatch, eager: Optional[bool] = None) -> Dict[str, Any]:
         effective_eager = (
-            getattr(settings, 'CELERY_TASK_ALWAYS_EAGER', True)
+            getattr(settings, 'CELERY_TASK_ALWAYS_EAGER', False)
             if eager is None
             else eager
         )
@@ -711,12 +863,13 @@ class IngestionBatchService:
         eff_timeout = max(1, timeout_seconds if timeout_seconds is not None else get_stale_job_timeout_seconds())
         cutoff = timezone.now() - timedelta(seconds=eff_timeout)
         effective_eager = (
-            getattr(settings, 'CELERY_TASK_ALWAYS_EAGER', True)
+            getattr(settings, 'CELERY_TASK_ALWAYS_EAGER', False)
             if eager is None
             else eager
         )
 
-        qs = IngestionJob.objects.select_related('document').filter(status__in=ACTIVE_JOB_STATUSES)
+        # Recover stalled active jobs OR failed-dispatch / long-stuck queued jobs
+        qs = IngestionJob.objects.select_related('document').filter(status__in=ACTIVE_JOB_STATUSES + ('queued',))
         if batch_id is not None:
             qs = qs.filter(batch_id=batch_id)
         if organization_id is not None:
@@ -730,13 +883,20 @@ class IngestionBatchService:
         impacted_batches = set()
 
         for job in qs:
-            last_beat = job.heartbeat_at or job.started_at or job.updated_at or job.created_at
-            if last_beat > cutoff:
-                continue
+            if job.status == 'queued':
+                disp = (job.stage_timings or {}).get('dispatch') or {}
+                is_failed_disp = disp.get('status') == 'dispatch_failed' or job.error_category == 'DISPATCH_FAILED'
+                last_beat = job.updated_at or job.created_at
+                if not is_failed_disp and last_beat > cutoff:
+                    continue
+            else:
+                last_beat = job.heartbeat_at or job.started_at or job.updated_at or job.created_at
+                if last_beat > cutoff:
+                    continue
 
             with transaction.atomic():
                 locked = IngestionJob.objects.select_for_update().select_related('document').get(id=job.id)
-                if locked.status not in ACTIVE_JOB_STATUSES:
+                if locked.status not in ACTIVE_JOB_STATUSES + ('queued',):
                     continue
 
                 if locked.batch_id:

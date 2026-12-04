@@ -156,7 +156,7 @@ def _execute_celery_document_job(
             bid = refreshed.get('batch_id') if refreshed else None
             if bid:
                 sync_batch_status(bid)
-                if not getattr(settings, 'CELERY_TASK_ALWAYS_EAGER', True):
+                if not getattr(settings, 'CELERY_TASK_ALWAYS_EAGER', False):
                     dispatch_pending_batch_jobs(bid)
         except Exception as fin_exc:
             logger.warning(f"Batch post-task bookkeeping failed for job {job_id}: {fin_exc}")

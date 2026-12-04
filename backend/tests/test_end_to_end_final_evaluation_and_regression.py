@@ -568,14 +568,49 @@ def test_pipeline_run_1_to_4_strict_sequential_ordering(eval_env):
         organization=org, workspace=ws, document=doc, status="extracting"
     )
 
-    with patch('apps.retrieval.services.HybridRetrievalService.search', return_value=[{'document_id': str(doc.id)}]):
-        with patch('apps.retrieval.vector_store.QdrantVectorStore.count_document_chunks', return_value=2):
-            res4 = SequentialPipelineCoordinator._execute_run_4(
-                job=job,
-                doc=doc,
-                doc_version=doc_ver,
-                prev_runs=[{'status': 'passed'}, {'status': 'passed'}, {'status': 'passed'}]
-            )
+    from apps.retrieval.embeddings import get_embedding_adapter
+    from apps.retrieval.vector_store import QdrantVectorStore
+    chunks = list(DocumentChunk.objects.filter(document=doc))
+    vstore = QdrantVectorStore()
+    embedder = get_embedding_adapter()
+    vecs = embedder.embed_batch([f"{c.contextual_header}\n---\n{c.text}" for c in chunks])
+    for c in chunks:
+        c.vector_id = str(c.id)
+        c.save(update_fields=["vector_id"])
+    vstore.upsert_chunks(
+        "lore_chunks",
+        vecs,
+        [
+            {
+                "chunk_id": str(c.id),
+                "document_id": str(doc.id),
+                "workspace_id": str(ws.id),
+                "organization_id": str(org.id),
+                "document_version": c.document_version.version_number,
+                "text": c.text,
+            }
+            for c in chunks
+        ],
+        [str(c.id) for c in chunks],
+        embedding_fingerprint=embedder.get_fingerprint_dict(),
+    )
+
+    with patch('apps.retrieval.services.HybridRetrievalService.search', return_value=[{
+        'document_id': str(doc.id),
+        'chunk_id': str(chunks[0].id),
+        'workspace_id': str(ws.id),
+        'text': chunks[0].text,
+        'score': 0.90,
+        'vector_score': 0.72,
+        'lexical_score': 2.10,
+        'channel_availability': {'dense_available': True, 'fts5_empty': False, 'like_fallback_only': False},
+    }]):
+        res4 = SequentialPipelineCoordinator._execute_run_4(
+            job=job,
+            doc=doc,
+            doc_version=doc_ver,
+            prev_runs=[{'status': 'passed'}, {'status': 'passed'}, {'status': 'passed'}]
+        )
 
         assert res4['status'] in ('passed', 'improvement_proposed')
         diag = res4['diagnostics']

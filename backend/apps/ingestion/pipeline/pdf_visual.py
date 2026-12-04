@@ -1624,10 +1624,44 @@ class PyMuPDFVisualPDFAdapter:
                 is_valid_utf8 = False
 
             is_bengali_visual = self.repair_bengali and is_visual_encoded_document(raw_text)
+            has_fast_images = self.enable_visual_regions and bool(
+                hasattr(pymupdf_page, "get_images") and (pymupdf_page.get_images(full=True) or [])
+            )
+            has_fast_drawings = self.enable_visual_regions and bool(
+                hasattr(pymupdf_page, "get_drawings") and (pymupdf_page.get_drawings() or [])
+            )
+            needs_layout_inspection = bool(
+                self.enable_visual_regions
+                and self.layout_provider is not None
+                and self.analyze_searchable_with_layout
+            )
+            has_fast_forms = False
+            if self.enable_visual_regions and self.form_extractor is not None and raw_text:
+                _kv_lines = 0
+                for _ln in raw_text.splitlines():
+                    _s = _ln.strip()
+                    if not _s:
+                        continue
+                    _sl = _s.lower()
+                    if "http://" in _sl or "https://" in _sl:
+                        continue
+                    if ":" in _s and 0 < len(_s.split(":", 1)[0].split()) <= 5:
+                        _kv_lines += 1
+                    if _kv_lines >= 2 or "___" in _s or "[ ]" in _s or "[x]" in _sl:
+                        has_fast_forms = True
+                        break
 
-            # When clean native digital text (>= 40 chars) is present, extract directly via PyMuPDF C++
-            # without triggering slow pixel-level Tesseract/Paddle OCR or raster region crops on this page.
-            if is_valid_utf8 and len(raw_text) >= 40 and not is_bengali_visual:
+            # Fast path applies strictly to pure-digital text pages without embedded images,
+            # vector charts/forms, or layout-assisted table extraction requirements.
+            if (
+                is_valid_utf8
+                and len(raw_text) >= 40
+                and not is_bengali_visual
+                and not has_fast_images
+                and not has_fast_drawings
+                and not needs_layout_inspection
+                and not has_fast_forms
+            ):
                 if self.prefer_existing_native and plumber_page is not None:
                     native_data = self._extract_native_first(pymupdf_page, plumber_page, geometry, page_warnings)
                     eng_name = _clamp_engine_str(native_data.get("engine", "pdfplumber"))
@@ -2463,7 +2497,8 @@ class PyMuPDFVisualPDFAdapter:
             return merged
         finally:
             pymupdf_page = None
-            gc.collect()
+            if (idx % 50 == 49) or render_count > 0:
+                gc.collect()
 
     def process_pdf(
         self,
@@ -2694,17 +2729,30 @@ class PyMuPDFVisualPDFAdapter:
                         if page_res.get("status") == "page_error":
                             page_failure_count = max(page_failure_count, 1)
                         pages_out.append(page_res)
-                    # Update progress if policy_context has job
+                    # Update progress & heartbeat if policy_context has job
                     if policy_context:
                         job_obj = policy_context.get("job")
                         if job_obj:
                             try:
+                                from django.utils import timezone as dj_tz
+                                from apps.ingestion.models import IngestionJob as _IJModel
+
+                                row = _IJModel.objects.filter(id=job_obj.id).values(
+                                    "is_cancellation_requested", "status"
+                                ).first()
+                                if row and (row.get("is_cancellation_requested") or row.get("status") == "cancelled"):
+                                    run_warnings.append(f"PDF extraction aborted at page {chunk_end}/{total_pages} due to cancellation.")
+                                    break
+
+                                now_ts = dj_tz.now()
                                 timings = dict(job_obj.stage_timings or {})
                                 timings["processed_pages"] = chunk_end
                                 timings["total_pages"] = total_pages
                                 timings["progress_pct"] = round((chunk_end / max(total_pages, 1)) * 100, 1)
+                                timings["substage"] = "extraction"
                                 job_obj.stage_timings = timings
-                                job_obj.save(update_fields=["stage_timings", "updated_at"])
+                                job_obj.heartbeat_at = now_ts
+                                job_obj.save(update_fields=["stage_timings", "heartbeat_at", "updated_at"])
                             except Exception:
                                 pass
 

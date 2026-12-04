@@ -346,15 +346,19 @@ class DocumentQualityService:
                 if isinstance(doc.validation_notes, dict) and isinstance(doc.validation_notes.get('visual_extraction'), dict)
                 else {}
             )
+            from apps.ingestion.pipeline.visual_schema import compact_visual_uncertainty
             for item in raw_rechunked:
                 m = dict(item.get('metadata') or {})
                 if doc_visual_meta:
                     m['visual_schema_version'] = doc_visual_meta.get('schema_version')
                     m['visual_extractor_versions'] = doc_visual_meta.get('extractor_versions', {})
-                    m['visual_uncertainty'] = doc_visual_meta.get('uncertainty', {})
+                    m['visual_uncertainty'] = compact_visual_uncertainty(doc_visual_meta.get('uncertainty', {}))
                     m['source_file_hash'] = doc_visual_meta.get('source_file_hash') or doc.file_hash
                 if item.get('page_number') in page_bboxes_map:
-                    m['bounding_boxes'] = page_bboxes_map[item['page_number']]
+                    bboxes_list = page_bboxes_map[item['page_number']]
+                    m['bounding_boxes_count'] = len(bboxes_list)
+                    if len(bboxes_list) <= 50:
+                        m['bounding_boxes'] = bboxes_list
                 item['metadata'] = m
             candidate_list = raw_rechunked
             report.issues_corrected.append(f"Re-chunked document with {len(raw_rechunked)} structure-aligned chunks.")

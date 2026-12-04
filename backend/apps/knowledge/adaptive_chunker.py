@@ -108,12 +108,16 @@ def count_model_tokens(text: str, tokenizer: Any = None) -> int:
         except Exception:
             tok = None
 
-    if tok is not None:
+    if tok is not None and len(text) <= 24000:
         try:
             ids = tok.encode(text, add_special_tokens=False)
             return len(ids)
         except Exception:
             pass
+
+    if len(text) > 120000:
+        # Fast linear O(N) token estimate for book-scale profile/overflow checks
+        return max(1, len(text.split()) + (len(text) // 16))
 
     # Fallback estimator accounting for subwords & Bengali/CJK multi-token segmentation
     sub_count = 0
@@ -729,35 +733,42 @@ class AdaptiveChunkingEngine:
 
         sentences = _split_sentences_multilingual(text)
         if len(sentences) <= 1:
-            # Word/token-aligned slice when a single sentence/OCR block exceeds max_tokens
+            # Linear O(N) word-aligned slice when a single sentence/OCR block exceeds max_tokens
             words = text.split()
+            word_toks = [count_model_tokens(w, tokenizer=tokenizer) for w in words]
             chunks: List[str] = []
             curr: List[str] = []
-            for w in words:
-                candidate = " ".join(curr + [w])
-                if curr and count_model_tokens(candidate, tokenizer=tokenizer) > max_tokens:
+            curr_toks = 0
+            for w, w_tok in zip(words, word_toks):
+                if curr and (curr_toks + 1 + w_tok) > max_tokens:
                     chunks.append(" ".join(curr))
-                    # Limited sentence-tail overlap without duplicating the whole chunk
                     keep = max(0, min(len(curr) // 4, overlap_tokens))
                     curr = curr[-keep:] if keep > 0 else []
+                    curr_toks = sum(word_toks[max(0, len(curr) - keep):len(curr)]) if curr else 0
                 curr.append(w)
+                curr_toks += w_tok + (1 if len(curr) > 1 else 0)
             if curr:
                 chunks.append(" ".join(curr))
             return chunks if chunks else [text]
 
+        sent_toks = [count_model_tokens(s, tokenizer=tokenizer) for s in sentences]
         chunks = []
         curr_sents: List[str] = []
-        for sent in sentences:
-            candidate = " ".join(curr_sents + [sent])
-            if curr_sents and count_model_tokens(candidate, tokenizer=tokenizer) > max_tokens:
+        curr_toks = 0
+        last_sent_tok = 0
+        for sent, s_tok in zip(sentences, sent_toks):
+            if curr_sents and (curr_toks + s_tok) > max_tokens:
                 chunks.append(" ".join(curr_sents))
-                # Carry trailing sentence only if within overlap budget
                 tail = curr_sents[-1]
-                if overlap_tokens > 0 and count_model_tokens(tail, tokenizer=tokenizer) <= overlap_tokens:
+                if overlap_tokens > 0 and last_sent_tok <= overlap_tokens:
                     curr_sents = [tail]
+                    curr_toks = last_sent_tok
                 else:
                     curr_sents = []
+                    curr_toks = 0
             curr_sents.append(sent)
+            last_sent_tok = s_tok
+            curr_toks += s_tok + (1 if len(curr_sents) > 1 else 0)
         if curr_sents:
             chunks.append(" ".join(curr_sents))
         return chunks
@@ -777,16 +788,20 @@ class AdaptiveChunkingEngine:
         hdr = unit.table_header or lines[0]
         sep = unit.table_sep
         prefix = [hdr] + ([sep] if sep else [])
+        prefix_toks = sum(count_model_tokens(p, tokenizer=tokenizer) for p in prefix)
         chunks: List[str] = []
         curr_rows = list(prefix)
+        curr_toks = prefix_toks
         for ln in lines:
             if ln.strip() == hdr or (sep and ln.strip() == sep):
                 continue
-            cand = "\n".join(curr_rows + [ln])
-            if len(curr_rows) > len(prefix) and count_model_tokens(cand, tokenizer=tokenizer) > max_tokens:
+            ln_tok = count_model_tokens(ln, tokenizer=tokenizer)
+            if len(curr_rows) > len(prefix) and (curr_toks + ln_tok) > max_tokens:
                 chunks.append("\n".join(curr_rows))
                 curr_rows = list(prefix)
+                curr_toks = prefix_toks
             curr_rows.append(ln)
+            curr_toks += ln_tok
         if len(curr_rows) > len(prefix):
             chunks.append("\n".join(curr_rows))
         return chunks if chunks else [unit.text]

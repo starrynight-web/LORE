@@ -1,0 +1,48 @@
+services:
+  connect_relay:
+    build:
+      context: ../..
+      dockerfile: deploy/connect-cloud/Dockerfile
+    image: lore-connect-cloud:latest
+    restart: unless-stopped
+    environment:
+      - LORE_CONNECT_DOMAIN=${LORE_CONNECT_DOMAIN:-connect.lore.dev}
+      - LORE_CONNECT_PUBLIC_SCHEME=https
+      - LORE_CONNECT_ALLOW_PATH_ROUTING=${LORE_CONNECT_ALLOW_PATH_ROUTING:-False}
+      - LORE_CONNECT_DATA_DIR=/var/lib/lore-connect
+      - LORE_CONNECT_SIGNING_KEY_PEM=${LORE_CONNECT_SIGNING_KEY_PEM:-}
+      - LORE_CONNECT_ALLOWED_ORIGINS=${LORE_CONNECT_ALLOWED_ORIGINS:-https://chatgpt.com,https://chat.openai.com,https://gemini.google.com,https://aistudio.google.com}
+      - LORE_CONNECT_MAX_REQUEST_BYTES=2097152
+      - LORE_CONNECT_MCP_RPM=240
+      - LORE_CONNECT_MAX_INFLIGHT=32
+    volumes:
+      - connect_cloud_data:/var/lib/lore-connect
+    expose:
+      - "8443"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8443/healthz', timeout=2).read()\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  caddy_tls:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - LORE_CONNECT_DOMAIN=${LORE_CONNECT_DOMAIN:-connect.lore.dev}
+      - CF_API_TOKEN=${CF_API_TOKEN:-}
+    volumes:
+      - ./Caddyfile.connect:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      connect_relay:
+        condition: service_healthy
+
+volumes:
+  connect_cloud_data:
+  caddy_data:
+  caddy_config:

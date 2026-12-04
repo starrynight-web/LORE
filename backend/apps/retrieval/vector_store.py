@@ -426,11 +426,33 @@ class QdrantVectorStore(BaseVectorStore):
         self.vector_dim = vector_dim
         self.client = None
         self._storage_path: Optional[str] = None
+        self._bridge: Any = None
         self._init_client()
 
     def _init_client(self):
         with QdrantVectorStore._client_lock:
             qdrant_url = getattr(settings, 'QDRANT_URL', '')
+            bridge_url = (
+                getattr(settings, 'LORE_LOCAL_QDRANT_BRIDGE_URL', '')
+                or os.environ.get('LORE_LOCAL_QDRANT_BRIDGE_URL', '')
+            ).strip()
+            bridge_owned = os.environ.get('LORE_LOCAL_QDRANT_BRIDGE_OWNED', '').lower() in ('1', 'true', 'yes')
+            if (
+                not qdrant_url
+                and bridge_url
+                and not bridge_owned
+                and not is_test_runtime()
+            ):
+                from apps.retrieval.local_qdrant_bridge import LocalQdrantBridgeClient
+                bridge_token = (
+                    getattr(settings, 'LORE_LOCAL_QDRANT_BRIDGE_TOKEN', '')
+                    or os.environ.get('LORE_LOCAL_QDRANT_BRIDGE_TOKEN', '')
+                )
+                self._bridge = LocalQdrantBridgeClient(bridge_url, token=bridge_token)
+                self.client = self._bridge
+                return
+
+            self._bridge = None
             if qdrant_url:
                 storage_path = None
                 if is_test_runtime():
@@ -555,9 +577,14 @@ class QdrantVectorStore(BaseVectorStore):
                     logger.warning("Could not persist Qdrant index fingerprint metadata: %s", ex)
 
     def get_collection_fingerprint(self, collection_name: str) -> Optional[Dict[str, Any]]:
+        if self._bridge is not None:
+            return self._bridge.call("get_collection_fingerprint", {"collection_name": collection_name})
         return self._load_fingerprints_map().get(collection_name)
 
     def clear_collection_fingerprint(self, collection_name: str) -> None:
+        if self._bridge is not None:
+            self._bridge.call("clear_collection_fingerprint", {"collection_name": collection_name})
+            return
         with QdrantVectorStore._client_lock:
             fp_map = self._load_fingerprints_map()
             if collection_name in fp_map:
@@ -604,6 +631,13 @@ class QdrantVectorStore(BaseVectorStore):
         embedding_fingerprint: Optional[Dict[str, Any]] = None,
     ) -> None:
         """Drops all existing points and recreates a collection cleanly for full model-upgrade reindexing."""
+        if self._bridge is not None:
+            self._bridge.call("recreate_collection_for_reindex", {
+                "collection_name": collection_name,
+                "vector_dim": vector_dim,
+                "embedding_fingerprint": embedding_fingerprint,
+            })
+            return
         if vector_dim is not None:
             self.vector_dim = int(vector_dim)
         self.clear_collection_fingerprint(collection_name)
@@ -672,6 +706,29 @@ class QdrantVectorStore(BaseVectorStore):
         chunks: Optional[Sequence[Any]] = None,
         allow_parent: bool = False,
     ):
+        if self._bridge is not None:
+            from apps.retrieval.local_qdrant_bridge import _serialize_chunk_for_bridge
+            if not vectors and not ids:
+                return True
+            if len(ids) != len(vectors) or len(payloads) != len(vectors):
+                raise EmbeddingIntegrityError(
+                    f"Mismatched upsert lengths: ids={len(ids)}, vectors={len(vectors)}, payloads={len(payloads)}."
+                )
+            batch_size = 256
+            res = True
+            for start_i in range(0, len(vectors), batch_size):
+                end_i = start_i + batch_size
+                res = self._bridge.call("upsert_chunks", {
+                    "collection_name": collection_name,
+                    "vectors": vectors[start_i:end_i],
+                    "payloads": payloads[start_i:end_i],
+                    "ids": ids[start_i:end_i],
+                    "embedding_fingerprint": embedding_fingerprint,
+                    "validate_canonical": validate_canonical,
+                    "chunks": [_serialize_chunk_for_bridge(c) for c in chunks[start_i:end_i]] if chunks is not None else None,
+                    "allow_parent": allow_parent,
+                })
+            return res
         if not vectors and not ids:
             return
         if len(ids) != len(vectors) or len(payloads) != len(vectors):
@@ -715,7 +772,8 @@ class QdrantVectorStore(BaseVectorStore):
                         payload=pt_payload,
                     )
                 )
-            self.client.upsert(collection_name=collection_name, points=points)
+            for start_p in range(0, len(points), 512):
+                self.client.upsert(collection_name=collection_name, points=points[start_p:start_p + 512])
             return True
         except Exception as e:
             logger.error(f"Error upserting vectors to Qdrant: {e}")
@@ -756,6 +814,16 @@ class QdrantVectorStore(BaseVectorStore):
         Validates replacement embeddings and canonical identity BEFORE deleting any existing
         vectors, ensuring a validation failure never leaves a document unindexed.
         """
+        if self._bridge is not None:
+            from apps.retrieval.local_qdrant_bridge import _serialize_chunk_for_bridge
+            return self._bridge.call("replace_document_chunks_safely", {
+                "collection_name": collection_name,
+                "document_id": document_id,
+                "chunks": [_serialize_chunk_for_bridge(c) for c in chunks],
+                "vectors": vectors,
+                "payloads": payloads,
+                "embedding_fingerprint": embedding_fingerprint,
+            })
         doc_id_norm = normalize_uuid_str(document_id)
         if not doc_id_norm:
             raise VectorIdentityError("replace_document_chunks_safely requires a valid document_id.")
@@ -810,6 +878,16 @@ class QdrantVectorStore(BaseVectorStore):
         min_score: Optional[float] = None,
         max_per_document: Optional[int] = None,
     ) -> List[Dict[str, Any]]:
+        if self._bridge is not None:
+            return self._bridge.call("search", {
+                "collection_name": collection_name,
+                "query_vector": query_vector,
+                "filter_dict": filter_dict,
+                "limit": limit,
+                "embedding_fingerprint": embedding_fingerprint,
+                "min_score": min_score,
+                "max_per_document": max_per_document,
+            })
         norm_policy = (embedding_fingerprint or {}).get("normalization_policy", DEFAULT_NORMALIZATION_POLICY)
         validated_query = validate_embedding_vector(
             query_vector,
@@ -898,6 +976,13 @@ class QdrantVectorStore(BaseVectorStore):
             return []
 
     def search_lexical(self, collection_name: str, query_text: str, filter_dict: Optional[Dict[str, Any]] = None, limit: int = 10) -> List[Dict[str, Any]]:
+        if self._bridge is not None:
+            return self._bridge.call("search_lexical", {
+                "collection_name": collection_name,
+                "query_text": query_text,
+                "filter_dict": filter_dict,
+                "limit": limit,
+            })
         if not self.client:
             return []
         self._ensure_collection(collection_name)
@@ -1016,6 +1101,11 @@ class QdrantVectorStore(BaseVectorStore):
         return out[:limit]
 
     def delete_document_chunks(self, collection_name: str, document_id: str):
+        if self._bridge is not None:
+            return self._bridge.call("delete_document_chunks", {
+                "collection_name": collection_name,
+                "document_id": document_id,
+            })
         if not self.client:
             return
         self._ensure_collection(collection_name)
@@ -1031,6 +1121,11 @@ class QdrantVectorStore(BaseVectorStore):
             logger.warning(f"Error deleting chunks for document {document_id}: {e}")
 
     def delete_workspace_vectors(self, collection_name: str, workspace_id: str):
+        if self._bridge is not None:
+            return self._bridge.call("delete_workspace_vectors", {
+                "collection_name": collection_name,
+                "workspace_id": workspace_id,
+            })
         if not self.client:
             return
         self._ensure_collection(collection_name)
@@ -1046,6 +1141,11 @@ class QdrantVectorStore(BaseVectorStore):
             logger.warning(f"Error deleting vectors for workspace {workspace_id}: {e}")
 
     def count_document_chunks(self, collection_name: str, document_id: str) -> int:
+        if self._bridge is not None:
+            return int(self._bridge.call("count_document_chunks", {
+                "collection_name": collection_name,
+                "document_id": document_id,
+            }) or 0)
         if not self.client:
             return 0
         self._ensure_collection(collection_name)
@@ -1083,6 +1183,14 @@ class QdrantVectorStore(BaseVectorStore):
         Paginated read-only enumeration verifying completeness against Qdrant count().
         Never relies on partial/truncated samples when reporting collection state.
         """
+        if self._bridge is not None:
+            return self._bridge.call("enumerate_collection_points", {
+                "collection_name": collection_name,
+                "workspace_id": workspace_id,
+                "document_id": document_id,
+                "with_vectors": with_vectors,
+                "batch_size": batch_size,
+            })
         if not self.client:
             return {"points": [], "enumerated_count": 0, "expected_count": 0, "complete": False, "error": "client_unavailable"}
         self._ensure_collection(collection_name)
@@ -1144,6 +1252,14 @@ class QdrantVectorStore(BaseVectorStore):
         expected_doc_workspace_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Scoped, verified deletion rejecting unbounded or ambiguous requests."""
+        if self._bridge is not None:
+            return self._bridge.call("delete_verified", {
+                "collection_name": collection_name,
+                "chunk_ids": list(chunk_ids) if chunk_ids is not None else None,
+                "document_id": document_id,
+                "workspace_id": workspace_id,
+                "expected_doc_workspace_id": expected_doc_workspace_id,
+            })
         if not chunk_ids and not document_id and not workspace_id:
             raise ValueError("Refusing unbounded vector deletion without chunk_ids, document_id, or workspace_id.")
         if expected_doc_workspace_id and workspace_id and normalize_uuid_str(expected_doc_workspace_id) != normalize_uuid_str(workspace_id):

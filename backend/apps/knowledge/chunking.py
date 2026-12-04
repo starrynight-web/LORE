@@ -52,12 +52,15 @@ class StructureAwareChunker:
             if 'table of contents' in clean_line:
                 return True
 
-        # Signal 2: Standard dot-leader lines scanning
+        # Signal 2: Standard dot-leader lines scanning (linear O(N) non-backtracking regex)
         dot_leader_count = 0
         arabic_pages = []
-        dot_leader_regex = re.compile(r'(?:\s*\.\s*){4,}\s*([ivxlcdm]+|\d{1,4})\s*$', re.IGNORECASE)
+        dot_leader_regex = re.compile(r'(?:\.[ \t]*){4,}([ivxlcdm]+|\d{1,4})\s*$', re.IGNORECASE)
 
         for line in lines:
+            # Skip oversized chart/data lines (TOC lines are concise visual entries)
+            if len(line) > 300:
+                continue
             # Skip Markdown pipe tables in Signal 2 (handled in Signal 3 below)
             if line.count('|') >= 2:
                 continue
@@ -86,7 +89,7 @@ class StructureAwareChunker:
         table_entry_count = 0
 
         for line in lines:
-            if line.count('|') < 2:
+            if len(line) > 300 or line.count('|') < 2:
                 continue
             # Ignore table separator rows
             if re.match(r'^[|\s:-]+$', line):
@@ -96,7 +99,7 @@ class StructureAwareChunker:
                 continue
 
             # Check if row has dot leaders with number inside cells
-            dot_m = re.search(r'(?:(?:\s*\.\s*){2,}\s*(\d{1,4})|(\d{1,4})\s*(?:\s*\.\s*){2,})', line)
+            dot_m = re.search(r'(?:(?:\.[ \t]*){2,}(\d{1,4})|(\d{1,4})[ \t]*(?:\.[ \t]*){2,})', line)
             if dot_m:
                 p_val = int(dot_m.group(1) or dot_m.group(2))
                 table_entry_count += 1

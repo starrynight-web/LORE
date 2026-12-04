@@ -20,6 +20,7 @@ import {
   Copy, 
   Sun, 
   Moon, 
+  Cloud,
   LucideIcon 
 } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -119,6 +120,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     {
       title: 'PLATFORM',
       items: [
+        { id: 'connect_lore', label: 'Connect LORE', icon: Cloud, tone: 'sky', badge: 'Cloud' },
         { id: 'api_connect', label: 'AI Connect (Groq)', icon: Zap, tone: 'sky', badge: 'Groq' },
         { id: 'mcp_server', label: 'MCP Server Hub', icon: Server, tone: 'lavender', badge: 'Active' },
         { id: 'settings', label: t('nav.settings') || 'Organization Settings', icon: Building2, tone: 'muted' },

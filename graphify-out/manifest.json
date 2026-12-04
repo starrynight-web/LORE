@@ -48,9 +48,9 @@
     "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
   },
   "backend/apps/decisions/engine.py": {
-    "mtime": 1795960065.5588174,
-    "seen": 1795961206.760575,
-    "ast_hash": "a3dedf6972fd0cfa159a27ba60064556",
+    "mtime": 1796135006.8489475,
+    "seen": 1796136326.3527672,
+    "ast_hash": "42f649e4af3157b5cbca7077af1053e7",
     "semantic_hash": ""
   },
   "backend/apps/decisions/migrations/0001_initial.py": {
@@ -186,9 +186,9 @@
     "semantic_hash": ""
   },
   "backend/apps/governance/evidence.py": {
-    "mtime": 1795960065.5798538,
-    "seen": 1795961206.7606385,
-    "ast_hash": "68344a915de9a6d3e60b8dd9821d9625",
+    "mtime": 1796132597.710035,
+    "seen": 1796136326.3578842,
+    "ast_hash": "3fc3a83bd68a5f13e9aeb79cf52d7714",
     "semantic_hash": ""
   },
   "backend/apps/governance/evidence_package.py": {
@@ -270,9 +270,9 @@
     "semantic_hash": ""
   },
   "backend/apps/governance/modes.py": {
-    "mtime": 1795960065.5798538,
-    "seen": 1795961206.7606642,
-    "ast_hash": "2df5c33cc1e42f77ce2afcf15f4e555b",
+    "mtime": 1796132335.1849668,
+    "seen": 1796136326.359932,
+    "ast_hash": "2512f4cd275f5c3b595362059a50960b",
     "semantic_hash": ""
   },
   "backend/apps/governance/release_gates.py": {
@@ -408,9 +408,9 @@
     "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
   },
   "backend/apps/ingestion/batch.py": {
-    "mtime": 1796055956.278684,
-    "seen": 1796056591.1874018,
-    "ast_hash": "4da6ebe42ae6bcc07abfa4b9ac624d57",
+    "mtime": 1796133206.6279578,
+    "seen": 1796136326.3634164,
+    "ast_hash": "fe05ab0be00a21e129ee80859146bcab",
     "semantic_hash": ""
   },
   "backend/apps/ingestion/coordinator.py": {
@@ -510,9 +510,9 @@
     "semantic_hash": ""
   },
   "backend/apps/ingestion/pipeline/pdf_visual.py": {
-    "mtime": 1795960065.5906973,
-    "seen": 1795961206.7607388,
-    "ast_hash": "ae32cbd8e5f9fb2fb86a8a1011a0460d",
+    "mtime": 1796133204.7022805,
+    "seen": 1796136326.3660903,
+    "ast_hash": "b8cc2a4f62697b6300e4f9cb2ee0736a",
     "semantic_hash": ""
   },
   "backend/apps/ingestion/pipeline/runtime.py": {
@@ -1242,9 +1242,9 @@
     "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
   },
   "backend/tests/conftest.py": {
-    "mtime": 1796060157.7515345,
-    "seen": 1796061934.8116095,
-    "ast_hash": "ed0ef0e912c06ac05ebaec51599d3705",
+    "mtime": 1796132598.2281034,
+    "seen": 1796136326.390091,
+    "ast_hash": "09abefb0be9d348f9a940b66216395c4",
     "semantic_hash": ""
   },
   "backend/tests/data/baseline_ans_md_run.json": {
@@ -1278,8 +1278,8 @@
     "semantic_hash": "2a079a4e8cc7562a88a6d6b0ad98cfc1"
   },
   "backend/tests/endpoint_coverage_report.json": {
-    "mtime": 1796105433.478603,
-    "seen": 1796126119.229339,
+    "mtime": 1796135522.8508184,
+    "seen": 1796136326.390917,
     "ast_hash": "c6728d9f1f57941041d588252975649c",
     "semantic_hash": "c6728d9f1f57941041d588252975649c"
   },
@@ -1350,9 +1350,9 @@
     "semantic_hash": ""
   },
   "backend/tests/test_celery_visual_batch_ingestion.py": {
-    "mtime": 1795960065.6606872,
-    "seen": 1795961206.761029,
-    "ast_hash": "3ccb7e2cbe585c9bb869487e3ab9cfab",
+    "mtime": 1796132598.3371928,
+    "seen": 1796136326.3927348,
+    "ast_hash": "0157897da2880fde7881742c92991631",
     "semantic_hash": ""
   },
   "backend/tests/test_chart_extraction.py": {
@@ -1386,15 +1386,15 @@
     "semantic_hash": ""
   },
   "backend/tests/test_end_to_end_final_evaluation_and_regression.py": {
-    "mtime": 1795960065.6636245,
-    "seen": 1795961206.761044,
-    "ast_hash": "8e3b59cd97804f8d71795bb7b33d9c69",
+    "mtime": 1796132430.854001,
+    "seen": 1796136326.3940327,
+    "ast_hash": "75945b49b9e8e22bb2bcf696266ab278",
     "semantic_hash": ""
   },
   "backend/tests/test_enterprise_knowledge_grid.py": {
-    "mtime": 1795960065.6636245,
-    "seen": 1795961206.7610457,
-    "ast_hash": "adac458faa9f4bd95689243f4972af84",
+    "mtime": 1796132598.4669304,
+    "seen": 1796136326.3940358,
+    "ast_hash": "9222484d75f75ffb09e3d1038eee15fd",
     "semantic_hash": ""
   },
   "backend/tests/test_enterprise_p4.py": {
@@ -1506,9 +1506,9 @@
     "semantic_hash": ""
   },
   "backend/tests/test_multi_db_graphrag_deployment.py": {
-    "mtime": 1795960065.6636245,
-    "seen": 1795961206.7610831,
-    "ast_hash": "42b1d1622ac17dd41943598c788768b6",
+    "mtime": 1796132446.0843863,
+    "seen": 1796136326.3970613,
+    "ast_hash": "81b1df8775d47cbf568400fecf595b1d",
     "semantic_hash": ""
   },
   "backend/tests/test_multi_format_and_mcp_fixes.py": {
@@ -2538,9 +2538,9 @@
     "semantic_hash": ""
   },
   "backend/benchmarks/retrieval_eval/experiments.py": {
-    "mtime": 1795974829.5503485,
-    "seen": 1795976819.236675,
-    "ast_hash": "725346527f579c43fff482cfb05a8a28",
+    "mtime": 1796135017.4575427,
+    "seen": 1796136326.385892,
+    "ast_hash": "350a04ce94c51db47a0177a0ccfd1027",
     "semantic_hash": ""
   },
   "backend/benchmarks/retrieval_eval/metrics.py": {
@@ -2880,15 +2880,15 @@
     "semantic_hash": ""
   },
   "backend/apps/retrieval/evidence_decision.py": {
-    "mtime": 1796125906.584946,
-    "seen": 1796126119.2061126,
-    "ast_hash": "e97114056770181b216533efbe615daa",
+    "mtime": 1796133222.8843212,
+    "seen": 1796136326.3720617,
+    "ast_hash": "93f539b2aaa948c3b1f52e6dc243bee2",
     "semantic_hash": ""
   },
   "backend/tests/test_retrieval_certification_p810.py": {
-    "mtime": 1796090446.3584669,
-    "seen": 1796090700.800982,
-    "ast_hash": "fb4e65b89d2307d847d1c51dbbcc644b",
+    "mtime": 1796133246.0615616,
+    "seen": 1796136326.3988764,
+    "ast_hash": "15283426843acb4e58818f508af4e6b8",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

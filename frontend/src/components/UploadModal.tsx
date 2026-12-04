@@ -27,8 +27,17 @@ import {
   Copy,
   Cpu
 } from 'lucide-react';
-import { Collection, Workspace, ZipImportJob, ZipImportEntry, api } from '@/lib/api';
+import { Collection, IngestionJob, Workspace, ZipImportJob, ZipImportEntry, api } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import {
+  TrackedUploadRecord,
+  isActiveJobStatus,
+  isTerminalJobStatus,
+  loadTrackedUploads,
+  removeTrackedUploadRecord,
+  upsertTrackedUploads,
+} from '@/lib/ingestionTracker';
+import { TrackedIngestionList } from '@/components/TrackedIngestionList';
 
 interface UploadFileItem {
   id: string;
@@ -37,7 +46,7 @@ interface UploadFileItem {
   sha256?: string;
   sizeBytes: number;
   format: string;
-  status: 'pending' | 'uploading' | 'completed' | 'failed';
+  status: 'pending' | 'uploading_bytes' | 'accepted' | 'failed';
   error?: string;
   docId?: string;
   jobId?: string;
@@ -81,8 +90,16 @@ export const UploadModal: React.FC<UploadModalProps> = ({
   const [collectionId, setCollectionId] = useState('');
   const [authorityLevel, setAuthorityLevel] = useState(3);
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ loaded: number; total: number; percent: number } | null>(null);
   const [overallError, setOverallError] = useState<string | null>(null);
-  const [uploadSummary, setUploadSummary] = useState<{ success: number; failed: number } | null>(null);
+  const [uploadSummary, setUploadSummary] = useState<{ accepted: number; failed: number; dispatchFailed: number } | null>(null);
+  const [trackedRecords, setTrackedRecords] = useState<TrackedUploadRecord[]>([]);
+  const [jobsById, setJobsById] = useState<Record<string, IngestionJob>>({});
+  const jobsByIdRef = useRef<Record<string, IngestionJob>>({});
+  const [busyJobIds, setBusyJobIds] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    jobsByIdRef.current = jobsById;
+  }, [jobsById]);
 
   // ZIP Ingestion Engine State
   const [zipFile, setZipFile] = useState<File | null>(null);
@@ -113,7 +130,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Reset state when modal is opened or closed
+  // Reset pending form state when modal opens, while preserving tracked background jobs
   useEffect(() => {
     if (isOpen) {
       setFileList([]);
@@ -121,6 +138,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
       setOverallError(null);
       setUploadSummary(null);
       setIsUploading(false);
+      setUploadProgress(null);
       setZipFile(null);
       setZipJob(null);
       setIsZipPreviewing(false);
@@ -128,6 +146,9 @@ export const UploadModal: React.FC<UploadModalProps> = ({
       setZipFilter('all');
       setShowS3Drawer(false);
       setOverrideS3Enabled(null);
+      if (effectiveWorkspaceId) {
+        setTrackedRecords(loadTrackedUploads(effectiveWorkspaceId));
+      }
 
       if (initialIntakeMode === 'scraper') {
         setIntakeMode('scraper');
@@ -155,6 +176,66 @@ export const UploadModal: React.FC<UploadModalProps> = ({
       }
     }
   }, [isOpen, initialIntakeMode]);
+
+  // Keep tracked records synced with workspace switches
+  useEffect(() => {
+    if (effectiveWorkspaceId) {
+      setTrackedRecords(loadTrackedUploads(effectiveWorkspaceId));
+    } else {
+      setTrackedRecords([]);
+    }
+  }, [effectiveWorkspaceId]);
+
+  // Independent job-status polling for tracked documents while modal is open
+  useEffect(() => {
+    if (!isOpen || !effectiveWorkspaceId || trackedRecords.length === 0) return;
+    let cancelled = false;
+
+    const refreshTrackedJobs = async () => {
+      try {
+        const wsJobs = await api.getJobs(effectiveWorkspaceId);
+        if (cancelled) return;
+        const map: Record<string, IngestionJob> = {};
+        for (const j of wsJobs) {
+          map[j.id] = j;
+        }
+        // Fetch any individual tracked jobs not in first page
+        const missingIds = trackedRecords
+          .map((r) => r.jobId)
+          .filter((jid) => jid && !map[jid]);
+        if (missingIds.length > 0) {
+          const fetched = await Promise.all(
+            missingIds.slice(0, 10).map((jid) => api.getJob(jid).catch(() => null))
+          );
+          for (const fj of fetched) {
+            if (fj) map[fj.id] = fj;
+          }
+        }
+        if (!cancelled) {
+          setJobsById((prev) => ({ ...prev, ...map }));
+        }
+      } catch {
+        // ignore transient polling error
+      }
+    };
+
+    refreshTrackedJobs();
+    const timer = setInterval(() => {
+      const latestMap = jobsByIdRef.current;
+      const hasNonTerminal = trackedRecords.some((r) => {
+        const j = latestMap[r.jobId];
+        return !j || !isTerminalJobStatus(j.status) || isActiveJobStatus(j.status);
+      });
+      if (hasNonTerminal) {
+        refreshTrackedJobs();
+      }
+    }, 2000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [isOpen, effectiveWorkspaceId, trackedRecords]);
 
   if (!isOpen) return null;
 
@@ -312,7 +393,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
     setUploadSummary(null);
   };
 
-  // Regular multi-file upload submit
+  // Regular multi-file upload submit (returns immediately on durable acceptance)
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!fileList.length) {
@@ -325,10 +406,11 @@ export const UploadModal: React.FC<UploadModalProps> = ({
     }
 
     setIsUploading(true);
+    setUploadProgress({ loaded: 0, total: fileList.reduce((a, b) => a + b.sizeBytes, 0), percent: 0 });
     setOverallError(null);
     setUploadSummary(null);
 
-    setFileList(prev => prev.map(f => ({ ...f, status: 'uploading', error: undefined })));
+    setFileList(prev => prev.map(f => ({ ...f, status: 'uploading_bytes', error: undefined })));
 
     try {
       const formData = new FormData();
@@ -363,25 +445,44 @@ export const UploadModal: React.FC<UploadModalProps> = ({
         }
       }
 
-      const res = await api.bulkUploadDocuments(formData);
+      const res = await api.bulkUploadDocumentsWithProgress(formData, (prog) => {
+        setUploadProgress(prog);
+      });
 
-      let successCount = 0;
+      let acceptedCount = 0;
       let failedCount = 0;
+      let dispatchFailedCount = 0;
       let firstDocId = '';
       let firstJobId = '';
 
+      const newTracked: TrackedUploadRecord[] = [];
       const successfulMap = new Map<string, { docId: string; jobId: string }>();
       if (res.successful) {
         res.successful.forEach(item => {
-          successfulMap.set(item.document.original_filename, {
-            docId: item.document.id,
-            jobId: item.job_id
-          });
+          const docId = item.document.id;
+          const jobId = item.job_id || '';
+          successfulMap.set(item.document.original_filename, { docId, jobId });
           if (!firstDocId) {
-            firstDocId = item.document.id;
-            firstJobId = item.job_id;
+            firstDocId = docId;
+            firstJobId = jobId;
           }
-          successCount++;
+          if (item.dispatch_status === 'dispatch_failed') {
+            dispatchFailedCount++;
+          }
+          newTracked.push({
+            id: `${docId}-${jobId || Date.now()}`,
+            workspaceId: effectiveWorkspaceId,
+            filename: item.document.original_filename,
+            title: item.document.title || item.document.original_filename,
+            sizeBytes: item.document.file_size || 0,
+            docId,
+            jobId,
+            traceId: item.trace_id || res.trace_id,
+            acceptedAt: new Date().toISOString(),
+            dispatchStatus: item.dispatch_status || res.dispatch_status,
+            dispatchError: item.dispatch_error,
+          });
+          acceptedCount++;
         });
       }
 
@@ -393,32 +494,79 @@ export const UploadModal: React.FC<UploadModalProps> = ({
         });
       }
 
-      setFileList(prev => prev.map(item => {
-        if (successfulMap.has(item.file.name)) {
-          const s = successfulMap.get(item.file.name)!;
-          return { ...item, status: 'completed', docId: s.docId, jobId: s.jobId };
-        } else if (failedMap.has(item.file.name)) {
-          return { ...item, status: 'failed', error: failedMap.get(item.file.name) };
-        } else {
-          return { ...item, status: 'completed' };
-        }
-      }));
+      if (newTracked.length > 0) {
+        const merged = upsertTrackedUploads(effectiveWorkspaceId, newTracked);
+        setTrackedRecords(merged);
+      }
 
-      setUploadSummary({ success: successCount, failed: failedCount });
+      // Remove accepted items from pending queue; keep only failed items for inspection
+      setFileList(prev =>
+        prev
+          .filter(item => !successfulMap.has(item.file.name))
+          .map(item =>
+            failedMap.has(item.file.name)
+              ? { ...item, status: 'failed', error: failedMap.get(item.file.name) }
+              : item
+          )
+      );
 
-      if (successCount > 0) {
+      setUploadSummary({ accepted: acceptedCount, failed: failedCount, dispatchFailed: dispatchFailedCount });
+
+      if (acceptedCount > 0) {
         onUploadSuccess(firstDocId, firstJobId);
       }
 
-      if (failedCount > 0 && successCount === 0) {
-        setOverallError('All files failed to upload. Check file formats or quota.');
+      if (failedCount > 0 && acceptedCount === 0) {
+        setOverallError('All files failed validation or quota checks.');
+      } else if (dispatchFailedCount > 0) {
+        setOverallError(
+          `${dispatchFailedCount} file(s) were stored durably but worker dispatch failed. Use Retry once workers are online.`
+        );
       }
     } catch (err: any) {
       setOverallError(err.message || 'Failed to upload documents.');
       setFileList(prev => prev.map(f => ({ ...f, status: 'failed', error: err.message || 'Upload failed' })));
     } finally {
       setIsUploading(false);
+      setUploadProgress(null);
     }
+  };
+
+  const handleRetryTrackedJob = async (jobId: string) => {
+    setBusyJobIds((prev) => ({ ...prev, [jobId]: true }));
+    try {
+      const updated = await api.retryJob(jobId);
+      setJobsById((prev) => ({ ...prev, [jobId]: updated }));
+      if (effectiveWorkspaceId) {
+        const nextRecs = trackedRecords.map((r) =>
+          r.jobId === jobId ? { ...r, dispatchStatus: updated.dispatch_status, dispatchError: updated.error_message } : r
+        );
+        setTrackedRecords(nextRecs);
+      }
+    } catch (err: any) {
+      setOverallError(err.message || 'Failed to retry job.');
+    } finally {
+      setBusyJobIds((prev) => ({ ...prev, [jobId]: false }));
+    }
+  };
+
+  const handleCancelTrackedJob = async (jobId: string) => {
+    setBusyJobIds((prev) => ({ ...prev, [jobId]: true }));
+    try {
+      const res = await api.cancelJob(jobId);
+      if (res?.job) {
+        setJobsById((prev) => ({ ...prev, [jobId]: res.job }));
+      }
+    } catch (err: any) {
+      setOverallError(err.message || 'Failed to cancel job.');
+    } finally {
+      setBusyJobIds((prev) => ({ ...prev, [jobId]: false }));
+    }
+  };
+
+  const handleDismissTracked = (jobIdOrId: string) => {
+    if (!effectiveWorkspaceId) return;
+    setTrackedRecords(removeTrackedUploadRecord(effectiveWorkspaceId, jobIdOrId));
   };
 
   // ZIP Import Actions
@@ -469,7 +617,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
   };
 
   const totalSizeMB = (fileList.reduce((acc, curr) => acc + curr.sizeBytes, 0) / (1024 * 1024)).toFixed(2);
-  const isAllCompleted = fileList.length > 0 && fileList.every(f => f.status === 'completed');
+  const isAllCompleted = false;
 
   const authorityLadder = [
     { rank: 7, label: 'Approved Policy (Rank 7)', desc: 'Formally signed, approved security/governance policies.' },
@@ -1389,19 +1537,47 @@ export const UploadModal: React.FC<UploadModalProps> = ({
               <div 
                 className="p-3.5 rounded-xl border text-xs flex items-center justify-between animate-in fade-in"
                 style={{
-                  backgroundColor: uploadSummary.failed === 0 ? 'var(--success-bg)' : 'var(--bg-surface-soft)',
-                  borderColor: uploadSummary.failed === 0 ? 'var(--success)' : 'var(--border-color)',
-                  color: uploadSummary.failed === 0 ? 'var(--success)' : 'var(--text-primary)',
+                  backgroundColor: uploadSummary.failed === 0 && uploadSummary.dispatchFailed === 0 ? 'var(--accent-light)' : 'var(--bg-surface-soft)',
+                  borderColor: uploadSummary.dispatchFailed > 0 ? 'var(--warning)' : 'var(--border-color)',
+                  color: 'var(--text-primary)',
                 }}
               >
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-[var(--success)]" />
+                  <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-[var(--brand-accent)]" />
                   <span>
-                    {uploadSummary.success} document{uploadSummary.success > 1 ? 's' : ''} successfully ingested into the knowledge grid.
-                    {uploadSummary.failed > 0 && ` (${uploadSummary.failed} failed)`}
+                    {uploadSummary.accepted} document{uploadSummary.accepted === 1 ? '' : 's'} durably accepted for background processing.
+                    {uploadSummary.failed > 0 && ` (${uploadSummary.failed} rejected)`}
                   </span>
                 </div>
-                <span className="text-[11px] font-mono opacity-80">6-Stage Settlement Passed</span>
+                <span className="text-[11px] font-mono opacity-80">
+                  {uploadSummary.dispatchFailed > 0 ? 'Dispatch Failed' : 'Queued for Worker'}
+                </span>
+              </div>
+            )}
+
+            {isUploading && uploadProgress && (
+              <div
+                className="p-3 rounded-xl border text-xs space-y-1.5"
+                style={{
+                  backgroundColor: 'var(--bg-surface-soft)',
+                  borderColor: 'var(--border-color)',
+                }}
+              >
+                <div className="flex items-center justify-between font-mono text-[11px]">
+                  <span className="font-semibold text-[var(--brand-accent)]">Uploading bytes to server...</span>
+                  <span>
+                    {(uploadProgress.loaded / (1024 * 1024)).toFixed(2)} / {(uploadProgress.total / (1024 * 1024)).toFixed(2)} MB ({uploadProgress.percent}%)
+                  </span>
+                </div>
+                <div className="h-1.5 w-full rounded-full overflow-hidden bg-black/10 dark:bg-white/10">
+                  <div
+                    className="h-full transition-all duration-150"
+                    style={{
+                      width: `${uploadProgress.percent}%`,
+                      backgroundColor: 'var(--brand-accent)',
+                    }}
+                  />
+                </div>
               </div>
             )}
 
@@ -1503,7 +1679,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                             <input
                               type="text"
                               value={item.title}
-                              disabled={isUploading || item.status === 'completed'}
+                              disabled={isUploading || item.status === 'accepted'}
                               onChange={(e) => handleTitleChange(item.id, e.target.value)}
                               className="font-medium text-xs w-full bg-transparent border-b border-transparent hover:border-[var(--border-color)] focus:border-[var(--brand-accent)] focus:outline-none transition py-0.5 text-[var(--text-primary)]"
                               placeholder="Document title"
@@ -1521,10 +1697,10 @@ export const UploadModal: React.FC<UploadModalProps> = ({
 
                         {/* Status / Remove Action */}
                         <div className="flex items-center gap-2 flex-shrink-0">
-                          {item.status === 'completed' && (
-                            <span className="text-[11px] text-[var(--success)] font-semibold flex items-center gap-1">
+                          {item.status === 'accepted' && (
+                            <span className="text-[11px] text-[var(--brand-accent)] font-semibold flex items-center gap-1">
                               <CheckCircle2 className="w-3.5 h-3.5" />
-                              <span>Ready</span>
+                              <span>Accepted</span>
                             </span>
                           )}
                           {item.status === 'failed' && (
@@ -1533,8 +1709,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                               <span>Failed</span>
                             </span>
                           )}
-                          {item.status === 'uploading' && (
-                            <div className="w-4 h-4 border-2 border-[var(--brand-accent)]/30 border-t-[var(--brand-accent)] rounded-full animate-spin" />
+                          {item.status === 'uploading_bytes' && (
+                            <span className="text-[11px] text-[var(--brand-accent)] font-semibold">Uploading bytes...</span>
                           )}
                           {item.status === 'pending' && !isUploading && (
                             <button
@@ -1552,6 +1728,16 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                 </div>
               </div>
             )}
+
+            {/* Tracked Background Ingestion Jobs (live stage polling, preserved on modal close) */}
+            <TrackedIngestionList
+              records={trackedRecords}
+              jobsById={jobsById}
+              onRetryJob={handleRetryTrackedJob}
+              onCancelJob={handleCancelTrackedJob}
+              onDismissRecord={handleDismissTracked}
+              busyJobIds={busyJobIds}
+            />
 
             {/* Target Collection & Authority Selection */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
@@ -1644,7 +1830,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                     color: 'var(--text-secondary)',
                   }}
                 >
-                  {isAllCompleted ? 'Close' : t('common.cancel')}
+                  {trackedRecords.length > 0 && fileList.length === 0 ? 'Close' : t('common.cancel')}
                 </button>
 
                 {!isAllCompleted ? (

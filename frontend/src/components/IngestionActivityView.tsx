@@ -38,6 +38,13 @@ import {
   api 
 } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import {
+  formatDurationSeconds,
+  getStageDisplayLabel,
+  isActiveJobStatus,
+  isTerminalJobStatus,
+  resolveJobStageKey,
+} from '@/lib/ingestionTracker';
 
 interface IngestionActivityViewProps {
   jobs: IngestionJob[];
@@ -108,9 +115,31 @@ export const IngestionActivityView: React.FC<IngestionActivityViewProps> = ({
   const handleRetry = async (jobId: string) => {
     try {
       await api.retryJob(jobId);
+      setActionMessage('Retry dispatched for job ' + jobId.slice(0, 8) + '.');
       onRefresh();
-    } catch (err) {
-      console.error("Retry failed:", err);
+    } catch (err: any) {
+      setActionMessage(`Retry failed: ${err?.message || 'Unknown error'}`);
+    }
+  };
+
+  const handleCancelJob = async (jobId: string) => {
+    try {
+      await api.cancelJob(jobId);
+      setActionMessage('Cancellation requested for job ' + jobId.slice(0, 8) + '.');
+      onRefresh();
+    } catch (err: any) {
+      setActionMessage(`Cancel failed: ${err?.message || 'Unknown error'}`);
+    }
+  };
+
+  const handleRecoverStalled = async () => {
+    if (!workspaceId) return;
+    try {
+      const res = await api.recoverStalledJobs(workspaceId);
+      setActionMessage(`Stalled recovery: ${res.recovered_count} recovered, ${res.exhausted_count} exhausted.`);
+      onRefresh();
+    } catch (err: any) {
+      setActionMessage(`Stalled recovery failed: ${err?.message || 'Unknown error'}`);
     }
   };
 
@@ -332,7 +361,22 @@ export const IngestionActivityView: React.FC<IngestionActivityViewProps> = ({
             <span>Preserved Baseline</span>
           </span>
         );
+      case 'cancelled':
+        return (
+          <span 
+            className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border text-[var(--text-muted)] bg-[var(--bg-surface-soft)]"
+            style={{ borderColor: 'var(--border-color)' }}
+          >
+            <X className="w-3 h-3" />
+            <span>Cancelled</span>
+          </span>
+        );
       case 'running':
+      case 'extracting':
+      case 'normalizing':
+      case 'chunking':
+      case 'embedding':
+      case 'indexing':
         return (
           <span 
             className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border animate-pulse"
@@ -343,7 +387,21 @@ export const IngestionActivityView: React.FC<IngestionActivityViewProps> = ({
             }}
           >
             <Clock className="w-3 h-3 animate-spin" />
-            <span>Running</span>
+            <span>{getStageDisplayLabel(status)}</span>
+          </span>
+        );
+      case 'queued':
+        return (
+          <span 
+            className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border"
+            style={{
+              backgroundColor: 'var(--bg-surface-soft)',
+              borderColor: 'var(--border-color)',
+              color: 'var(--brand-accent)',
+            }}
+          >
+            <Clock className="w-3 h-3" />
+            <span>Queued</span>
           </span>
         );
       case 'failed':
@@ -440,6 +498,20 @@ export const IngestionActivityView: React.FC<IngestionActivityViewProps> = ({
             <RotateCw className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
             <span>{t('common.refresh', 'Refresh')}</span>
           </button>
+          {workspaceId && jobs.some(j => j.is_stalled) && (
+            <button
+              onClick={handleRecoverStalled}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer"
+              style={{
+                backgroundColor: 'var(--warning-bg)',
+                borderColor: 'var(--warning)',
+                color: 'var(--warning)',
+              }}
+            >
+              <AlertCircle className="w-3.5 h-3.5" />
+              <span>Recover Stalled</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -616,7 +688,11 @@ export const IngestionActivityView: React.FC<IngestionActivityViewProps> = ({
         ) : (
           jobs.map((job) => {
             const isDone = job.status === 'ready';
-            const isFailed = job.status === 'failed';
+            const isFailed = job.status === 'failed' || job.dispatch_status === 'dispatch_failed';
+            const isStalled = Boolean(job.is_stalled);
+            const isTerminal = isTerminalJobStatus(job.status);
+            const isActive = isActiveJobStatus(job.status);
+            const stageKey = resolveJobStageKey(job);
             const isExpanded = expandedJobId === job.id;
 
             // Extract runs map from pipeline_runs or pipeline_summary
@@ -672,16 +748,52 @@ export const IngestionActivityView: React.FC<IngestionActivityViewProps> = ({
                       <span className="font-bold text-sm block text-[var(--text-primary)]">
                         {job.document_title}
                       </span>
-                      <span className="text-[11px] font-mono text-[var(--text-muted)]">
-                        Job: {job.id.substring(0, 16)}... • Type: {job.document_type.toUpperCase()} • Attempt: {job.attempt_count}
+                      <span className="text-[11px] font-mono text-[var(--text-muted)] flex flex-wrap gap-x-2">
+                        <span>Job: {job.id.substring(0, 12)}</span>
+                        <span>Trace: {job.trace_id || `ing-${job.id.slice(0, 8)}`}</span>
+                        <span>Type: {job.document_type.toUpperCase()}</span>
+                        <span>Stage: {getStageDisplayLabel(stageKey)}</span>
+                        {(job.total_pages ?? 0) > 0 && stageKey === 'extraction' && (
+                          <span>Pages: {job.processed_pages ?? 0}/{job.total_pages}</span>
+                        )}
+                        <span>Elapsed: {formatDurationSeconds(job.elapsed_seconds)}</span>
+                        {job.heartbeat_age_seconds !== null && job.heartbeat_age_seconds !== undefined && (
+                          <span className={isStalled ? 'text-[var(--warning)] font-bold' : ''}>
+                            Heartbeat: {formatDurationSeconds(job.heartbeat_age_seconds)} ago
+                          </span>
+                        )}
+                        <span>Retries: {Math.max(0, (job.attempt_count || 1) - 1)}</span>
                       </span>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2">
-                    {getStatusBadge(job.status)}
+                    {isStalled && !isTerminal ? (
+                      <span
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border"
+                        style={{
+                          backgroundColor: 'var(--warning-bg)',
+                          borderColor: 'var(--warning)',
+                          color: 'var(--warning)',
+                        }}
+                      >
+                        <AlertCircle className="w-3 h-3" />
+                        <span>{job.dispatch_status === 'dispatch_failed' ? 'Dispatch Failed' : 'Stalled'}</span>
+                      </span>
+                    ) : (
+                      getStatusBadge(job.status)
+                    )}
 
-                    {isFailed && (
+                    {isActive && !isTerminal && (
+                      <button
+                        onClick={() => handleCancelJob(job.id)}
+                        className="px-2.5 py-1 text-xs font-semibold rounded-lg border transition cursor-pointer text-[var(--error)] border-[var(--error)]"
+                      >
+                        Cancel
+                      </button>
+                    )}
+
+                    {(isFailed || isStalled || job.status === 'cancelled') && (
                       <button
                         onClick={() => handleRetry(job.id)}
                         className="px-2.5 py-1 text-xs font-semibold rounded-lg border transition cursor-pointer"

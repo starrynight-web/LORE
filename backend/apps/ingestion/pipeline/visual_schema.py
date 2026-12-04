@@ -2802,6 +2802,21 @@ def visual_document_to_canonical_pages(
     return canonical_pages
 
 
+def compact_visual_uncertainty(raw_uncertainty: Any, max_items: int = 32) -> Dict[str, Any]:
+    """Bounds per-chunk visual uncertainty lists so dense chart/table documents do not multiply MB-sized ID arrays across chunks."""
+    if not isinstance(raw_uncertainty, dict):
+        return {}
+    out: Dict[str, Any] = {}
+    for k, v in raw_uncertainty.items():
+        if isinstance(v, list) and len(v) > max_items:
+            out[k] = v[:max_items]
+            out[f"{k}_total"] = len(v)
+            out[f"{k}_truncated"] = True
+        else:
+            out[k] = v
+    return out
+
+
 __all__ = [
     "AnyVisualElement",
     "BoundingBox",
@@ -2840,6 +2855,7 @@ __all__ = [
     "WarningSeverity",
     "assess_visual_document_settlement_readiness",
     "build_settlement_visual_provenance",
+    "compact_visual_uncertainty",
     "extract_visual_document_screenable_text",
     "migrate_visual_payload",
     "pages_to_visual_document",

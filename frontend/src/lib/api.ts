@@ -207,13 +207,31 @@ export interface EvaluationFailureRecord {
 
 export interface IngestionJob {
   id: string;
+  batch?: string | null;
   document: string;
   document_title: string;
   document_type: string;
+  document_status?: string;
+  original_filename?: string;
+  file_size?: number;
   ocr_confidence: number;
   status: string;
   current_stage: string;
-  stage_timings: Record<string, number>;
+  progress_stage?: string;
+  workload_class?: string;
+  queue_name?: string;
+  worker_id?: string;
+  heartbeat_at?: string | null;
+  heartbeat_age_seconds?: number | null;
+  is_stalled?: boolean;
+  elapsed_seconds?: number;
+  trace_id?: string;
+  dispatch_status?: string;
+  processed_pages?: number;
+  total_pages?: number;
+  is_cancellation_requested?: boolean;
+  cancelled_at?: string | null;
+  stage_timings: Record<string, any>;
   pipeline_summary?: Record<string, any>;
   pipeline_runs?: PipelineRun[];
   error_message: string;
@@ -678,20 +696,113 @@ class ApiClient {
     const extraHeaders = this.attachIngestionLLMConfig(formData);
     return this.request<{
       status: string;
+      batch_id?: string;
+      batch_status?: string;
+      dispatch_status?: string;
+      dispatch_errors?: Array<{ job_id: string; error?: string; queue_name?: string }>;
       total_count: number;
       success_count: number;
       failed_count: number;
-      successful: Array<{ document: SourceDocument; job_id: string; status: string }>;
+      successful: Array<{
+        document: SourceDocument;
+        job_id: string;
+        status: string;
+        job_status?: string;
+        current_stage?: string;
+        queue_name?: string;
+        trace_id?: string;
+        dispatch_status?: string;
+        dispatch_error?: string;
+        deduplicated?: boolean;
+        duplicate_of?: string | null;
+      }>;
       failed: Array<{ filename: string; error: string }>;
       documents: SourceDocument[];
       job_ids: string[];
       document?: SourceDocument;
       job_id?: string;
       doc_status?: string;
+      trace_id?: string;
     }>('/sources/documents/bulk-upload/', {
       method: 'POST',
       body: formData,
       headers: Object.keys(extraHeaders).length > 0 ? extraHeaders : undefined
+    });
+  }
+
+  bulkUploadDocumentsWithProgress(
+    formData: FormData,
+    onProgress?: (info: { loaded: number; total: number; percent: number }) => void
+  ): Promise<{
+    status: string;
+    batch_id?: string;
+    batch_status?: string;
+    dispatch_status?: string;
+    dispatch_errors?: Array<{ job_id: string; error?: string; queue_name?: string }>;
+    total_count: number;
+    success_count: number;
+    failed_count: number;
+    successful: Array<{
+      document: SourceDocument;
+      job_id: string;
+      status: string;
+      job_status?: string;
+      current_stage?: string;
+      queue_name?: string;
+      trace_id?: string;
+      dispatch_status?: string;
+      dispatch_error?: string;
+      deduplicated?: boolean;
+      duplicate_of?: string | null;
+    }>;
+    failed: Array<{ filename: string; error: string }>;
+    documents: SourceDocument[];
+    job_ids: string[];
+    document?: SourceDocument;
+    job_id?: string;
+    doc_status?: string;
+    trace_id?: string;
+  }> {
+    const extraHeaders = this.attachIngestionLLMConfig(formData);
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `${API_BASE}/sources/documents/bulk-upload/`, true);
+      if (this.token) {
+        xhr.setRequestHeader('Authorization', `Token ${this.token}`);
+      }
+      Object.entries(extraHeaders).forEach(([k, v]) => {
+        xhr.setRequestHeader(k, v);
+      });
+      xhr.upload.onprogress = (evt) => {
+        if (evt.lengthComputable && onProgress) {
+          const pct = Math.min(100, Math.round((evt.loaded / Math.max(1, evt.total)) * 100));
+          onProgress({ loaded: evt.loaded, total: evt.total, percent: pct });
+        }
+      };
+      xhr.onload = () => {
+        let parsed: any = null;
+        try {
+          parsed = JSON.parse(xhr.responseText || '{}');
+        } catch {
+          parsed = null;
+        }
+        if (xhr.status >= 200 && xhr.status < 300 && parsed) {
+          resolve(parsed);
+        } else {
+          if (xhr.status === 401) {
+            this.clearToken();
+          }
+          const detail = parsed?.error || parsed?.detail || xhr.statusText || 'Upload failed';
+          reject(new Error(`API Error [${xhr.status}]: ${detail}`));
+        }
+      };
+      xhr.onerror = () => {
+        reject(new Error('Network error while uploading documents.'));
+      };
+      xhr.ontimeout = () => {
+        reject(new Error('Upload transfer timed out.'));
+      };
+      xhr.send(formData);
     });
   }
 
@@ -796,6 +907,27 @@ class ApiClient {
   async retryJob(id: string) {
     return this.request<IngestionJob>(`/ingestion/jobs/${id}/retry/`, {
       method: 'POST'
+    });
+  }
+
+  async cancelJob(id: string) {
+    return this.request<{ job: IngestionJob; cancelled: boolean; action?: string; status: string }>(`/ingestion/jobs/${id}/cancel/`, {
+      method: 'POST'
+    });
+  }
+
+  async recoverStalledJobs(workspaceId: string, timeoutSeconds?: number) {
+    return this.request<{
+      recovered_count: number;
+      recovered_job_ids: string[];
+      cancelled_count: number;
+      exhausted_count: number;
+    }>('/ingestion/jobs/recover-stalled/', {
+      method: 'POST',
+      body: JSON.stringify({
+        workspace_id: workspaceId,
+        ...(timeoutSeconds !== undefined ? { timeout_seconds: timeoutSeconds } : {}),
+      }),
     });
   }
 
@@ -1434,6 +1566,59 @@ class ApiClient {
   getDocsExportUrl(format: 'markdown' | 'json' = 'markdown'): string {
     return `${API_BASE}/docs/export/?format=${format}`;
   }
+
+  // LORE Connect Zero-Config Remote MCP API
+  async getConnectStatus(workspaceId?: string): Promise<ConnectStatusResponse> {
+    const query = workspaceId ? `?workspace=${encodeURIComponent(workspaceId)}` : '';
+    return this.request<ConnectStatusResponse>(`/connect/status/${query}`);
+  }
+
+  async setConnectMode(mode: 'lore_connect' | 'cloudflare_tunnel' | 'local_only', workspaceId?: string) {
+    return this.request<{ mode: string; status: string }>('/connect/mode/', {
+      method: 'POST',
+      body: JSON.stringify({ mode, workspace_id: workspaceId }),
+    });
+  }
+
+  async enrollConnect(payload: { workspace_id?: string; cloud_url?: string; force_re_enroll?: boolean }) {
+    return this.request<{ installation_id: string; public_mcp_url: string; state: any }>('/connect/enroll/', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async disconnectConnect(workspaceId?: string) {
+    return this.request<{ status: string; state: any }>('/connect/disconnect/', {
+      method: 'POST',
+      body: JSON.stringify({ workspace_id: workspaceId }),
+    });
+  }
+
+  async revokeConnect(workspaceId?: string) {
+    return this.request<{ installation_id?: string; status: string }>('/connect/revoke/', {
+      method: 'POST',
+      body: JSON.stringify({ workspace_id: workspaceId }),
+    });
+  }
+
+  async approveConnectConsent(payload: {
+    consent_id: string;
+    workspace_id: string;
+    allowed_tools?: string[];
+    scopes?: string[];
+  }) {
+    return this.request<any>('/connect/consent/approve/', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async denyConnectConsent(payload: { consent_id: string; workspace_id?: string }) {
+    return this.request<any>('/connect/consent/deny/', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
 }
 
 export interface DocsConfig {
@@ -1864,6 +2049,63 @@ export interface ZkVerifyResponse {
   message: string;
 }
 
+export interface ConnectStatusResponse {
+  mode: 'lore_connect' | 'cloudflare_tunnel' | 'local_only';
+  status: string;
+  local_mcp_status: string;
+  cloud_relay_status: string;
+  installation_id: string;
+  public_mcp_url: string;
+  public_base_url: string;
+  cloud_relay_url: string;
+  auth_status: string;
+  secret_backend: string;
+  last_connected_at?: string | null;
+  last_probe_at?: string | null;
+  last_error?: string;
+  reconnect_attempts?: number;
+  connected_clients: Array<{
+    client_id: string;
+    client_name: string;
+    username?: string;
+    workspace_id?: string;
+    scopes?: string[];
+    last_authorized_at?: number;
+  }>;
+  pending_consents: Array<{
+    consent_id: string;
+    client_id: string;
+    client_name: string;
+    scopes: string[];
+    redirect_uri: string;
+    expires_at?: number;
+  }>;
+  audit_events?: Array<{
+    id: string;
+    event_type: string;
+    workspace_id?: string | null;
+    username?: string | null;
+    details: Record<string, any>;
+    created_at: string;
+  }>;
+  instructions?: {
+    ready: boolean;
+    mode: string;
+    public_mcp_url: string;
+    chatgpt?: {
+      title: string;
+      steps: string[];
+      limitations: string;
+    };
+    gemini?: {
+      title: string;
+      steps: string[];
+      config_snippet: Record<string, any>;
+      limitations: string;
+    };
+  };
+}
+
 export const api = new ApiClient();
 
 // Explicit bindings to guarantee prototype availability across Turbopack HMR sessions
@@ -1889,4 +2131,11 @@ api.updateDocsSettings = api.updateDocsSettings.bind(api);
 api.updateDocsContent = api.updateDocsContent.bind(api);
 api.getDocsTelemetry = api.getDocsTelemetry.bind(api);
 api.getDocsExportUrl = api.getDocsExportUrl.bind(api);
+api.getConnectStatus = api.getConnectStatus.bind(api);
+api.setConnectMode = api.setConnectMode.bind(api);
+api.enrollConnect = api.enrollConnect.bind(api);
+api.disconnectConnect = api.disconnectConnect.bind(api);
+api.revokeConnect = api.revokeConnect.bind(api);
+api.approveConnectConsent = api.approveConnectConsent.bind(api);
+api.denyConnectConsent = api.denyConnectConsent.bind(api);
 

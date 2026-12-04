@@ -21,6 +21,7 @@ from enum import Enum
 from dataclasses import dataclass, field
 from typing import List, Dict, Any, Optional, Tuple
 
+from django.conf import settings
 from django.utils import timezone
 from django.db import transaction
 from django.core.exceptions import ValidationError
@@ -43,6 +44,7 @@ from apps.ingestion.pipeline.visual_schema import (
     VisualDocument,
     assess_visual_document_settlement_readiness,
     build_settlement_visual_provenance,
+    compact_visual_uncertainty,
     extract_visual_document_screenable_text,
     pages_to_visual_document,
     validate_visual_document_payload,
@@ -153,11 +155,13 @@ class StructureValidationService:
                 details={"error": "File size is 0 bytes."}
             )
 
-        if size > 50 * 1024 * 1024:
+        max_file_bytes = int(getattr(settings, 'INGESTION_MAX_FILE_SIZE_BYTES', 50 * 1024 * 1024))
+        if size > max_file_bytes:
+            max_mb = max_file_bytes // (1024 * 1024)
             return SettlementStageResult(
                 stage_number=1, stage_name="structure_validation", status="failed",
                 reason_codes=[SettlementReasonCode.S1_SIZE_EXCEEDED.value],
-                details={"error": "File exceeds maximum 50 MB limit."}
+                details={"error": f"File exceeds maximum {max_mb} MB limit."}
             )
 
         # Inspect magic bytes and verify format parser
@@ -846,6 +850,13 @@ class DeduplicationService:
             details["linked_canonical_entities_count"] = len(linked_entities)
         except Exception as ent_err:
             logger.debug(f"Entity resolution linking bypass: {ent_err}")
+        finally:
+            try:
+                from apps.knowledge.entity_resolution import EntityResolutionService
+                if doc.file_size and doc.file_size > 2 * 1024 * 1024:
+                    EntityResolutionService.unload_gliner()
+            except Exception:
+                pass
 
         elapsed = int((time.time() - t0) * 1000)
         return SettlementStageResult(
@@ -961,6 +972,39 @@ class ConflictPreScanService:
         )
 
 
+def _update_job_progress(
+    job: Optional[Any],
+    *,
+    job_status: Optional[str] = None,
+    current_stage: Optional[str] = None,
+    substage: Optional[str] = None,
+    extra_timings: Optional[Dict[str, Any]] = None,
+) -> None:
+    """Persists granular pipeline stage and refreshes heartbeat_at safely."""
+    if job is None:
+        return
+    try:
+        fields = ['heartbeat_at', 'updated_at']
+        job.heartbeat_at = timezone.now()
+        if job_status is not None and job.status != job_status:
+            job.status = job_status
+            fields.append('status')
+        if current_stage is not None and job.current_stage != current_stage:
+            job.current_stage = current_stage
+            fields.append('current_stage')
+        if substage is not None or extra_timings:
+            timings = dict(getattr(job, 'stage_timings', None) or {})
+            if substage is not None:
+                timings['substage'] = substage
+            if extra_timings:
+                timings.update(extra_timings)
+            job.stage_timings = timings
+            fields.append('stage_timings')
+        job.save(update_fields=fields)
+    except Exception:
+        pass
+
+
 # ==============================================================================
 # STAGE 6: STAGED MERGE, SMOKE TEST & ROLLBACK
 # ==============================================================================
@@ -976,7 +1020,8 @@ class StagedMergeService:
         doc: SourceDocument,
         doc_version: DocumentVersion,
         pages_data: List[Dict[str, Any]],
-        require_approval: bool = False
+        require_approval: bool = False,
+        job: Optional[Any] = None,
     ) -> SettlementStageResult:
         t0 = time.time()
         vstore = get_vector_store()
@@ -986,6 +1031,7 @@ class StagedMergeService:
 
         try:
             # 2. Chunking
+            _update_job_progress(job, job_status='chunking', current_stage='chunking', substage='chunking')
             t_chunk_start = time.time()
             doc_code = getattr(doc, 'document_code', '') or ''
             # Incomplete, conflicting, or review-gated docs must NEVER be labeled 'approved'/'ready'
@@ -1022,6 +1068,15 @@ class StagedMergeService:
                 effective_to=doc.effective_to.isoformat() if doc.effective_to else '',
             )
 
+            chunk_parse_ms = max(1, int((time.time() - t_chunk_start) * 1000))
+            _update_job_progress(
+                job,
+                job_status='chunking',
+                current_stage='chunking',
+                substage='chunking_persisting',
+                extra_timings={'chunks_parsed': len(raw_chunks), 'chunk_parse_ms': chunk_parse_ms},
+            )
+
             with transaction.atomic():
                 DocumentChunk.objects.filter(document=doc).delete()
                 created_chunks = []
@@ -1037,15 +1092,25 @@ class StagedMergeService:
                     c_meta = dict(c.get('metadata', {}) or {})
                     p_info = page_info_by_num.get(c['page_number'])
                     if p_info and isinstance(p_info.get('visual_provenance'), dict):
-                        vp = p_info['visual_provenance']
+                        vp = dict(p_info['visual_provenance'])
+                        for prov_k in ('cell_provenance', 'chart_provenance', 'field_provenance'):
+                            seq = vp.get(prov_k)
+                            if isinstance(seq, list) and len(seq) > 32:
+                                vp[f"{prov_k}_total"] = len(seq)
+                                vp[f"{prov_k}_truncated"] = True
+                                vp[prov_k] = seq[:32]
                         c_meta['visual_provenance'] = vp
                         c_meta['source_file_hash'] = vp.get('source_file_hash') or doc.file_hash
-                        if p_info.get('bounding_boxes'):
-                            c_meta['bounding_boxes'] = p_info['bounding_boxes']
+                    if p_info and p_info.get('bounding_boxes'):
+                        bboxes_list = p_info['bounding_boxes']
+                        c_meta['bounding_boxes_count'] = len(bboxes_list)
+                        # Full word-level overlays stay on DocumentPage.bounding_boxes; avoid multi-GB duplication across chunks.
+                        if len(bboxes_list) <= 50:
+                            c_meta['bounding_boxes'] = bboxes_list
                     if doc_visual_summary:
                         c_meta['visual_schema_version'] = doc_visual_summary.get('schema_version')
                         c_meta['visual_extractor_versions'] = doc_visual_summary.get('extractor_versions', {})
-                        c_meta['visual_uncertainty'] = doc_visual_summary.get('uncertainty', {})
+                        c_meta['visual_uncertainty'] = compact_visual_uncertainty(doc_visual_summary.get('uncertainty', {}))
                         c_meta.setdefault('source_file_hash', doc_visual_summary.get('source_file_hash') or doc.file_hash)
 
                     created_chunks.append(DocumentChunk(
@@ -1069,16 +1134,30 @@ class StagedMergeService:
                         content_hash=c_hash,
                         metadata=c_meta,
                     ))
-                persisted_chunks = DocumentChunk.objects.bulk_create(created_chunks)
-                # Link child chunks cleanly to their persisted parent DocumentChunk row
+                persisted_chunks = DocumentChunk.objects.bulk_create(created_chunks, batch_size=250)
+                # Link child chunks cleanly in batches without N individual UPDATE queries
+                parent_updates = []
                 for i, raw_c in enumerate(raw_chunks):
                     p_local = raw_c.get('parent_local_index')
                     if p_local is not None and 0 <= p_local < len(persisted_chunks):
                         persisted_chunks[i].parent_chunk = persisted_chunks[p_local]
-                        persisted_chunks[i].save(update_fields=['parent_chunk'])
+                        parent_updates.append(persisted_chunks[i])
+                if parent_updates:
+                    DocumentChunk.objects.bulk_update(parent_updates, ['parent_chunk'], batch_size=250)
+            chunks_persisted_count = len(persisted_chunks)
+            del raw_chunks, created_chunks, persisted_chunks, parent_updates, page_info_by_num
+            import gc
+            gc.collect()
             chunking_ms = max(1, int((time.time() - t_chunk_start) * 1000))
 
             # 3. Vector Embeddings (index searchable leaf/standard chunks; parents live in DB for context expansion)
+            _update_job_progress(
+                job,
+                job_status='embedding',
+                current_stage='embedding',
+                substage='embedding',
+                extra_timings={'chunks_total': chunks_persisted_count},
+            )
             t_embed_start = time.time()
             from apps.retrieval.embeddings import validate_embedding_batch, EmbeddingCompatibilityError
             saved_chunks = list(
@@ -1089,7 +1168,22 @@ class StagedMergeService:
             embed_texts = [f"{c.contextual_header}\n---\n{c.text}" for c in saved_chunks]
             embedder = get_embedding_adapter()
             embed_fp = embedder.get_fingerprint_dict() if hasattr(embedder, 'get_fingerprint_dict') else None
-            raw_vectors = embedder.embed_batch(embed_texts)
+            if len(embed_texts) > 64:
+                raw_vectors = []
+                for start_i in range(0, len(embed_texts), 64):
+                    batch_slice = embed_texts[start_i:start_i + 64]
+                    raw_vectors.extend(embedder.embed_batch(batch_slice))
+                    if start_i > 0 and start_i % 512 == 0:
+                        gc.collect()
+                    _update_job_progress(
+                        job,
+                        job_status='embedding',
+                        current_stage='embedding',
+                        substage='embedding',
+                        extra_timings={'embedded_chunks': min(start_i + 64, len(embed_texts)), 'searchable_chunks': len(embed_texts)},
+                    )
+            else:
+                raw_vectors = embedder.embed_batch(embed_texts)
             vectors = validate_embedding_batch(
                 raw_vectors,
                 expected_count=len(saved_chunks),
@@ -1099,6 +1193,7 @@ class StagedMergeService:
             embedding_ms = max(1, int((time.time() - t_embed_start) * 1000))
 
             # 4. Atomic Vector Upsert to Qdrant
+            _update_job_progress(job, job_status='indexing', current_stage='vector_indexing', substage='vector_indexing')
             t_index_start = time.time()
             # Purge previous vectors first for idempotency
             vstore.delete_document_chunks("lore_chunks", str(doc.id))
@@ -1155,9 +1250,11 @@ class StagedMergeService:
 
             for i, c in enumerate(saved_chunks):
                 c.vector_id = ids[i]
-                c.save(update_fields=['vector_id'])
+            if saved_chunks:
+                DocumentChunk.objects.bulk_update(saved_chunks, ['vector_id'], batch_size=250)
 
             # Sync to SQLite FTS index for index freshness
+            _update_job_progress(job, job_status='indexing', current_stage='lexical_indexing', substage='lexical_indexing')
             try:
                 from apps.retrieval.lexical import SqliteFullTextSearchBackend
                 SqliteFullTextSearchBackend.sync_document_chunks_to_fts(str(doc.id), saved_chunks)
@@ -1165,6 +1262,7 @@ class StagedMergeService:
                 logger.warning(f"SQLite FTS sync failed for doc {doc.id}: {fts_ex}")
 
             # 5. Post-Merge Smoke Test: Verify retrieval of newly merged vectors
+            _update_job_progress(job, job_status='indexing', current_stage='settlement', substage='settlement')
             if vectors:
                 smoke_hits = vstore.search(
                     collection_name="lore_chunks",
@@ -1329,6 +1427,7 @@ class SettlementGateCoordinator:
         all_reasons = []
 
         # ---------------- Stage 1: Structure & Input Validation ----------------
+        _update_job_progress(job, job_status='extracting', current_stage='inspection', substage='inspection')
         s1 = StructureValidationService.validate(doc)
         stages_output["stage_1_structure"] = s1.__dict__
         all_reasons.extend(s1.reason_codes)
@@ -1362,6 +1461,7 @@ class SettlementGateCoordinator:
             return {"status": "quarantined", "quarantine_stage": 2, "stages": stages_output, "reason_codes": all_reasons}
 
         # ---------------- Stage 3: Extraction & Quality Validation ----------------
+        _update_job_progress(job, job_status='extracting', current_stage='extraction', substage='extraction')
         s3, pages_data = ExtractionValidationService.extract_and_validate(
             doc,
             doc_version,
@@ -1400,6 +1500,7 @@ class SettlementGateCoordinator:
             return {"status": "quarantined", "quarantine_stage": 2, "stages": stages_output, "reason_codes": all_reasons}
 
         # ---------------- Stage 4: Deduplication & Version Identity ----------------
+        _update_job_progress(job, job_status='normalizing', current_stage='normalization', substage='normalization')
         s4 = DeduplicationService.resolve_version_and_dedup(doc, doc_version)
         stages_output["stage_4_dedup"] = s4.__dict__
         all_reasons.extend(s4.reason_codes)
@@ -1417,7 +1518,7 @@ class SettlementGateCoordinator:
         # ---------------- Stage 6: Staged Merge, Smoke Test & Rollback ----------------
         approval_gate_needed = require_approval or (s3.status == "needs_review") or (s5.status == "needs_review")
         s6 = StagedMergeService.staged_merge_and_verify(
-            doc, doc_version, pages_data, require_approval=approval_gate_needed
+            doc, doc_version, pages_data, require_approval=approval_gate_needed, job=job
         )
         stages_output["stage_6_merge"] = s6.__dict__
         all_reasons.extend(s6.reason_codes)
