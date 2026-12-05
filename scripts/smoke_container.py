@@ -236,25 +236,30 @@ def _session(
 ) -> dict[str, Any]:
     """One CLI container session spanning a setup container start/stop cycle."""
     seen: dict[str, Any] = {}
-    context = _docker_cli(
+    raw_context = _docker_cli(
         docker, core_image, workspace, library,
-        "context", "react component state", "--file-path", "src/App.tsx",
+        "context", "react component state", "--file", "src/App.tsx",
     )
+    context = raw_context.get("data") if "decision_id" not in raw_context else raw_context
     seen["context"] = context
     cite_ids = list((context.get("data") or {}).get("cite_ids") or [])
-    seen["skill"] = _docker_cli(
+    skill = _docker_cli(
         docker, core_image, workspace, library,
         "skill", "get", "frontend-engineer/react-practices@v1",
     )
-    decision_id = str(context.get("decision_id", ""))
-    seen["applied"] = _docker_cli(
+    seen["skill"] = skill.get("data") or skill
+    decision_id = str(context.get("decision_id") or "")
+    applied = _docker_cli(
         docker, core_image, workspace, library,
-        "decision", "check", decision_id, *cite_ids,
+        "decision", "check", decision_id,
+        *(["--rule-id", *cite_ids] if cite_ids else []),
     )
-    seen["logged"] = _docker_cli(
+    seen["applied"] = applied.get("data") or applied
+    logged = _docker_cli(
         docker, core_image, workspace, library,
         "decision", "log", decision_id, "applied",
     )
+    seen["logged"] = logged.get("data") or logged
 
     for attempt in (1, 2):
         if not full_argv:
@@ -321,10 +326,11 @@ def _session(
                 "".join(lines), encoding="utf-8"
             )
 
-    seen["after"] = _docker_cli(
+    raw_after = _docker_cli(
         docker, core_image, workspace, library,
-        "context", "react component state", "--file-path", "src/App.tsx",
+        "context", "react component state", "--file", "src/App.tsx",
     )
+    seen["after"] = raw_after.get("data") if "decision_id" not in raw_after else raw_after
     return seen
 
 

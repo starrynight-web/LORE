@@ -197,16 +197,20 @@ def cli_roundtrip(python: Path, env: dict[str, str]) -> dict[str, Any]:
         return json.loads(proc.stdout)
 
     seen: dict[str, Any] = {}
-    context = call("context", "react component state handling", "--file-path", "src/App.tsx")
+    raw_context = call("context", "react component state handling", "--file", "src/App.tsx")
+    context = raw_context.get("data") if "decision_id" not in raw_context else raw_context
     seen["context"] = context
     cite_ids = list((context.get("data") or {}).get("cite_ids") or [])
     skill = call("skill", "get", "frontend-engineer/react-practices@v1")
-    seen["skill"] = skill
-    decision_id = str(context.get("decision_id", ""))
-    applied = call("decision", "check", decision_id, *cite_ids)
-    seen["applied"] = applied
+    seen["skill"] = skill.get("data") or skill
+    decision_id = str(context.get("decision_id") or "")
+    applied = call(
+        "decision", "check", decision_id,
+        *(["--rule-id", *cite_ids] if cite_ids else []),
+    )
+    seen["applied"] = applied.get("data") or applied
     logged = call("decision", "log", decision_id, "applied")
-    seen["logged"] = logged
+    seen["logged"] = logged.get("data") or logged
     mapped = call("map", "status")
     seen["map"] = mapped.get("data") or mapped
     return seen
