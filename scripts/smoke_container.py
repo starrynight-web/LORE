@@ -209,6 +209,14 @@ def _docker_cli(
         "--rm",
         "--init",
         "--pull=never",
+    ]
+    if os.name != "nt" and hasattr(os, "getuid"):
+        cmd += ["--user", f"{os.getuid()}:{os.getgid()}"]
+    cmd += [
+        "-e",
+        "HOME=/tmp",
+        "-e",
+        "LORE_MAP_ENABLED=0",
         "--mount",
         f"type=bind,source={workspace},target=/workspace",
         "--mount",
