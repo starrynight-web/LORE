@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1 — 2026-12-05
+
+### Fixed
+
+- Republish `lore-solo` with pinned multi-platform setup site bundle manifests in the PyPI wheel (replacing the unpinned `1.0.0` PyPI upload).
+
 ## 1.0.0 — 2026-12-05
 
 ### Breaking / Major Changes

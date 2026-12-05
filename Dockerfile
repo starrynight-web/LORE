@@ -6,8 +6,8 @@
 #          `setup`, `map`, or CLI commands inside the container.
 #
 # No official image is published; build local versioned tags explicitly:
-#   docker build --target core -t lore-solo:1.0.0-core .
-#   docker build --target full -t lore-solo:1.0.0-full .
+#   docker build --target core -t lore-solo:1.0.1-core .
+#   docker build --target full -t lore-solo:1.0.1-full .
 #
 # A default build always compiles the wheel and the frontend from this
 # checkout's source and ignores anything under dist/.
