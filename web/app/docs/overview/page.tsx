@@ -29,7 +29,7 @@ export default function OverviewPage() {
       <h2>Three tiers</h2>
       <ul>
         <li>
-          <strong>Lore Solo</strong> (<Link href="/branches/solo">solo</Link>) — personal .lore/ skills + coding MCP
+          <strong>Lore Solo</strong> (<Link href="/branches/solo">solo</Link>) — personal .lore/ skills, conventions &amp; 100% CLI-first agent surface (standing rules + SKILL.md)
         </li>
         <li>
           <strong>Lore Team</strong> — Event Day showcase for Git/PR-derived drafts and shared conflict workflow

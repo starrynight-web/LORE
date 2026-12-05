@@ -9,7 +9,7 @@ import { ThemeToggle } from "@/components/theme-toggle"
 
 const NAV = [
   { href: "/#quickstart", label: "Quick Start" },
-  { href: "/#proof", label: "MCP Proof" },
+  { href: "/#proof", label: "Verdict Proof" },
   { href: "/#workflow", label: "How It Works" },
   { href: "/#tiers", label: "Solo · Team · Enterprise" },
   { href: "/enterprise/docs", label: "Enterprise Docs" },

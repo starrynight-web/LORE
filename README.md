@@ -11,7 +11,8 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License" /></a>
-  <img src="https://img.shields.io/badge/MCP-stdio-5f52c4.svg" alt="MCP" />
+  <img src="https://img.shields.io/badge/solo-CLI--first-5f52c4.svg" alt="Solo CLI-first" />
+  <img src="https://img.shields.io/badge/MCP-enterprise-5f52c4.svg" alt="Enterprise MCP" />
   <img src="https://img.shields.io/badge/solo-built-2ea44f.svg" alt="Solo built" />
   <img src="https://img.shields.io/badge/enterprise-built-2ea44f.svg" alt="Enterprise built" />
   <img src="https://img.shields.io/badge/Congress-2026-c8eb5e.svg" alt="AI Builders Congress 2026" />
@@ -47,31 +48,31 @@
 
 ## Platform tiers
 
-| Tier | Branch / status | Audience | Architecture & storage | MCP server | Capabilities |
+| Tier | Branch / status | Audience | Architecture & storage | Agent interface | Capabilities |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Lore Solo** | [`solo`](https://github.com/starrynight-web/LORE/tree/solo) · **Built** | Individual developers & coding agents | Python 3.12 (`uvx`), local `.lore/` Markdown/OKF, OS persona library, Next.js setup dashboard, optional Graphify map | `lore-solo` | Persona-routed skills, draft-vs-approved governance, SkillSpector scan, decision receipts, auto-connect to IDEs |
+| **Lore Solo** | [`solo`](https://github.com/starrynight-web/LORE/tree/solo) · **Built (`v1.0.1`)** | Individual developers & coding agents | Python 3.12 (`uvx`), local `.lore/` Markdown/OKF, OS persona library, Next.js full-screen setup wizard, optional Graphify map | 100% CLI-first (`lore-solo` + `SKILL.md` + standing rules) | Persona-routed skills & conventions, draft-vs-approved governance, SkillSpector scan, decision receipts, auto-connect to IDEs |
 | **Lore Team** | **Event Day showcase** *(in progress)* | Engineering teams & reviewers | Shared `.lore/` conventions + Git commit / PR comment adapter (`git_derived` drafts) + team activity feed | — | Collaborative conflict review, shared conventions, PR-derived rule/decision drafts — showcasing on Event Day |
-| **LORE Enterprise** | [`enterprise`](https://github.com/starrynight-web/LORE/tree/enterprise) · **Built** | Enterprises & regulated engineering orgs | Django 4.2 + DRF, Next.js 16 + React 19, Qdrant Hybrid RRF + Bounded GraphRAG, PostgreSQL 16, Redis + Celery, MinIO | `lore-enterprise-mcp` | 9-layer fail-closed governance, 7-rank authority ladder, `as_of` temporal queries, dual-stream OCR + Bengali font repair, 11 MCP tools, audit lineage & RBAC |
+| **LORE Enterprise** | [`enterprise`](https://github.com/starrynight-web/LORE/tree/enterprise) · **Built** | Enterprises & regulated engineering orgs | Django 4.2 + DRF, Next.js 16 + React 19, Qdrant Hybrid RRF + Bounded GraphRAG, PostgreSQL 16, Redis + Celery, MinIO | `lore-enterprise-mcp` (stdio MCP) | 9-layer fail-closed governance, 7-rank authority ladder, `as_of` temporal queries, dual-stream OCR + Bengali font repair, 11 MCP tools, audit lineage & RBAC |
 
 ---
 
 ## 1. Lore Solo (`solo` branch)
 
-**Lore Solo** fixes skill overload for one developer's coding agent. Collect skills, file them under personas, connect Lore's MCP server to your IDE, and standing rules tell the agent to call Lore unprompted. Lore returns task-fit skill summaries and files to open — not the entire skill binder — and asks for a short receipt. The product promise is **better-guided work**, not guaranteed token savings.
+**Lore Solo** (`v1.0.1`) fixes skill overload for one developer's coding agent — **100% CLI-first (MCP removed)**. Collect skills, file them under personas, add team conventions, and wire Lore into your editors with `lore-solo connect`. Always-on standing rules and `SKILL.md` tell the agent to call `lore-solo context` over the shell unprompted, returning task-fit skill summaries, active conventions, and a `decision_id` for receipt logging. The product promise is **better-guided work**, not guaranteed token savings.
 
 ### Capabilities
 
-- **Project-as-database (`.lore/`)** — Personas and skills as plain Markdown/YAML under `.lore/`, plus an OS-level shared persona library.
-- **Setup dashboard (`lore-solo setup`)** — Local Next.js UI with onboarding, persona/skill manager, codebase map viewer, decision replay, and token telemetry.
+- **Project-as-database (`.lore/`)** — Personas, skills, and conventions as plain Markdown/YAML under `.lore/`, plus an OS-level shared persona library.
+- **Full-screen setup wizard (`lore-solo setup`)** — Local Next.js UI with continuous 5-step onboarding (lavender + sage horizon gradient), responsive drawer UI, persona/skill/convention managers, codebase map viewer, decision replay, and token telemetry.
 - **Graphify codebase map (`lore-solo map`)** — Optional `tree-sitter` binary-wheel map (`graphify-out/`) with no C/C++ toolchain required.
-- **Coding MCP surface (`lore-solo`)** — `get_context`, `get_skill`, `map_codebase`, `check_applied`, `log_decision` (admin tools behind `lore-solo mcp --full`).
-- **Containers** — Optional Docker `mcp` and `full` targets with strict `/workspace` and `/library` bind mounts.
+- **100% CLI-first agent surface (`lore-solo`)** — `context`, `skill get`, `convention`, `map`, `decision log`, `govern`, and `stats` driven by standing rules (`AGENTS.md`, `.cursor/rules/lore.mdc`, `.agents/rules/lore.md`, `CLAUDE.md`, `copilot-instructions.md`) and `SKILL.md`.
+- **Containers** — Optional Docker `core` and `full` targets with strict `/workspace` and `/library` bind mounts.
 
 ### Quick start
 
 ```bash
-uvx --managed-python --python 3.12 --no-build lore-solo==0.2.8 doctor
-uvx --managed-python --python 3.12 --no-build lore-solo==0.2.8 install
+uvx --managed-python --python 3.12 --no-build lore-solo==1.0.1 doctor
+uvx --managed-python --python 3.12 --no-build lore-solo==1.0.1 install
 lore-solo setup
 lore-solo connect
 ```
@@ -116,9 +117,9 @@ Full API, MCP, testing, and disaster-recovery docs: [`enterprise` branch README]
 
 ## Connecting your IDE
 
-Both `lore-solo` and `lore-enterprise-mcp` speak standard MCP over stdio and support **Cursor**, **VS Code**, **Google Antigravity**, **Claude Desktop / Claude Code**, **OpenAI Codex**, **Devin**, **JetBrains**, and **Zed**.
+**Lore Solo (`v1.0.1`)** is 100% CLI-first: `lore-solo connect` installs standing rules and `SKILL.md` for **Cursor**, **VS Code**, **Google Antigravity**, **Claude Code**, **OpenAI Codex**, **Devin**, and more — no MCP server configuration required.
 
-> Always register distinct MCP server names (`lore-solo` vs `lore-enterprise-mcp`) so IDE schema caches never collide. Do not use the deprecated `lore` key.
+**LORE Enterprise** speaks standard MCP over stdio (`lore-enterprise-mcp`) across **Cursor**, **VS Code**, **Google Antigravity**, **Claude Desktop / Claude Code**, **OpenAI Codex**, **Devin**, **JetBrains**, and **Zed**.
 
 See [docs/ide/README.md](docs/ide/README.md) for client setup guides and compatibility status.
 

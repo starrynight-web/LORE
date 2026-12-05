@@ -4,33 +4,34 @@ import Link from "next/link"
 import { DocShell } from "@/components/doc-shell"
 
 export const metadata: Metadata = {
-  title: "IDE MCP Setup — LORE",
-  description: "Connect Lore Solo or LORE Enterprise to Cursor, VS Code, Claude, JetBrains, Zed, and more.",
+  title: "IDE & Agent Setup — LORE",
+  description: "Connect Lore Solo (100% CLI-first) or LORE Enterprise (stdio MCP) to Cursor, VS Code, Claude, Antigravity, Codex, and more.",
 }
 
 export default function IdeMcpPage() {
   return (
     <DocShell
       eyebrow="Documentation"
-      title="IDE MCP Setup"
-      description="Lore runs as a local MCP server over stdio. Always register distinct server keys so IDE schema caches never collide: lore-solo vs lore-enterprise-mcp."
+      title="IDE & Agent Setup"
+      description="Lore Solo v1.0.1 is 100% CLI-first (standing rules + SKILL.md). LORE Enterprise runs as a local MCP server over stdio (lore-enterprise-mcp)."
       githubHref="https://github.com/starrynight-web/LORE/blob/main/docs/ide/README.md"
     >
       <div className="doc-meta">
-        <span className="icon-box lime">stdio</span>
-        <span className="icon-box">9+ IDEs</span>
-        <span className="icon-box lime">Distinct keys</span>
+        <span className="icon-box lime">CLI-first (Solo)</span>
+        <span className="icon-box">stdio MCP (Enterprise)</span>
+        <span className="icon-box lime">9+ IDEs</span>
       </div>
-      <h2>Lore Solo</h2>
+      <h2>Lore Solo (100% CLI-First)</h2>
       <ul>
         <li>
-          Install: <code>uvx --managed-python --python 3.12 --no-build lore-solo==0.2.9 install</code>
+          Install: <code>uvx --managed-python --python 3.12 --no-build lore-solo==1.0.1 install</code>
         </li>
         <li>
-          Auto-connect: <code>lore-solo connect</code>
+          Auto-connect: <code>lore-solo connect</code> (installs always-on standing rules &amp; <code>SKILL.md</code> — no MCP server needed)
         </li>
         <li>
-          Manual key: <code>lore-solo</code> → <code>uvx lore-solo mcp</code>
+          Agent flow: <code>lore-solo context &quot;&lt;task&gt;&quot; --json</code> → <code>lore-solo skill get &lt;id&gt; --json</code> →{" "}
+          <code>lore-solo decision log &lt;decision_id&gt; &quot;&lt;outcome&gt;&quot; --json</code>
         </li>
       </ul>
       <h2>LORE Enterprise</h2>

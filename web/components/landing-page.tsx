@@ -13,12 +13,15 @@ import { cn } from "@/lib/utils"
 
 const CODE_SNIPPETS = {
   solo: `# 1. Verify toolchain & install Lore Solo (Python 3.12 binary wheels)
-uvx --managed-python --python 3.12 --no-build lore-solo==0.2.9 doctor
-uvx --managed-python --python 3.12 --no-build lore-solo==0.2.9 install
+uvx --managed-python --python 3.12 --no-build lore-solo==1.0.1 doctor
+uvx --managed-python --python 3.12 --no-build lore-solo==1.0.1 install
 
-# 2. Launch the local Bento setup dashboard & auto-connect your IDEs
+# 2. Launch the full-screen setup wizard & auto-connect your IDEs
 lore-solo setup
-lore-solo connect`,
+lore-solo connect
+
+# 3. Agents call the CLI directly via standing rules + SKILL.md
+lore-solo context "Add input validation to signup" --json`,
   enterprise: `# Option A — Windows one-click launcher
 # From the enterprise checkout:
 Launch_LORE.bat
@@ -36,16 +39,18 @@ type CodeTab = keyof typeof CODE_SNIPPETS
 
 const PROOF = {
   solo: {
-    title: "Persona-Routed Skill Summaries",
-    desc: "Instead of flooding the context window with an entire skill binder, lore-solo returns task-fit summaries and files to open, then logs a receipt via check_applied and log_decision.",
-    chips: ["lore-solo", ".lore/ OKF", "Graphify Map"],
+    title: "CLI-First Persona & Skill Routing",
+    desc: "Instead of flooding the context window with MCP schemas or full skill binders, lore-solo context returns task-fit summaries, active conventions, and a decision_id over the shell, then logs a receipt via lore-solo decision log.",
+    chips: ["lore-solo v1.0.1", "CLI-first + SKILL.md", ".lore/ OKF"],
     json: `{
-  "schema": "lore.result/1",
-  "server": "lore-solo",
-  "decision_id": "dec-0042",
-  "persona": "frontend-architect",
-  "skills_served": ["bento-glass-tokens", "a11y-focus-ring"],
-  "receipt_required": true
+  "ok": true,
+  "schema": "lore.agent/1",
+  "data": {
+    "decision_id": "dec-0042",
+    "persona": "frontend-architect",
+    "skills": ["bento-glass-tokens", "a11y-focus-ring"],
+    "conventions": ["no-inline-secrets"]
+  }
 }`,
   },
   gov: {
@@ -108,12 +113,13 @@ const WORKFLOW = [
   },
   {
     num: "03 · SERVE TYPED VERDICTS",
-    title: "MCP Context + Immutable Receipts",
-    desc: "Deliver ≤800-token cited results over stdio MCP and persist DecisionRecord + AuditEvent entries with end-to-end trace_id lineage.",
+    title: "CLI / MCP Context + Immutable Receipts",
+    desc: "Deliver task-fit context via CLI (Solo) or ≤800-token stdio MCP (Enterprise) and persist DecisionRecord + AuditEvent entries.",
     body: (
       <>
-        <strong>Typed MCP envelopes:</strong> Agents receive task-fit context with citations, then confirm with
-        check_applied / log_decision so every serve leaves an auditable receipt.
+        <strong>Typed envelopes:</strong> Solo agents call <code>lore-solo context</code> &amp;{" "}
+        <code>decision log</code> over the shell; Enterprise agents receive <code>lore.result/2</code> over MCP with
+        end-to-end <code>trace_id</code> lineage.
       </>
     ),
     footer: "DecisionRecord + AuditEvent written with shared trace_id.",
@@ -134,14 +140,14 @@ const TIERS = {
       {
         badge: "02",
         sage: true,
-        title: "Graphify Codebase Map",
-        desc: "Optional tree-sitter binary-wheel codebase map (graphify-out/) with interactive viewer in the local setup dashboard.",
+        title: "Full-Screen Setup Wizard",
+        desc: "Continuous 5-step onboarding with lavender + sage horizon gradient, responsive drawer UI, and optional Graphify codebase map.",
       },
       {
         badge: "03",
         sage: true,
-        title: "5 Coding MCP Tools",
-        desc: "get_context, get_skill, map_codebase, check_applied, and log_decision — focused on better-guided work.",
+        title: "100% CLI-First + Agent Skill",
+        desc: "MCP removed: lore-solo connect installs standing rules and SKILL.md so agents call context, skill, convention, map, and decision log.",
       },
     ],
   },
@@ -331,8 +337,9 @@ export function LandingPage() {
             Your AI, grounded.
           </h1>
           <p className="hero-sub">
-            Governed knowledge &amp; Model Context Protocol (MCP) infrastructure for coding agents and enterprise
-            teams. Return task-fit skills, deterministic verdicts, and traceable receipts — never blind RAG dumps.
+            Governed knowledge infrastructure for coding agents and enterprise teams — 100% CLI-first for solo
+            developers, stdio MCP &amp; 9-layer governance for enterprises. Return task-fit skills, deterministic
+            verdicts, and traceable receipts.
           </p>
           <div className="hero-ctas">
             <HashLink href="/#quickstart" className="btn btn-lavender">
@@ -377,7 +384,9 @@ export function LandingPage() {
         </Reveal>
 
         <Reveal className="ecosystem-band container" delay={80}>
-          <p className="ecosystem-sub">Works across 9+ AI coding harnesses with distinct server keys</p>
+          <p className="ecosystem-sub">
+            Works across 9+ AI coding harnesses via standing rules + SKILL.md (Solo) or stdio MCP (Enterprise)
+          </p>
           <div className="ide-strip">
             {IDES.map((ide) => (
               <span key={ide.name} className="ide-chip">
@@ -395,8 +404,8 @@ export function LandingPage() {
                 Built for <span className="mono">&lt;developers&gt;</span> who want proof, not promises
               </h2>
               <p>
-                Lore never settles human contradictions on its own. Every MCP call returns a typed verdict, cited rule
-                IDs, and an auditable decision record.
+                Lore never settles human contradictions on its own. Every CLI or MCP call returns a typed verdict, cited
+                rule IDs, and an auditable decision record.
               </p>
             </div>
 

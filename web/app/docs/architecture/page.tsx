@@ -21,11 +21,11 @@ export default function ArchitecturePage() {
         <span className="icon-box lime">GraphRAG</span>
         <span className="icon-box">Governance</span>
       </div>
-      <h2>As built (2026-11-20)</h2>
+      <h2>As built (2026-12-05)</h2>
       <ul>
         <li>
-          <strong>Solo:</strong> Python 3.12 CLI/MCP, Next.js setup dashboard, .lore/ Markdown OKF, optional Graphify
-          map
+          <strong>Solo:</strong> Python 3.12 CLI-first (v1.0.1, MCP removed), Next.js full-screen setup wizard, .lore/
+          Markdown OKF, optional Graphify map
         </li>
         <li>
           <strong>Enterprise:</strong> Django 4.2 + Next.js 16, Qdrant hybrid RRF, bounded GraphRAG, Celery/Redis,

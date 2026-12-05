@@ -1,29 +1,25 @@
 # Connecting Lore to your IDE
 
-Lore runs as a local MCP server over stdio: the IDE starts the Lore server process and talks to it over stdin/stdout.
+- **Lore Solo (`solo` branch, `v1.0.1`):** 100% CLI-first (MCP removed). `lore-solo connect` installs always-on standing rules and the `lore-solo` Agent Skill (`SKILL.md`) so agents call `lore-solo context` directly over the shell.
+- **LORE Enterprise (`enterprise` branch):** Runs as a local MCP server over stdio (`lore-enterprise-mcp`).
 
-> **Important compatibility rule:** Always register distinct MCP server keys (**`lore-solo`** vs **`lore-enterprise-mcp`**) so IDE schema caches never collide. The earlier Go `lore` binary on `dev` is deprecated.
+> **Important compatibility rule:** For Enterprise, register **`lore-enterprise-mcp`** (do not use the deprecated `lore` Go binary key on `dev`).
 
-## Option 1: Lore Solo (`solo` branch)
+## Option 1: Lore Solo (`solo` branch — 100% CLI-First)
 
 1. Install with `uv`:
    ```bash
-   uvx --managed-python --python 3.12 --no-build lore-solo==0.2.8 install
+   uvx --managed-python --python 3.12 --no-build lore-solo==1.0.1 install
    ```
-2. Run auto-connect to register installed IDEs and standing rules:
+2. Run auto-connect to install standing rules and `SKILL.md` for your project and installed editors:
    ```bash
    lore-solo connect
    ```
-3. Or add `.cursor/mcp.json` / `.mcp.json` manually:
-   ```json
-   {
-     "mcpServers": {
-       "lore-solo": {
-         "command": "uvx",
-         "args": ["lore-solo", "mcp"]
-       }
-     }
-   }
+3. Agents then invoke the CLI directly:
+   ```bash
+   lore-solo context "<task description>" --json
+   lore-solo skill get <id> --json
+   lore-solo decision log <decision_id> "<one-line outcome>" --rule-id <id> --json
    ```
 
 ## Option 2: LORE Enterprise (`enterprise` branch)

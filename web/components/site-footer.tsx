@@ -10,7 +10,7 @@ const FOOTER = {
     { href: "/enterprise/docs", label: "Enterprise Docs & YC Pitch Deck" },
     { href: "/docs/overview", label: "Platform Overview" },
     { href: "/docs/architecture", label: "Architecture Spec" },
-    { href: "/docs/ide-mcp", label: "IDE MCP Setup" },
+    { href: "/docs/ide-mcp", label: "IDE & Agent Setup" },
   ],
   congress: [
     { href: "/congress/charter", label: "Project Charter" },

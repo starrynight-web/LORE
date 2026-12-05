@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Snapshot date | 2026-11-20 |
+| Snapshot date | 2026-12-05 |
 | Based on | `README.md`, [`PROJECT_CHARTER.md`](PROJECT_CHARTER.md) v1.0, [`LORE_ARCHITECTURE.md`](LORE_ARCHITECTURE.md) v2.0, [`PROJECT_REQUIREMENTS.md`](PROJECT_REQUIREMENTS.md) v1.0, [`docs/ide/`](ide/README.md), and the active [`solo`](https://github.com/starrynight-web/LORE/tree/solo) and [`enterprise`](https://github.com/starrynight-web/LORE/tree/enterprise) implementations |
 | Status legend used below | **Built** = works in `solo` or `enterprise` today · **Showcase** = Team slice planned for Event Day · **Historical** = earlier Go-era design reference |
 
@@ -27,7 +27,7 @@ Lore never settles a contradiction between rules on its own. It surfaces the con
 ```mermaid
 flowchart LR
   dev["Developer / Team"] -->|asks for a change| agent["AI agent in the IDE<br/>Cursor, VS Code, Antigravity, Claude"]
-  agent -->|"MCP: lore-solo"| solo["Lore Solo (solo branch)<br/>.lore/ OKF + Graphify map"]
+  agent -->|"CLI: lore-solo (rules + SKILL.md)"| solo["Lore Solo (solo branch)<br/>.lore/ OKF + Graphify map"]
   agent -->|"MCP: lore-enterprise-mcp"| ent["LORE Enterprise (enterprise branch)<br/>9-layer governance + Qdrant + GraphRAG"]
   solo -->|"skill summaries + decision receipt"| agent
   ent -->|"verdict + directive + trace_id citations"| agent
@@ -39,9 +39,9 @@ flowchart LR
 | Aspect | Lore Solo (`solo` branch) | Lore Team (Event Day Showcase) | LORE Enterprise (`enterprise` branch) |
 | --- | --- | --- | --- |
 | Status | **Built** | **In progress — Event Day Showcase** | **Built** |
-| Product type | Python 3.12 CLI (`lore-solo`), MCP server, Next.js setup site | Git/PR adapter + team activity feed | Django 4.2 + DRF, Next.js 16 console, Qdrant, Celery, MCP server (`lore-enterprise-mcp`) |
+| Product type | Python 3.12 CLI-first (`lore-solo` v1.0.1, MCP removed), Next.js full-screen setup wizard | Git/PR adapter + team activity feed | Django 4.2 + DRF, Next.js 16 console, Qdrant, Celery, MCP server (`lore-enterprise-mcp`) |
 | Source of truth | `.lore/` Markdown/OKF + OS persona library + optional Graphify map | Shared `.lore/` + `git_derived` drafts | PostgreSQL + Qdrant Hybrid RRF + Bounded 2-Hop GraphRAG + MinIO |
-| Output contract | `lore.result/1` JSON envelope + decision receipts | Shared conflict & decision records | `lore.result/2` canonical contract + immutable `DecisionRecord` & `AuditEvent` |
+| Output contract | `lore.agent/1` / `lore.result/1` JSON envelope + decision receipts | Shared conflict & decision records | `lore.result/2` canonical contract + immutable `DecisionRecord` & `AuditEvent` |
 | Who decides conflicts | Always a person; drafts stay unapproved until promoted | Team reviewers | Human-in-the-loop Review Queue + 7-rank authority ladder |
 
 ### Shared vocabulary
