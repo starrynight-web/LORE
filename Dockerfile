@@ -1,13 +1,13 @@
 # Lore Solo container images.
 #
-#   mcp  — the stdio MCP server: installed wheel + map dependencies under the
+#   core — the CLI runtime: installed wheel + map dependencies under the
 #          packaged constraints. No Node, no npm, no compilers, no source.
 #   full — the same runtime plus Node 22 and the prebuilt setup site; can run
-#          `setup`, `map`, or `mcp` inside the container.
+#          `setup`, `map`, or CLI commands inside the container.
 #
 # No official image is published; build local versioned tags explicitly:
-#   docker build --target mcp  -t lore-solo:0.2.9-mcp .
-#   docker build --target full -t lore-solo:0.2.9-full .
+#   docker build --target core -t lore-solo:1.0.0-core .
+#   docker build --target full -t lore-solo:1.0.0-full .
 #
 # A default build always compiles the wheel and the frontend from this
 # checkout's source and ignores anything under dist/.
@@ -62,7 +62,7 @@ RUN set -e; \
 
 FROM ${NODE_IMAGE} AS node
 
-FROM ${PYTHON_IMAGE} AS mcp
+FROM ${PYTHON_IMAGE} AS core
 COPY --from=wheels /wheels /tmp/wheels
 RUN set -e; \
     wheel=$(ls /tmp/wheels/lore_solo-*.whl | head -n 1); \
@@ -80,9 +80,9 @@ ENV HOME=/tmp/lore-home \
 USER 1000:1000
 WORKDIR /workspace
 ENTRYPOINT ["lore-solo"]
-CMD ["mcp"]
+CMD ["help"]
 
-FROM mcp AS full
+FROM core AS full
 USER root
 RUN apt-get update && \
     apt-get install -y --no-install-recommends libstdc++6 ca-certificates && \

@@ -5,7 +5,6 @@ import { toast } from "sonner"
 
 import { ErrorAlert } from "@/components/error-alert"
 import { PageHero } from "@/components/page-hero"
-import { Shell } from "@/components/Shell"
 import { api } from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -13,7 +12,11 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 
-type Install = { command: string; prompt: string }
+type Install = {
+  command: string
+  prompt: string
+  agent_skill?: boolean
+}
 
 export default function ConnectPage() {
   const [install, setInstall] = useState<Install | null>(null)
@@ -28,6 +31,9 @@ export default function ConnectPage() {
       .catch((exc: Error) => setError(exc.message))
   }, [])
 
+  const command = install?.command || "uvx lore-solo connect"
+  const prompt = install?.prompt || ""
+
   async function copy(text: string, label: string) {
     await navigator.clipboard.writeText(text)
     toast.success(label)
@@ -37,13 +43,17 @@ export default function ConnectPage() {
     setError("")
     setBusy(true)
     try {
-      const res = await api<{ written?: string[] }>("/api/connect/agents", { method: "POST" })
+      const res = await api<{ written?: string[] }>("/api/connect/agents", {
+        method: "POST",
+        body: JSON.stringify({}),
+      })
       const written = res.written ?? []
       setConnected(written)
+      setInstall((prev) => (prev ? { ...prev, agent_skill: true } : prev))
       if (written.length > 0) {
         toast.success(`Connected ${written.length} editor config(s).`)
       } else {
-        toast.info("No local editors detected automatically; use the command or project config below.")
+        toast.info("No editors detected automatically; use the command or project config below.")
       }
     } catch (exc) {
       setError(exc instanceof Error ? exc.message : "Could not connect editors.")
@@ -54,17 +64,28 @@ export default function ConnectPage() {
 
   async function writeConfig() {
     setError("")
-    const data = await api<Record<string, unknown>>("/api/connect", { method: "POST" })
-    setConfig(JSON.stringify(data, null, 2))
-    toast.success("Project MCP config written.")
+    setBusy(true)
+    try {
+      const data = await api<{ written?: string[] } & Record<string, unknown>>("/api/connect", {
+        method: "POST",
+        body: JSON.stringify({}),
+      })
+      setConfig(JSON.stringify(data, null, 2))
+      setInstall((prev) => (prev ? { ...prev, agent_skill: true } : prev))
+      toast.success("Project CLI standing files written.")
+    } catch (exc) {
+      setError(exc instanceof Error ? exc.message : "Could not write project configs.")
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
-    <Shell>
+    <>
       <ErrorAlert message={error} />
       <PageHero
         title="Connect"
-        subtitle="Register Lore MCP with your local coding editors."
+        subtitle="Wire Lore CLI standing instructions and Agent Skills into your coding editors."
         action={
           <Button type="button" disabled={busy} onClick={() => void connectEditors()}>
             {busy ? "Connecting…" : "Connect installed editors"}
@@ -78,29 +99,48 @@ export default function ConnectPage() {
             : "No editors auto-detected. Use the universal command or project config below."}
         </p>
       ) : null}
+
       <div className="grid grid-cols-1 gap-4 @3xl/main:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle><h2>Prompt for your agent</h2></CardTitle>
-            <CardDescription>It registers Lore with the editors already installed. Restart the editor after that.</CardDescription>
+            <CardTitle>
+              <h2>Prompt for your agent</h2>
+            </CardTitle>
+            <CardDescription>
+              Installs always-on standing rules and the Lore Agent Skill so agents call{" "}
+              <code className="font-mono text-[11px]">lore-solo context</code> on every coding task.
+            </CardDescription>
           </CardHeader>
           <CardContent>
             {install ? (
               <FieldGroup>
                 <Field>
                   <FieldLabel htmlFor="agent-prompt">Prompt</FieldLabel>
-                  <Textarea id="agent-prompt" readOnly rows={8} value={install.prompt} />
-                  <Button type="button" variant="outline" onClick={() => copy(install.prompt, "Prompt copied.").catch((exc: Error) => setError(exc.message))}>
+                  <Textarea id="agent-prompt" readOnly rows={7} value={prompt} />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => copy(prompt, "Prompt copied.").catch((exc: Error) => setError(exc.message))}
+                  >
                     Copy prompt
                   </Button>
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="agent-command">Command</FieldLabel>
-                  <Input id="agent-command" readOnly value={install.command} className="font-mono" />
-                  <Button type="button" variant="outline" onClick={() => copy(install.command, "Command copied.").catch((exc: Error) => setError(exc.message))}>
+                  <Input id="agent-command" readOnly value={command} className="font-mono" />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => copy(command, "Command copied.").catch((exc: Error) => setError(exc.message))}
+                  >
                     Copy command
                   </Button>
                 </Field>
+                <FieldDescription>
+                  {install.agent_skill
+                    ? "Agent Skill is present in this project."
+                    : "Connecting writes the Lore Agent Skill and standing instructions."}
+                </FieldDescription>
               </FieldGroup>
             ) : (
               <p className="text-sm text-muted-foreground">Loading the install command…</p>
@@ -109,17 +149,27 @@ export default function ConnectPage() {
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle><h2>One project only</h2></CardTitle>
+            <CardTitle>
+              <h2>One project only</h2>
+            </CardTitle>
             <CardDescription>
-              Write project-local MCP configs (.mcp.json, .cursor/mcp.json, .vscode/mcp.json) in this folder. Use this when an agent cannot run the command.
+              Write project-local standing instructions and the Lore Agent Skill directly into this workspace.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <FieldDescription>
-              Works as a universal fallback across Claude Code, Cursor, VS Code, Antigravity, and other MCP-compatible editors.
+              Writes <code className="font-mono text-[11px]">AGENTS.md</code>,{" "}
+              <code className="font-mono text-[11px]">.agents/rules/lore.md</code>,{" "}
+              <code className="font-mono text-[11px]">.github/copilot-instructions.md</code> (when VS Code is present), and{" "}
+              <code className="font-mono text-[11px]">.agents/skills/lore-solo/SKILL.md</code>.
             </FieldDescription>
-            <Button type="button" variant="outline" onClick={() => writeConfig().catch((exc: Error) => setError(exc.message))}>
-              Write project MCP configs
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => writeConfig().catch((exc: Error) => setError(exc.message))}
+            >
+              Write project CLI files
             </Button>
             {config ? (
               <>
@@ -132,6 +182,6 @@ export default function ConnectPage() {
           </CardContent>
         </Card>
       </div>
-    </Shell>
+    </>
   )
 }

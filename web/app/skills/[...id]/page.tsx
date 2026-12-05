@@ -7,7 +7,6 @@ import { toast } from "sonner"
 
 import { ErrorAlert } from "@/components/error-alert"
 import { GovernanceBadges } from "@/components/governance-badges"
-import { Shell } from "@/components/Shell"
 import { api, ApiError, type GovernanceFinding, type Skill } from "@/lib/api"
 import { personaHref } from "@/lib/routes"
 import { Badge } from "@/components/ui/badge"
@@ -21,11 +20,14 @@ export default function SkillPage() {
   const params = useParams<{ id: string[] }>()
   const router = useRouter()
   const id = (params.id ?? []).map((part) => decodeURIComponent(part)).join("/")
-  const encoded = (params.id ?? []).map((part) => encodeURIComponent(part)).join("/")
+  const encoded = (params.id ?? []).map((part) => encodeURIComponent(decodeURIComponent(part))).join("/")
   const [skill, setSkill] = useState<Skill | null>(null)
   const [title, setTitle] = useState("")
   const [summary, setSummary] = useState("")
   const [body, setBody] = useState("")
+  const [tags, setTags] = useState("")
+  const [technologies, setTechnologies] = useState("")
+  const [useCases, setUseCases] = useState("")
   const [error, setError] = useState("")
   const [blockFindings, setBlockFindings] = useState<GovernanceFinding[]>([])
   const [acceptNote, setAcceptNote] = useState("")
@@ -37,6 +39,9 @@ export default function SkillPage() {
         setTitle(row.title)
         setSummary(row.summary)
         setBody(row.body)
+        setTags((row.tags || []).join(", "))
+        setTechnologies((row.technologies || []).join(", "))
+        setUseCases((row.use_cases || []).join(", "))
       })
       .catch((exc: Error) => setError(exc.message))
   }
@@ -50,10 +55,31 @@ export default function SkillPage() {
     setError("")
     await api(`/api/skills/${encoded}`, {
       method: "POST",
-      body: JSON.stringify({ title, summary, body }),
+      body: JSON.stringify({
+        title,
+        summary,
+        body,
+        tags,
+        technologies,
+        use_cases: useCases,
+      }),
     })
     toast.success("Skill updated.")
     reload()
+  }
+
+  async function exportAgentskill() {
+    setError("")
+    const folder = await api<{ path: string }>("/api/pick-folder", {
+      method: "POST",
+      body: JSON.stringify({ title: "Choose an export folder" }),
+    })
+    if (!folder.path) return
+    const res = await api<{ folder: string }>("/api/skills/agentskills/export", {
+      method: "POST",
+      body: JSON.stringify({ skill_id: id, path: folder.path }),
+    })
+    toast.success(`Exported to ${res.folder}`)
   }
 
   async function approve(acceptRisk = false) {
@@ -86,7 +112,7 @@ export default function SkillPage() {
   }
 
   return (
-    <Shell>
+    <>
       <ErrorAlert message={error} />
       {skill ? (
         <Card>
@@ -139,6 +165,28 @@ export default function SkillPage() {
                   <p className="text-xs text-muted-foreground">A short line the coding agent sees when it asks about this skill.</p>
                 </Field>
                 <Field>
+                  <FieldLabel htmlFor="technologies">Technologies</FieldLabel>
+                  <Input
+                    id="technologies"
+                    value={technologies}
+                    onChange={(event) => setTechnologies(event.target.value)}
+                    placeholder="typescript, django"
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="use-cases">Use cases</FieldLabel>
+                  <Input
+                    id="use-cases"
+                    value={useCases}
+                    onChange={(event) => setUseCases(event.target.value)}
+                    placeholder="api-validation, migrations"
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="tags">Tags</FieldLabel>
+                  <Input id="tags" value={tags} onChange={(event) => setTags(event.target.value)} placeholder="review, testing" />
+                </Field>
+                <Field>
                   <FieldLabel htmlFor="body">Steps</FieldLabel>
                   <Textarea id="body" rows={12} value={body} onChange={(event) => setBody(event.target.value)} />
                 </Field>
@@ -149,6 +197,9 @@ export default function SkillPage() {
                       Approve skill
                     </Button>
                   ) : null}
+                  <Button type="button" variant="secondary" onClick={() => exportAgentskill().catch((exc: Error) => setError(exc.message))}>
+                    Export agentskills.io
+                  </Button>
                   <Button type="button" variant="destructive" onClick={() => remove().catch((exc: Error) => setError(exc.message))}>
                     Delete skill
                   </Button>
@@ -160,6 +211,6 @@ export default function SkillPage() {
       ) : (
         <p className="text-sm text-muted-foreground">Loading skill…</p>
       )}
-    </Shell>
+    </>
   )
 }

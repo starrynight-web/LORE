@@ -8,7 +8,6 @@ import { ArrowLeftIcon, CheckIcon, RefreshCwIcon, Trash2Icon } from "lucide-reac
 import { toast } from "sonner"
 
 import { ErrorAlert } from "@/components/error-alert"
-import { Shell } from "@/components/Shell"
 import { api, type Codebase } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -98,7 +97,7 @@ export default function CodebaseDetailPage() {
   const running = row?.map.state === "running"
 
   return (
-    <Shell>
+    <>
       <ErrorAlert message={error} />
       {row ? (
         <>
@@ -143,6 +142,34 @@ export default function CodebaseDetailPage() {
               >
                 <RefreshCwIcon className={cn("size-3.5", running && "animate-spin")} />
                 {ready ? "Update map" : running ? "Mapping…" : "Map codebase"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() =>
+                  api(`/api/codebases/${encodeURIComponent(id)}`, {
+                    method: "POST",
+                    body: JSON.stringify({ install_hook: true }),
+                  })
+                    .then(() => toast.success("Map git hooks installed."))
+                    .catch((exc: Error) => setError(exc.message))
+                }
+              >
+                Install refresh hooks
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() =>
+                  api(`/api/codebases/${encodeURIComponent(id)}`, {
+                    method: "POST",
+                    body: JSON.stringify({ uninstall_hook: true }),
+                  })
+                    .then(() => toast.success("Map git hooks removed."))
+                    .catch((exc: Error) => setError(exc.message))
+                }
+              >
+                Remove hooks
               </Button>
               <button
                 type="button"
@@ -253,6 +280,6 @@ export default function CodebaseDetailPage() {
       ) : (
         <Card className="p-6 text-sm text-muted-foreground">Loading codebase…</Card>
       )}
-    </Shell>
+    </>
   )
 }

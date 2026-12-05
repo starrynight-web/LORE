@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import sys
-from pathlib import Path
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -46,13 +45,22 @@ def main(argv: list[str] | None = None) -> int:
         from lore.container_cmd import run as run_container
 
         return run_container(rest)
-    if command == "mcp":
-        from lore.mcp import run as run_mcp
-
-        run_mcp(rest)
-        return 0
     if command == "map":
-        return _run_map(rest)
+        from lore.map_cmd import run as run_map
+
+        return run_map(rest)
+    if command == "context":
+        from lore.context_cmd import run as run_context
+
+        return run_context(rest)
+    if command == "decision":
+        from lore.decision_cmd import run as run_decision
+
+        return run_decision(rest)
+    if command == "convention":
+        from lore.convention_cmd import run as run_convention
+
+        return run_convention(rest)
     if command == "doctor":
         from lore.doctor_cmd import run as run_doctor
 
@@ -78,22 +86,6 @@ def main(argv: list[str] | None = None) -> int:
     print_catalog()
     print(f"\nunknown command {command!r}", file=sys.stderr)
     return 2
-
-
-def _run_map(argv: list[str]) -> int:
-    from lore.core.paths import map_root
-    from lore.setup.graph_job import start_build, wait_for_build
-
-    start = Path(argv[0]) if argv else Path.cwd()
-    status = start_build(map_root(start), force=True)
-    status = wait_for_build(map_root(start), status)
-    state = str(status.get("state", "running"))
-    detail = str(status.get("detail") or status.get("reason") or "")
-    print(f"{state}: {detail}" if detail else state)
-    error = str(status.get("error") or "")
-    if error:
-        print(error, file=sys.stderr)
-    return 0 if state == "ready" else 1
 
 
 if __name__ == "__main__":

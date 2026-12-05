@@ -83,10 +83,10 @@ jobs:
         with:
           python-version: "3.12"
       - run: uv sync --frozen --extra dev
-      - run: docker build --target mcp -t lore-solo:ci-mcp .
+      - run: docker build --target core -t lore-solo:ci-core .
       - run: docker build --target full -t lore-solo:ci-full .
-      - name: Container Stdio Map And Setup
-        run: uv run --frozen python scripts/smoke_container.py --mcp-image lore-solo:ci-mcp --full-image lore-solo:ci-full --artifacts dist
+      - name: Container CLI Map And Setup
+        run: uv run --frozen python scripts/smoke_container.py --core-image lore-solo:ci-core --full-image lore-solo:ci-full --artifacts dist
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -577,3 +577,209 @@ def _fit_files(files: list[dict[str, str]], notes: list[str]) -> dict[str, Any]:
         "notes": notes,
         "budget": {"limit": LOCATE_TOKENS, "used": used},
     }
+
+
+def explain(project: Path, target: str) -> dict[str, Any]:
+    """Summarize a file or symbol and its immediate graph neighbors."""
+    notes: list[str] = []
+    data = _load(project)
+    if data is None:
+        notes.append(MAP_NOTE)
+        return {
+            "target": target,
+            "nodes": [],
+            "neighbors": [],
+            "notes": notes,
+            "advisory": True,
+            "stale": True,
+        }
+    needle = target.strip().lower()
+    nodes = [node for node in data.get("nodes", []) if isinstance(node, dict) and node.get("id")]
+    links = data.get("links", data.get("edges", []))
+    if not isinstance(links, list):
+        links = []
+    matched = [
+        node
+        for node in nodes
+        if needle
+        and (
+            needle in str(node.get("id") or "").lower()
+            or needle in str(node.get("label") or "").lower()
+            or needle in _source_path(node).lower()
+        )
+    ]
+    if not matched:
+        notes.append(f"No graph nodes matched {target!r}.")
+        return {
+            "target": target,
+            "nodes": [],
+            "neighbors": [],
+            "notes": notes,
+            "advisory": True,
+            "stale": map_is_stale(project),
+        }
+    focus = matched[:5]
+    focus_ids = {str(node["id"]) for node in focus}
+    by_id = {str(node["id"]): node for node in nodes}
+    neighbors: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for link in links:
+        if not isinstance(link, dict):
+            continue
+        source_id = str(link.get("source"))
+        target_id = str(link.get("target"))
+        if source_id not in focus_ids and target_id not in focus_ids:
+            continue
+        other_id = target_id if source_id in focus_ids else source_id
+        if other_id in focus_ids or other_id in seen:
+            continue
+        other = by_id.get(other_id)
+        if other is None:
+            continue
+        seen.add(other_id)
+        neighbors.append(
+            {
+                "id": other_id,
+                "label": str(other.get("label") or other_id),
+                "path": _source_path(other),
+                "relation": str(link.get("relation") or ""),
+            }
+        )
+        if len(neighbors) >= 12:
+            break
+    return {
+        "target": target,
+        "nodes": [
+            {
+                "id": str(node.get("id")),
+                "label": str(node.get("label") or ""),
+                "path": _source_path(node),
+                "kind": str(node.get("kind") or node.get("type") or ""),
+            }
+            for node in focus
+        ],
+        "neighbors": neighbors,
+        "notes": notes,
+        "advisory": True,
+        "stale": map_is_stale(project),
+    }
+
+
+def path_between(project: Path, source: str, target: str) -> dict[str, Any]:
+    """Find a short relation path between two files or labels in the graph."""
+    notes: list[str] = []
+    data = _load(project)
+    if data is None:
+        notes.append(MAP_NOTE)
+        return {
+            "source": source,
+            "target": target,
+            "path": [],
+            "notes": notes,
+            "advisory": True,
+            "stale": True,
+        }
+    nodes = [node for node in data.get("nodes", []) if isinstance(node, dict) and node.get("id")]
+    links = data.get("links", data.get("edges", []))
+    if not isinstance(links, list):
+        links = []
+    by_id = {str(node["id"]): node for node in nodes}
+
+    def _match_ids(query: str) -> set[str]:
+        needle = query.strip().lower()
+        hits: set[str] = set()
+        for node in nodes:
+            nid = str(node["id"])
+            if (
+                needle in nid.lower()
+                or needle in str(node.get("label") or "").lower()
+                or needle in _source_path(node).lower()
+            ):
+                hits.add(nid)
+        return hits
+
+    starts = _match_ids(source)
+    goals = _match_ids(target)
+    if not starts or not goals:
+        notes.append("Could not resolve both endpoints in the map.")
+        return {
+            "source": source,
+            "target": target,
+            "path": [],
+            "notes": notes,
+            "advisory": True,
+            "stale": map_is_stale(project),
+        }
+    adjacency: dict[str, list[tuple[str, str]]] = {}
+    for link in links:
+        if not isinstance(link, dict):
+            continue
+        a = str(link.get("source"))
+        b = str(link.get("target"))
+        relation = str(link.get("relation") or "")
+        adjacency.setdefault(a, []).append((b, relation))
+        adjacency.setdefault(b, []).append((a, relation))
+    parent: dict[str, tuple[str, str] | None] = {sid: None for sid in starts}
+    queue = list(starts)
+    found_end: str | None = None
+    while queue:
+        current = queue.pop(0)
+        if current in goals:
+            found_end = current
+            break
+        depth = 0
+        walk = current
+        while parent.get(walk) is not None:
+            depth += 1
+            prev = parent[walk]
+            if prev is None:
+                break
+            walk = prev[0]
+        if depth >= 6:
+            continue
+        for nxt, relation in adjacency.get(current, []):
+            if nxt in parent:
+                continue
+            parent[nxt] = (current, relation)
+            queue.append(nxt)
+    if found_end is None:
+        notes.append("No short path between those endpoints.")
+        return {
+            "source": source,
+            "target": target,
+            "path": [],
+            "notes": notes,
+            "advisory": True,
+            "stale": map_is_stale(project),
+        }
+    chain_ids: list[str] = []
+    edge_rels: list[str] = []
+    cursor: str | None = found_end
+    while cursor is not None:
+        chain_ids.append(cursor)
+        link = parent.get(cursor)
+        if link is None:
+            break
+        edge_rels.append(link[1])
+        cursor = link[0]
+    chain_ids.reverse()
+    edge_rels.reverse()
+    steps = []
+    for index, nid in enumerate(chain_ids):
+        node = by_id.get(nid, {})
+        step: dict[str, str] = {
+            "id": nid,
+            "label": str(node.get("label") or nid),
+            "path": _source_path(node),
+        }
+        if index < len(edge_rels):
+            step["relation"] = edge_rels[index]
+        steps.append(step)
+    return {
+        "source": source,
+        "target": target,
+        "path": steps,
+        "notes": notes,
+        "advisory": True,
+        "stale": map_is_stale(project),
+    }

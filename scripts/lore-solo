@@ -56,11 +56,6 @@ case "$CMD" in
     export LORE_PROJECT_NAME=$(basename "$(pwd)")
     exec "$BIN" setup "$@"
     ;;
-  mcp)
-    require_lore
-    cd "${LORE_PROJECT:-$(pwd)}"
-    exec "$BIN" mcp "$@"
-    ;;
   connect)
     require_lore
     export LORE_COMMAND="$BIN"
@@ -88,7 +83,7 @@ case "$CMD" in
     cd "${LORE_PROJECT:-$(pwd)}"
     exec "$BIN" map "$@"
     ;;
-  update|container|govern|skill|persona|stats)
+  update|container|context|decision|convention|govern|skill|persona|stats)
     require_lore
     cd "${LORE_PROJECT:-$(pwd)}"
     exec "$BIN" "$CMD" "$@"
@@ -103,7 +98,7 @@ case "$CMD" in
       python -m lore help "$@"
     ;;
   *)
-    echo "usage: scripts/lore-solo install|update|setup|uninstall|connect|container|mcp|map|doctor|govern|skill|persona|stats|help" >&2
+    echo "usage: scripts/lore-solo install|update|setup|uninstall|connect|container|context|decision|convention|map|doctor|govern|skill|persona|stats|help" >&2
     exit 2
     ;;
 esac

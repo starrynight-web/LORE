@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-import asyncio
 import json
 from pathlib import Path
-from typing import Any
 
 import pytest
 from lore.__main__ import main
@@ -11,7 +9,6 @@ from lore.core.context import get_context
 from lore.core.decisions import read_decision
 from lore.core.personas import write_persona, write_skill
 from lore.core.usage import summary as usage_summary
-from lore.mcp_server import build
 
 
 def _seed_project(tmp_path: Path) -> Path:
@@ -87,67 +84,67 @@ def test_cli_skill_persona_govern_and_stats(
     assert stats["tokens"]["total"] > 0
 
 
-def test_mcp_full_autonomous_workflow(tmp_path: Path) -> None:
+def test_cli_full_autonomous_workflow(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     (tmp_path / ".lore").mkdir()
-    mcp = build(project=tmp_path, surface="full")
+    monkeypatch.chdir(tmp_path)
 
-    async def _call(name: str, args: dict[str, Any]) -> dict[str, Any]:
-        res = await mcp.call_tool(name, args)
-        assert res.structured_content is not None
-        return res.structured_content
-
-    async def _run() -> dict[str, Any]:
-        tools = await mcp.list_tools()
-        names = {t.name for t in tools}
-        expected = {
-            "search_skills",
-            "install_skill",
-            "list_inbox",
-            "list_skills",
-            "setup_persona",
-            "approve_item",
-            "check_security",
-            "check_freshness",
-            "get_telemetry",
-        }
-        assert expected.issubset(names)
-
-        # Create & approve persona
-        p_data = await _call(
-            "setup_persona",
-            {"name": "qa-engineer", "summary": "Testing", "approve": True},
+    assert (
+        main(
+            [
+                "persona",
+                "create",
+                "qa-engineer",
+                "--summary",
+                "Testing",
+                "--json",
+            ]
         )
-        assert p_data["id"] == "persona:qa-engineer"
-        assert p_data["status"] == "stable"
+        == 0
+    )
+    p_data = json.loads(capsys.readouterr().out)
+    assert p_data["id"] == "persona:qa-engineer"
+    assert main(["persona", "approve", "persona:qa-engineer", "--json"]) == 0
+    capsys.readouterr()
 
-        # Install skill from text directly into persona
-        s_data = await _call(
-            "install_skill",
-            {
-                "name": "unit-tests",
-                "content": "---\ntitle: Unit Tests\nsummary: Write pytest tests.\n---\nTest edge cases.\n",
-                "persona": "qa-engineer",
-            },
+    assert (
+        main(
+            [
+                "skill",
+                "add",
+                "--name",
+                "unit-tests",
+                "--text",
+                "---\ntitle: Unit Tests\nsummary: Write pytest tests.\n---\nTest edge cases.\n",
+                "--json",
+            ]
         )
-        skill_id = s_data["adopted"][0]
+        == 0
+    )
+    inbox_item = json.loads(capsys.readouterr().out)
+    assert main(["skill", "adopt", inbox_item["id"], "--persona", "qa-engineer", "--json"]) == 0
+    s_data = json.loads(capsys.readouterr().out)
+    skill_id = s_data["id"]
 
-        # Security + freshness + approve
-        sec = await _call("check_security", {"item_id": skill_id})
-        assert sec["items"][0]["findings"] == []
+    assert main(["govern", "scan", skill_id, "--json"]) == 0
+    sec = json.loads(capsys.readouterr().out)
+    assert sec["items"][0]["findings"] == []
 
-        fresh = await _call("check_freshness", {"item_id": skill_id})
-        assert fresh["items"][0]["status"] == "current"
+    assert main(["govern", "check", skill_id, "--json"]) == 0
+    fresh = json.loads(capsys.readouterr().out)
+    assert fresh["items"][0]["status"] == "current"
 
-        app = await _call("approve_item", {"item_id": skill_id})
-        assert app["approved"] is True
-        assert app["status"] == "stable"
+    assert main(["govern", "approve", skill_id, "--json"]) == 0
+    app = json.loads(capsys.readouterr().out)
+    assert app["id"] == skill_id
+    assert app["status"] == "stable"
 
-        # Context + telemetry
-        await _call("get_context", {"persona": "qa-engineer", "intent": "write tests"})
-        tel = await _call("get_telemetry", {})
-        assert tel["calls"] == 1
-        assert tel["tokens"]["total"] > 0
-        return tel
+    assert main(["context", "write tests", "--persona", "qa-engineer", "--json"]) == 0
+    capsys.readouterr()
 
-    result = asyncio.run(_run())
-    assert result["tokens"]["tracked_calls"] == 1
+    assert main(["stats", "--json"]) == 0
+    tel = json.loads(capsys.readouterr().out)
+    assert tel["calls"] == 1
+    assert tel["tokens"]["total"] > 0
+    assert tel["tokens"]["tracked_calls"] == 1

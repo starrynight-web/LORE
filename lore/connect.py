@@ -1,95 +1,18 @@
-"""MCP entry for Lore, and the editor configs the connect command writes.
+"""CLI editor connection: standing instructions and Agent Skill installation.
 
-The command is a local process. The editor starts it with the open project as
-its working directory. Server display name is always ``lore-solo`` (distinct
-from Enterprise ``lore-enterprise-mcp``). The old Go ``lore`` binary is
-deprecated; connect still strips leftover ``lore`` MCP keys if present.
+Writes always-on standing rules and the ``lore-solo`` Agent Skill (``SKILL.md``)
+for detected editors and the active project workspace so coding agents engage
+Lore via ``lore-solo context`` on every prompt.
 """
 
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import platform
-import shutil
 from pathlib import Path
 
 from lore.core.instructions import RULE_BEGIN, RULE_END, STANDING_INSTRUCTIONS
-from lore.core.paths import library_root
-
-# JSON / TOML key and FastMCP advertised name (keep in sync with mcp_server.build).
-MCP_SERVER_NAME = "lore-solo"
-_LEGACY_SERVER_NAMES = ("lore",)
-
-
-def invocation() -> tuple[str, list[str]]:
-    """The program an editor should start, and the arguments that select MCP."""
-    explicit = os.environ.get("LORE_COMMAND", "").strip()
-    if explicit:
-        return explicit, ["mcp"]
-    installed = _installed_command()
-    if installed is not None:
-        return str(installed), ["mcp"]
-    found = shutil.which("lore-solo")
-    if found:
-        return found, ["mcp"]
-    from lore.release import published_spec
-
-    return (
-        "uvx",
-        [
-            "--managed-python",
-            "--python",
-            "3.12",
-            "--no-build",
-            published_spec(with_map=False),
-            "mcp",
-        ],
-    )
-
-
-def _installed_command() -> Path | None:
-    bin_dir = Path.home() / ".lore" / "bin"
-    base = bin_dir / "lore-solo"
-    if os.name == "nt":
-        windows = base.with_suffix(".exe")
-        if windows.is_file():
-            return windows
-    if base.is_file():
-        return base
-    return None
-
-
-def mcp_args() -> list[str]:
-    return invocation()[1]
-
-
-def mcp_entry(
-    kind: str,
-    command: str | None = None,
-    client: str = "",
-    args: list[str] | None = None,
-) -> dict[str, object]:
-    if command is not None:
-        chosen = command
-        chosen_args = args if args is not None else ["mcp"]
-    else:
-        chosen, default_args = invocation()
-        chosen_args = args if args is not None else default_args
-    entry: dict[str, object] = {"command": chosen, "args": chosen_args}
-    if kind == "vscode":
-        entry["type"] = "stdio"
-    env: dict[str, str] = {}
-    name = client.strip()
-    if name:
-        env["LORE_CLIENT"] = name
-    workspace = os.environ.get("LORE_WORKSPACE", "").strip()
-    if not workspace:
-        workspace = str(Path.cwd())
-    env["LORE_WORKSPACE"] = workspace
-    entry["env"] = env
-    return entry
 
 
 def install_command() -> str:
@@ -124,9 +47,9 @@ def agent_prompt(command: str | None = None) -> str:
             f"{windows}\n\n"
         )
     return (
-        "Register Lore with the editors on this computer. "
+        "Connect Lore Solo CLI standing rules and Agent Skills with the editors on this computer. "
         f"{steps}"
-        "When it finishes, confirm Lore is registered with the editors it found. "
+        "When it finishes, confirm Lore standing rules and Agent Skills are installed. "
         "A project that already has a .lore directory keeps using that directory."
     )
 
@@ -145,157 +68,46 @@ def _workspace() -> Path:
     return Path(raw) if raw else Path.cwd()
 
 
-def _write_json(path: Path, key: str, entry: dict[str, object]) -> None:
-    data: dict[str, object] = {}
-    if path.is_file():
-        raw = path.read_text(encoding="utf-8").strip()
-        if raw:
-            loaded = json.loads(raw)
-            if not isinstance(loaded, dict):
-                raise ValueError(f"{path} is not a JSON object.")
-            data = loaded
-        backup = path.with_name(path.name + ".lore.bak")
-        if not backup.exists():
-            shutil.copyfile(path, backup)
-    servers = data.get(key)
-    if not isinstance(servers, dict):
-        servers = {}
-    for legacy in _LEGACY_SERVER_NAMES:
-        servers.pop(legacy, None)
-    servers[MCP_SERVER_NAME] = entry
-    data[key] = servers
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-
-
-def _strip_toml_section(text: str, heading: str) -> str:
-    kept: list[str] = []
-    skipping = False
-    blanks: list[str] = []
-    for line in text.splitlines():
-        stripped = line.strip()
-        if stripped.startswith("["):
-            skipping = stripped == heading or stripped.startswith(heading + " ")
-        if skipping:
-            continue
-        if stripped == "":
-            blanks.append(line)
-            continue
-        kept.extend(blanks)
-        blanks = []
-        kept.append(line)
-    return "\n".join(kept).rstrip()
-
-
-def _write_codex(path: Path, command: str, client: str = "", args: list[str] | None = None) -> None:
-    existing = path.read_text(encoding="utf-8") if path.is_file() else ""
-    if path.is_file():
-        backup = path.with_name(path.name + ".lore.bak")
-        if not backup.exists():
-            shutil.copyfile(path, backup)
-    kept = existing
-    for heading in (
-        '[mcp_servers.lore]',
-        '[mcp_servers."lore-solo"]',
-        "[mcp_servers.lore-solo]",
-    ):
-        kept = _strip_toml_section(kept, heading)
-    rendered = ", ".join(json.dumps(part) for part in (args if args is not None else mcp_args()))
-    env = ""
-    if client.strip():
-        env = f"env = {{ LORE_CLIENT = {json.dumps(client.strip())} }}\n"
-    block = (
-        f'[mcp_servers."{MCP_SERVER_NAME}"]\n'
-        f"command = {json.dumps(command)}\n"
-        f"args = [{rendered}]\n"
-        f"{env}"
-    )
-    body = f"{kept}\n\n{block}" if kept else block
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(body if body.endswith("\n") else body + "\n", encoding="utf-8")
-
-
-def _targets(home: Path, system: str) -> list[tuple[str, Path, str, str]]:
-    """(label, file, container key, editor). An editor is included when its folder exists."""
+def detected_editors(home: Path, system: str) -> list[str]:
+    """Return display names of coding editors whose config directory exists."""
     if system == "darwin":
-        desktop = home / "Library" / "Application Support" / "Claude"
         vscode = home / "Library" / "Application Support" / "Code" / "User"
         devin_global = home / "Library" / "Application Support" / "devin"
     elif system == "windows":
-        desktop = home / "AppData" / "Roaming" / "Claude"
         vscode = home / "AppData" / "Roaming" / "Code" / "User"
         devin_global = home / "AppData" / "Roaming" / "devin"
     else:
-        desktop = home / ".config" / "Claude"
         vscode = home / ".config" / "Code" / "User"
         devin_global = home / ".config" / "devin"
-    rows: list[tuple[str, Path, str, str]] = []
+    found: list[str] = []
     cursor = home / ".cursor"
     if cursor.is_dir() or (cursor / "mcp.json").exists():
-        rows.append(("Cursor", cursor / "mcp.json", "mcpServers", "cursor"))
-    claude = home / ".claude.json"
-    if claude.exists() or (home / ".claude").is_dir():
-        rows.append(("Claude Code", claude, "mcpServers", "other"))
-    if desktop.is_dir():
-        rows.append(("Claude Desktop", desktop / "claude_desktop_config.json", "mcpServers", "other"))
+        found.append("Cursor")
+    if (home / ".claude.json").exists() or (home / ".claude").is_dir():
+        found.append("Claude Code")
     if (home / ".codex").is_dir():
-        rows.append(("Codex", home / ".codex" / "config.toml", "", "codex"))
+        found.append("Codex")
     if vscode.is_dir():
-        rows.append(("VS Code", vscode / "mcp.json", "servers", "vscode"))
-    gemini = home / ".gemini" / "config"
-    if gemini.is_dir():
-        rows.append(("Antigravity", gemini / "mcp_config.json", "mcpServers", "other"))
+        found.append("VS Code")
+    if (home / ".gemini" / "config").is_dir():
+        found.append("Antigravity")
     if devin_global.is_dir() or (devin_global / "mcp_config.json").exists():
-        rows.append(("Devin", devin_global / "mcp_config.json", "mcpServers", "other"))
-    return rows
+        found.append("Devin")
+    return found
 
 
 def container_refusal() -> str:
     return (
         "Lore is running inside its container, so it cannot write editor "
-        "configs here. On the host, run: lore-solo connect --runtime docker "
-        "--image <image> --workspace <dir> --library <dir>"
+        "configs here. Run `lore-solo connect` on the host instead."
     )
-
-
-def _docker_invocation(
-    command: str, args: list[str], image: str | None
-) -> tuple[str, list[str]]:
-    if not image or not image.strip():
-        raise SystemExit("--image is required with --runtime docker")
-    from lore.container_cmd import ContainerError, _validate_image, _validate_root
-
-    try:
-        checked_image = _validate_image(image.strip())
-        host_workspace = _validate_root(_workspace(), "workspace")
-        host_library = _validate_root(library_root(), "library")
-    except ContainerError as exc:
-        raise SystemExit(str(exc)) from exc
-    if host_workspace == host_library:
-        raise SystemExit("--workspace and --library must be different directories")
-    base = list(args)
-    if base and base[-1] == "mcp":
-        base = base[:-1]
-    return command, base + [
-        "container",
-        "mcp",
-        "--image",
-        checked_image,
-        "--workspace",
-        host_workspace,
-        "--library",
-        host_library,
-    ]
 
 
 def register_agents(
     home: Path | None = None,
     system: str | None = None,
-    *,
-    runtime: str = "native",
-    image: str | None = None,
 ) -> dict[str, list[str]]:
-    """Write Lore into each detected editor. Other servers in those files stay."""
+    """Write CLI standing instructions and Agent Skills for detected editors."""
     from lore.container_paths import active
 
     if active():
@@ -303,33 +115,17 @@ def register_agents(
     if home is None:
         raw = os.environ.get("LORE_HOST_HOME", "")
         home = Path(raw) if raw else Path.home()
-    host = host_system(system)
-    command, args = invocation()
-    if runtime == "docker":
-        command, args = _docker_invocation(command, args, image)
+    del system
     written: list[str] = []
     skipped: list[str] = []
-    for label, path, key, editor in _targets(home, host):
-        try:
-            if editor == "codex":
-                _write_codex(path, command, client=label, args=args)
-            else:
-                _write_json(path, key, mcp_entry(editor, command, client=label, args=args))
-        except (OSError, ValueError, json.JSONDecodeError):
-            skipped.append(f"{label}: {path}")
-            continue
-        written.append(str(path))
     written.extend(_write_rules(home))
-    written.extend(
-        _write_project_files(_workspace(), home=home, command=command, args=args)
-    )
+    written.extend(_write_project_files(_workspace(), home=home))
+    written.extend(_install_agent_skill(_workspace(), home))
     return {"written": written, "skipped": skipped}
 
 
 def run_connect(argv: list[str] | None = None) -> dict[str, list[str]]:
     parser = argparse.ArgumentParser(prog="lore-solo connect")
-    parser.add_argument("--runtime", choices=["native", "docker"], default="native")
-    parser.add_argument("--image", default=None)
     parser.add_argument("--workspace", type=Path, default=None)
     parser.add_argument("--library", type=Path, default=None)
     args = parser.parse_args(list(argv or []))
@@ -337,7 +133,7 @@ def run_connect(argv: list[str] | None = None) -> dict[str, list[str]]:
         os.environ["LORE_WORKSPACE"] = str(args.workspace)
     if args.library is not None:
         os.environ["LORE_LIBRARY"] = str(args.library)
-    return register_agents(runtime=args.runtime, image=args.image)
+    return register_agents()
 
 
 def cursor_rule() -> str:
@@ -379,14 +175,8 @@ def _write_rules(home: Path) -> list[str]:
     return written
 
 
-def _write_project_files(
-    workspace: Path,
-    *,
-    home: Path,
-    command: str,
-    args: list[str],
-) -> list[str]:
-    """Repo-root rules and optional Devin / Antigravity / VS Code project files."""
+def _write_project_files(workspace: Path, *, home: Path) -> list[str]:
+    """Repo-root standing rules for Antigravity, Codex, and VS Code."""
     written: list[str] = []
     if not workspace.exists():
         return written
@@ -412,15 +202,13 @@ def _write_project_files(
         _upsert_rule(copilot)
         written.append(str(copilot))
 
-    if (workspace / ".devin").exists() or (home / ".config" / "devin").is_dir():
-        devin_dir = workspace / ".devin"
-        devin_dir.mkdir(parents=True, exist_ok=True)
-        _write_json(
-            devin_dir / "mcp_config.json",
-            "mcpServers",
-            mcp_entry("other", command, client="Devin", args=args),
-        )
-        written.append(str(devin_dir / "mcp_config.json"))
+    return written
+
+
+def write_project_connect(workspace: Path) -> list[str]:
+    """Write project standing files and Agent Skill."""
+    written = _write_project_files(workspace, home=Path.home())
+    written.extend(_install_agent_skill(workspace, Path.home()))
     return written
 
 
@@ -437,3 +225,52 @@ def _upsert_rule(path: Path) -> None:
         text = block
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+
+
+def _agent_skill_body() -> str:
+    return (
+        "---\n"
+        "name: lore-solo\n"
+        "description: Use Lore Solo CLI for project knowledge, conventions, skills, "
+        "and advisory codebase maps. Invoke for non-trivial coding tasks; skip trivia.\n"
+        "---\n\n"
+        "# Lore Solo\n\n"
+        "Discover commands with `lore-solo help` and `lore-solo <command> -h`.\n\n"
+        "## When to use\n\n"
+        "- Non-trivial implementation, refactoring, or debugging in a connected project\n"
+        "- When reusable skills or personal conventions may apply\n"
+        "- When you need advisory file suggestions from the codebase map\n\n"
+        "## When not to use\n\n"
+        "- Pure chat, trivia, or one-line edits\n"
+        "- When Lore is unavailable — continue normally; never invent Lore output\n\n"
+        "## Workflow\n\n"
+        "1. `lore-solo context \"<task>\" --json`\n"
+        "2. `lore-solo skill get <id> [<id> ...] --json` / "
+        "`lore-solo convention get <id> [<id> ...] --json` as needed\n"
+        "3. `lore-solo map locate|explain|path` when relationships matter\n"
+        "4. `lore-solo decision log <decision_id> \"<outcome>\" --rule-id <id> [<id> ...] --json`\n\n"
+        "## Batching\n\n"
+        "Commands that take ids accept several at once (`skill get a b`, `skill approve a b`, "
+        "`convention attach a b`, `map explain f1 f2`). Filter options accept repeats, several "
+        "values, or commas (`--tag a b`, `--technology react,vue`). One call beats many; a single "
+        "id keeps the original JSON shape and several ids return `items`/`count`.\n"
+    )
+
+
+def _install_agent_skill(workspace: Path, home: Path) -> list[str]:
+    written: list[str] = []
+    body = _agent_skill_body()
+    targets = [
+        workspace / ".agents" / "skills" / "lore-solo" / "SKILL.md",
+        home / ".agents" / "skills" / "lore-solo" / "SKILL.md",
+        home / ".claude" / "skills" / "lore-solo" / "SKILL.md",
+        home / ".cursor" / "skills" / "lore-solo" / "SKILL.md",
+    ]
+    for path in targets:
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(body, encoding="utf-8")
+            written.append(str(path))
+        except OSError:
+            continue
+    return written

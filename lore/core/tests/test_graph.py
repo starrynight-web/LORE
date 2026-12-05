@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import json
 import shutil
 import time
@@ -8,17 +7,16 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fastmcp import Client
 from lore.core.context import get_context
 from lore.core.decisions import read_decision
 from lore.core.graph import locate, lock_file, map_status, read_status
+from lore.core.instructions import STANDING_INSTRUCTIONS
 from lore.core.map_lock import MapLock
 from lore.core.paths import find_project, map_root
 from lore.core.personas import write_persona, write_skill
 from lore.core.tests.pack import PACK
-from lore.core.tests.test_mcp import _payload
 from lore.core.workspace import init_workspace
-from lore.mcp_server import build
+from lore.services import map_service
 
 
 def _project(tmp_path: Path) -> Path:
@@ -82,15 +80,13 @@ def test_build_status_moves_to_ready(tmp_path: Path, real_build: Path) -> None:
     assert status["stale"] is False
 
 
-def test_server_instructions_tell_the_agent_to_call_lore(tmp_path: Path) -> None:
-    server = build(tmp_path)
-    text = getattr(server, "instructions", None)
-    assert isinstance(text, str)
-    assert "get_context once" in text
-    assert "map_codebase" in text
-    assert "rule_ids" in text
-    assert "log_decision" in text
-    assert "get_skill" in text
+def test_standing_instructions_tell_the_agent_to_call_lore() -> None:
+    text = STANDING_INSTRUCTIONS
+    assert "lore-solo context" in text
+    assert "lore-solo map" in text
+    assert "--rule-id" in text
+    assert "lore-solo decision log" in text
+    assert "lore-solo skill get" in text
     assert "advisory" in text
     assert "Edit only those files" not in text
 
@@ -211,13 +207,7 @@ def test_map_opt_out_never_probes_or_spawns(
     assert envelope["data"]["map"]["available"] is False
     assert envelope["data"]["map"]["state"] == "unavailable"
 
-    async def call() -> dict[str, Any]:
-        async with Client(build(project)) as client:
-            parsed = _payload(await client.call_tool("map_codebase", {}))
-            assert isinstance(parsed, dict)
-            return parsed
-
-    result = asyncio.run(call())
+    result = map_service.refresh(project, force=True, wait=False)
     assert result["state"] == "unavailable"
     assert result["reason"] == "disabled"
 
@@ -321,13 +311,8 @@ def test_repo_without_lore_maps_itself_and_reads_the_library(
     assert find_project(repo) == library.resolve()
     assert map_root(repo) == repo.resolve()
 
-    async def call() -> None:
-        async with Client(build(repo)) as client:
-            started = _payload(await client.call_tool("map_codebase", {}))
-            assert isinstance(started, dict)
-            assert started["state"] in {"running", "ready"}
-
-    asyncio.run(call())
+    started = map_service.refresh(map_root(repo), force=True, wait=False)
+    assert started["state"] in {"running", "ready"}
     status = _wait_until_settled(repo)
     assert status["state"] == "ready"
     located = locate(repo, "UI change")
@@ -376,7 +361,7 @@ def test_graph_paths_reject_windows_and_unc_escapes(tmp_path: Path) -> None:
 def test_canonical_status_wins_over_a_conflicting_legacy_mirror(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fake_graphify: Path
 ) -> None:
-    """UI (`summarize`) and MCP (`map_status`) share one canonical status."""
+    """UI (`summarize`) and CLI (`map_status`) share one canonical status."""
     from lore.core.graph import status_file, summarize, write_status
 
     monkeypatch.setenv("LORE_MAP_ENABLED", "1")

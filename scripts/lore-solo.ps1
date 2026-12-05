@@ -61,14 +61,6 @@ switch ($Command) {
     & $Bin setup @SetupArgs
     exit $LASTEXITCODE
   }
-  "mcp" {
-    Require-Lore
-    if ($env:LORE_PROJECT) { Set-Location $env:LORE_PROJECT }
-    $McpArgs = @()
-    if ($args.Count -gt 1) { $McpArgs = $args[1..($args.Count - 1)] }
-    & $Bin mcp @McpArgs
-    exit $LASTEXITCODE
-  }
   "connect" {
     Require-Lore
     $ConnectArgs = @()
@@ -99,7 +91,7 @@ switch ($Command) {
     uv run --managed-python --python 3.12 --no-build --locked --project $Root python -m lore doctor @DoctorArgs
     exit $LASTEXITCODE
   }
-  { $_ -in "update", "container", "govern", "skill", "persona", "stats" } {
+  { $_ -in "update", "container", "context", "decision", "convention", "govern", "skill", "persona", "stats" } {
     Require-Lore
     if ($env:LORE_PROJECT) { Set-Location $env:LORE_PROJECT }
     $SubArgs = @()
@@ -120,7 +112,7 @@ switch ($Command) {
     exit $LASTEXITCODE
   }
   default {
-    Write-Error "usage: scripts/lore-solo.ps1 install|update|setup|uninstall|connect|container|mcp|map|doctor|govern|skill|persona|stats|help"
+    Write-Error "usage: scripts/lore-solo.ps1 install|update|setup|uninstall|connect|container|context|decision|convention|map|doctor|govern|skill|persona|stats|help"
     exit 2
   }
 }

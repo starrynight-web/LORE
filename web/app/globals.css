@@ -30,51 +30,90 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: #ececf2;
-  --foreground: #18191d;
-  --card: #ffffff;
-  --card-foreground: #18191d;
-  --popover: #ffffff;
-  --popover-foreground: #18191d;
-  --primary: #1c1d21;
-  --primary-foreground: #ffffff;
-  --secondary: #f4f4f8;
-  --secondary-foreground: #18191d;
-  --muted: #f2f2f6;
-  --muted-foreground: #686b75;
-  --accent: #f2f2f6;
-  --accent-foreground: #18191d;
-  --destructive: #dc2626;
-  --border: rgba(20, 22, 30, 0.08);
-  --input: rgba(20, 22, 30, 0.09);
-  --ring: rgba(165, 155, 243, 0.6);
-  --chart-1: #8fbc8f;
-  --chart-2: #a59bf3;
-  --chart-3: #c5c8d0;
-  --chart-4: #1c1d21;
-  --chart-5: #686b75;
+  /* Antigravity Dashboard Design System — Light Mode */
+  --ag-bg-canvas: #ececf2;
+  --ag-border-canvas: rgba(20, 22, 30, 0.08);
+  --ag-bg-shell: #f4f4f8;
+  --ag-bg-surface: rgba(255, 255, 255, 0.88);
+  --ag-bg-surface-elevated: #ffffff;
+  --ag-border-default: rgba(20, 22, 30, 0.08);
+  --ag-border-subtle: rgba(20, 22, 30, 0.06);
+  --ag-border-active: #dedede;
+  --ag-bg-control: #eaeaeb;
+  --ag-bg-control-subtle: #f2f2f6;
+  --ag-border-control: #dedede;
+  --ag-bg-input: rgba(255, 255, 255, 0.88);
+  --ag-bg-segmented-active: #ffffff;
+  --ag-bg-cta-primary: #0a0a0c;
+  --ag-text-on-cta: #ffffff;
+  --ag-text-primary: #18191d;
+  --ag-text-secondary: #52525b;
+  --ag-text-muted: #686b75;
+  --ag-text-link: #5f52c4;
+  --ag-bg-code: #f2f2f6;
+  --ag-text-code: #5f52c4;
+  --ag-bg-selection: rgba(165, 155, 243, 0.14);
+  --ag-border-selection: rgba(124, 111, 214, 0.35);
+  --ag-border-focus: #a59bf3;
+  --ag-chart-1: #7c6fd6;
+  --ag-chart-3: #8fbc8f;
+  --ag-chart-grid: rgba(20, 22, 30, 0.06);
+  --ag-status-success-fg: #3d7047;
+  --ag-status-success-bg: rgba(143, 188, 143, 0.24);
+  --ag-status-warning-fg: #b45309;
+  --ag-status-warning-bg: #fffbeb;
+  --ag-status-error-fg: #dc2626;
+  --ag-status-error-bg: #fef2f2;
+  --ag-highlight-bevel-top: rgba(255, 255, 255, 0.9);
+  --ag-highlight-bevel-soft: rgba(255, 255, 255, 0.9);
+
+  /* Mapped Tailwind / shadcn tokens */
+  --background: var(--ag-bg-canvas);
+  --foreground: var(--ag-text-primary);
+  --card: var(--ag-bg-surface);
+  --card-foreground: var(--ag-text-primary);
+  --popover: var(--ag-bg-surface-elevated);
+  --popover-foreground: var(--ag-text-primary);
+  --primary: var(--ag-bg-cta-primary);
+  --primary-foreground: var(--ag-text-on-cta);
+  --secondary: var(--ag-bg-control-subtle);
+  --secondary-foreground: var(--ag-text-primary);
+  --muted: var(--ag-bg-control-subtle);
+  --muted-foreground: var(--ag-text-muted);
+  --accent: var(--ag-bg-control);
+  --accent-foreground: var(--ag-text-primary);
+  --destructive: var(--ag-status-error-fg);
+  --border: var(--ag-border-default);
+  --input: var(--ag-border-control);
+  --ring: var(--ag-border-focus);
+  --chart-1: var(--ag-chart-1);
+  --chart-2: var(--ag-text-link);
+  --chart-3: var(--ag-chart-3);
+  --chart-4: var(--ag-text-primary);
+  --chart-5: var(--ag-text-muted);
   --radius: 0.75rem;
-  --sidebar: rgba(255, 255, 255, 0.52);
-  --sidebar-foreground: #18191d;
-  --sidebar-primary: #a59bf3;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: rgba(255, 255, 255, 0.85);
-  --sidebar-accent-foreground: #18191d;
-  --sidebar-border: rgba(20, 22, 30, 0.06);
-  --sidebar-ring: rgba(165, 155, 243, 0.5);
+  --sidebar: var(--ag-bg-shell);
+  --sidebar-foreground: var(--ag-text-primary);
+  --sidebar-primary: var(--ag-bg-cta-primary);
+  --sidebar-primary-foreground: var(--ag-text-on-cta);
+  --sidebar-accent: var(--ag-bg-control);
+  --sidebar-accent-foreground: var(--ag-text-primary);
+  --sidebar-border: var(--ag-border-subtle);
+  --sidebar-ring: var(--ag-border-focus);
+
+  /* Legacy Lore aliases mapped to lavender + sage */
   --lore-canvas: radial-gradient(circle at 8% 88%, rgba(165, 155, 243, 0.42) 0%, transparent 42%),
     radial-gradient(circle at 94% 8%, rgba(143, 188, 143, 0.28) 0%, transparent 44%),
     linear-gradient(135deg, #ececf2 0%, #e6e8ef 100%);
-  --lore-shell: rgba(255, 255, 255, 0.36);
-  --lore-card-shadow: 0 12px 32px -12px rgba(24, 26, 40, 0.08), 0 1px 2px rgba(24, 26, 40, 0.03);
-  --lore-lime: #8fbc8f;
-  --lore-sage: #8fbc8f;
-  --lore-sage-deep: #5f8f6a;
-  --lore-lavender: #a59bf3;
-  --lore-sidebar: linear-gradient(165deg,
-    rgba(255, 236, 220, 0.92) 0%,
-    rgba(232, 226, 248, 0.95) 42%,
-    rgba(214, 228, 218, 0.92) 100%);
+  --lore-shell: var(--ag-bg-shell);
+  --lore-window: var(--ag-bg-shell);
+  --lore-nav-active: var(--ag-bg-control);
+  --lore-card-shadow: inset 0 1px 0 var(--ag-highlight-bevel-soft), 0 1px 3px rgba(0, 0, 0, 0.05);
+  --lore-lime: var(--ag-status-success-fg);
+  --lore-sage: var(--ag-status-success-bg);
+  --lore-sage-deep: var(--ag-status-success-fg);
+  --lore-lavender: var(--ag-border-focus);
+  --lore-sidebar: var(--ag-bg-shell);
 }
 
 @theme inline {
@@ -121,50 +160,47 @@
 }
 
 .dark {
-  --background: #121319;
-  --foreground: #f3f4f8;
-  --card: #1d1f28;
-  --card-foreground: #f3f4f8;
-  --popover: #1d1f28;
-  --popover-foreground: #f3f4f8;
-  --primary: #f3f4f8;
-  --primary-foreground: #14151a;
-  --secondary: #252834;
-  --secondary-foreground: #f3f4f8;
-  --muted: #252834;
-  --muted-foreground: #a1a5b4;
-  --accent: #252834;
-  --accent-foreground: #f3f4f8;
-  --destructive: #f87171;
-  --border: rgba(255, 255, 255, 0.08);
-  --input: rgba(255, 255, 255, 0.1);
-  --ring: rgba(165, 155, 243, 0.55);
-  --chart-1: #8fbc8f;
-  --chart-2: #b4aaf7;
-  --chart-3: #4b5063;
-  --chart-4: #f3f4f8;
-  --chart-5: #a1a5b4;
-  --sidebar: rgba(29, 31, 40, 0.68);
-  --sidebar-foreground: #f3f4f8;
-  --sidebar-primary: #b4aaf7;
-  --sidebar-primary-foreground: #14151a;
-  --sidebar-accent: rgba(255, 255, 255, 0.12);
-  --sidebar-accent-foreground: #f3f4f8;
-  --sidebar-border: rgba(255, 255, 255, 0.08);
-  --sidebar-ring: rgba(165, 155, 243, 0.5);
+  /* Antigravity Dashboard Design System — Dark Mode + Lavender/Sage */
+  --ag-bg-canvas: #121319;
+  --ag-border-canvas: rgba(255, 255, 255, 0.08);
+  --ag-bg-shell: #111114;
+  --ag-bg-surface: rgba(22, 24, 32, 0.86);
+  --ag-bg-surface-elevated: #181a22;
+  --ag-border-default: rgba(255, 255, 255, 0.09);
+  --ag-border-subtle: rgba(255, 255, 255, 0.06);
+  --ag-border-active: #2a2a2e;
+  --ag-bg-control: #1f1f24;
+  --ag-bg-control-subtle: #17171b;
+  --ag-border-control: #2c2c31;
+  --ag-bg-input: #1f1f24;
+  --ag-bg-segmented-active: #26262c;
+  --ag-bg-cta-primary: #ffffff;
+  --ag-text-on-cta: #0a0a0c;
+  --ag-text-primary: #f3f4f8;
+  --ag-text-secondary: #a1a5b4;
+  --ag-text-muted: #87888f;
+  --ag-text-link: #b4aaf7;
+  --ag-bg-code: #121213;
+  --ag-text-code: #b4aaf7;
+  --ag-bg-selection: rgba(165, 155, 243, 0.14);
+  --ag-border-selection: rgba(180, 170, 247, 0.35);
+  --ag-border-focus: #b4aaf7;
+  --ag-chart-1: #b4aaf7;
+  --ag-chart-3: #8fbc8f;
+  --ag-chart-grid: rgba(255, 255, 255, 0.07);
+  --ag-status-success-fg: #a8d5a2;
+  --ag-status-success-bg: rgba(143, 188, 143, 0.18);
+  --ag-status-warning-fg: #fbbf24;
+  --ag-status-warning-bg: #2d1f07;
+  --ag-status-error-fg: #f87171;
+  --ag-status-error-bg: #2c1215;
+  --ag-highlight-bevel-top: rgba(255, 255, 255, 0.14);
+  --ag-highlight-bevel-soft: rgba(255, 255, 255, 0.08);
+
   --lore-canvas: radial-gradient(circle at 8% 88%, rgba(124, 108, 210, 0.28) 0%, transparent 45%),
     radial-gradient(circle at 94% 8%, rgba(95, 143, 106, 0.18) 0%, transparent 44%),
     linear-gradient(135deg, #121319 0%, #181a22 100%);
-  --lore-shell: rgba(18, 19, 25, 0.55);
-  --lore-card-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.55);
-  --lore-lime: #8fbc8f;
-  --lore-sage: #8fbc8f;
-  --lore-sage-deep: #a8d5a2;
-  --lore-lavender: #b4aaf7;
-  --lore-sidebar: linear-gradient(165deg,
-    rgba(48, 36, 42, 0.98) 0%,
-    rgba(36, 34, 52, 0.98) 45%,
-    rgba(28, 40, 36, 0.98) 100%);
+  --lore-card-shadow: inset 0 1px 0 var(--ag-highlight-bevel-soft), 0 1px 3px rgba(0, 0, 0, 0.25);
 }
 
 @layer base {
@@ -172,8 +208,8 @@
     @apply border-border outline-ring/50;
   }
   body {
-    background: var(--lore-canvas);
-    color: var(--foreground);
+    background: var(--ag-bg-shell);
+    color: var(--ag-text-primary);
     min-height: 100vh;
     -webkit-font-smoothing: antialiased;
   }
@@ -181,21 +217,109 @@
     @apply font-sans;
   }
   [data-slot="card"] {
-    border-radius: 24px;
+    border-radius: 12px;
+    background: var(--ag-bg-surface);
     box-shadow: var(--lore-card-shadow);
-    border: 1px solid var(--border);
+    border: 1px solid var(--ag-border-default);
   }
   [data-slot="button"] {
-    border-radius: 9999px;
+    border-radius: 8px;
   }
   [data-slot="badge"] {
-    border-radius: 9999px;
+    border-radius: 6px;
   }
   [data-slot="input"],
   [data-slot="select-trigger"] {
-    border-radius: 12px;
+    border-radius: 8px;
   }
   [data-slot="textarea"] {
-    border-radius: 16px;
+    border-radius: 10px;
+  }
+}
+
+.lore-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 105, 120, 0.28) transparent;
+}
+
+.lore-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.lore-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.lore-scroll::-webkit-scrollbar-thumb {
+  background: rgba(100, 105, 120, 0.26);
+  border-radius: 9999px;
+}
+
+.lore-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 105, 120, 0.45);
+}
+
+@keyframes lore-horizon-rise {
+  0% {
+    opacity: 0.08;
+    transform: translateY(38%) scaleY(0.5);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0%) scaleY(1);
+  }
+}
+
+@keyframes lore-horizon-breathe {
+  0%,
+  100% {
+    opacity: 0.9;
+    transform: scaleY(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleY(1.06);
+  }
+}
+
+@keyframes lore-rise-in {
+  0% {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.lore-horizon-rise {
+  animation:
+    lore-horizon-rise 1.6s cubic-bezier(0.16, 1, 0.3, 1) forwards,
+    lore-horizon-breathe 7s ease-in-out 1.6s infinite;
+}
+
+.lore-rise-in {
+  animation: lore-rise-in 0.72s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.lore-welcome-dots {
+  background-image: radial-gradient(rgba(95, 82, 196, 0.24) 1px, transparent 1px);
+  background-size: 7px 7px;
+  -webkit-mask-image: radial-gradient(ellipse 86% 68% at 54% 98%, #000 0%, transparent 74%);
+  mask-image: radial-gradient(ellipse 86% 68% at 54% 98%, #000 0%, transparent 74%);
+}
+
+.dark .lore-welcome-dots {
+  background-image: radial-gradient(rgba(180, 170, 247, 0.24) 1px, transparent 1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lore-horizon-rise,
+  .lore-rise-in {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
 }

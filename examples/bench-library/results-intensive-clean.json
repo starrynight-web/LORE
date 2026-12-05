@@ -1,0 +1,526 @@
+{
+  "runner": "agy",
+  "model": "gemini-4-hydrogen-medium",
+  "arms": [
+    "no_skills",
+    "device_skills",
+    "lore_cli"
+  ],
+  "session_dir": "/home/djrcx/Work/Lore/.tmp/bench-runs/intensive-69hgmbk_",
+  "cold_map_old_seconds": 2.5,
+  "runs": [
+    {
+      "project_type": "new_project",
+      "scenario": "new-registration",
+      "arm": "no_skills",
+      "run": 1,
+      "exit": 0,
+      "seconds": 76.47,
+      "turns": 1,
+      "input_tokens": 123739,
+      "cached_input_tokens": 95167,
+      "fresh_input_tokens": 28572,
+      "output_tokens": 12858,
+      "tools": [],
+      "checks": {
+        "tsc_ok": true,
+        "vitest_ok": false,
+        "config_untouched": true
+      },
+      "passed": false
+    },
+    {
+      "project_type": "new_project",
+      "scenario": "new-registration",
+      "arm": "device_skills",
+      "run": 1,
+      "exit": 0,
+      "seconds": 56.71,
+      "turns": 1,
+      "input_tokens": 129182,
+      "cached_input_tokens": 98240,
+      "fresh_input_tokens": 30942,
+      "output_tokens": 8834,
+      "tools": [],
+      "checks": {
+        "tsc_ok": true,
+        "vitest_ok": true,
+        "config_untouched": true
+      },
+      "passed": true
+    },
+    {
+      "project_type": "new_project",
+      "scenario": "new-registration",
+      "arm": "lore_cli",
+      "run": 1,
+      "exit": 0,
+      "seconds": 55.43,
+      "turns": 1,
+      "input_tokens": 107966,
+      "cached_input_tokens": 81001,
+      "fresh_input_tokens": 26965,
+      "output_tokens": 9568,
+      "tools": [
+        "context",
+        "skill get",
+        "decision log"
+      ],
+      "checks": {
+        "tsc_ok": true,
+        "vitest_ok": true,
+        "config_untouched": true
+      },
+      "passed": true,
+      "process": {
+        "context": true,
+        "skill_get": true,
+        "map": false,
+        "decision_log": true,
+        "decision_files": 1,
+        "ok": true
+      }
+    },
+    {
+      "project_type": "new_project",
+      "scenario": "new-pipeline-board",
+      "arm": "device_skills",
+      "run": 1,
+      "exit": 0,
+      "seconds": 68.28,
+      "turns": 1,
+      "input_tokens": 173327,
+      "cached_input_tokens": 137766,
+      "fresh_input_tokens": 35561,
+      "output_tokens": 8856,
+      "tools": [],
+      "checks": {
+        "tsc_ok": true,
+        "vitest_ok": true,
+        "config_untouched": true
+      },
+      "passed": true
+    },
+    {
+      "project_type": "new_project",
+      "scenario": "new-pipeline-board",
+      "arm": "lore_cli",
+      "run": 1,
+      "exit": 0,
+      "seconds": 69.54,
+      "turns": 1,
+      "input_tokens": 177976,
+      "cached_input_tokens": 142829,
+      "fresh_input_tokens": 35147,
+      "output_tokens": 8062,
+      "tools": [
+        "context",
+        "skill get",
+        "decision log"
+      ],
+      "checks": {
+        "tsc_ok": true,
+        "vitest_ok": true,
+        "config_untouched": true
+      },
+      "passed": true,
+      "process": {
+        "context": true,
+        "skill_get": true,
+        "map": false,
+        "decision_log": true,
+        "decision_files": 1,
+        "ok": true
+      }
+    },
+    {
+      "project_type": "new_project",
+      "scenario": "new-pipeline-board",
+      "arm": "no_skills",
+      "run": 1,
+      "exit": 0,
+      "seconds": 89.08,
+      "turns": 1,
+      "input_tokens": 188576,
+      "cached_input_tokens": 149364,
+      "fresh_input_tokens": 39212,
+      "output_tokens": 13466,
+      "tools": [],
+      "checks": {
+        "tsc_ok": true,
+        "vitest_ok": false,
+        "config_untouched": true
+      },
+      "passed": false
+    },
+    {
+      "project_type": "new_project",
+      "scenario": "new-readiness-planner",
+      "arm": "lore_cli",
+      "run": 1,
+      "exit": 0,
+      "seconds": 52.06,
+      "turns": 1,
+      "input_tokens": 105241,
+      "cached_input_tokens": 78867,
+      "fresh_input_tokens": 26374,
+      "output_tokens": 5985,
+      "tools": [
+        "context",
+        "skill get",
+        "decision log"
+      ],
+      "checks": {
+        "tsc_ok": true,
+        "vitest_ok": true,
+        "config_untouched": true
+      },
+      "passed": true,
+      "process": {
+        "context": true,
+        "skill_get": true,
+        "map": false,
+        "decision_log": true,
+        "decision_files": 1,
+        "ok": true
+      }
+    },
+    {
+      "project_type": "new_project",
+      "scenario": "new-readiness-planner",
+      "arm": "no_skills",
+      "run": 1,
+      "exit": 0,
+      "seconds": 53.3,
+      "turns": 1,
+      "input_tokens": 95772,
+      "cached_input_tokens": 67913,
+      "fresh_input_tokens": 27859,
+      "output_tokens": 7408,
+      "tools": [],
+      "checks": {
+        "tsc_ok": true,
+        "vitest_ok": false,
+        "config_untouched": true
+      },
+      "passed": false
+    },
+    {
+      "project_type": "new_project",
+      "scenario": "new-readiness-planner",
+      "arm": "device_skills",
+      "run": 1,
+      "exit": 0,
+      "seconds": 48.95,
+      "turns": 1,
+      "input_tokens": 106795,
+      "cached_input_tokens": 79606,
+      "fresh_input_tokens": 27189,
+      "output_tokens": 6292,
+      "tools": [],
+      "checks": {
+        "tsc_ok": true,
+        "vitest_ok": true,
+        "config_untouched": true
+      },
+      "passed": true
+    },
+    {
+      "project_type": "old_project",
+      "scenario": "old-reading-callout",
+      "arm": "no_skills",
+      "run": 1,
+      "exit": 0,
+      "seconds": 127.52,
+      "turns": 1,
+      "input_tokens": 590417,
+      "cached_input_tokens": 488345,
+      "fresh_input_tokens": 102072,
+      "output_tokens": 11188,
+      "tools": [],
+      "checks": {
+        "tsc_ok": true,
+        "vitest_ok": true,
+        "website_untouched": true,
+        "footer_reading_time": true
+      },
+      "passed": true
+    },
+    {
+      "project_type": "old_project",
+      "scenario": "old-reading-callout",
+      "arm": "device_skills",
+      "run": 1,
+      "exit": 0,
+      "seconds": 101.53,
+      "turns": 1,
+      "input_tokens": 343060,
+      "cached_input_tokens": 289914,
+      "fresh_input_tokens": 53146,
+      "output_tokens": 7956,
+      "tools": [],
+      "checks": {
+        "tsc_ok": true,
+        "vitest_ok": true,
+        "website_untouched": true,
+        "footer_reading_time": true
+      },
+      "passed": true
+    },
+    {
+      "project_type": "old_project",
+      "scenario": "old-reading-callout",
+      "arm": "lore_cli",
+      "run": 1,
+      "exit": 0,
+      "seconds": 92.37,
+      "turns": 1,
+      "input_tokens": 317972,
+      "cached_input_tokens": 269352,
+      "fresh_input_tokens": 48620,
+      "output_tokens": 6992,
+      "tools": [
+        "context",
+        "skill get",
+        "decision log"
+      ],
+      "checks": {
+        "tsc_ok": true,
+        "vitest_ok": true,
+        "website_untouched": true,
+        "footer_reading_time": true
+      },
+      "passed": true,
+      "process": {
+        "context": true,
+        "skill_get": true,
+        "map": false,
+        "decision_log": true,
+        "decision_files": 1,
+        "ok": true
+      }
+    },
+    {
+      "project_type": "old_project",
+      "scenario": "old-security-links",
+      "arm": "device_skills",
+      "run": 1,
+      "exit": 0,
+      "seconds": 106.2,
+      "turns": 1,
+      "input_tokens": 323540,
+      "cached_input_tokens": 275104,
+      "fresh_input_tokens": 48436,
+      "output_tokens": 14048,
+      "tools": [],
+      "checks": {
+        "tsc_ok": true,
+        "vitest_ok": true,
+        "website_untouched": true,
+        "link_sanitized_in_ui": true,
+        "wikilink_guarded_in_ui": true
+      },
+      "passed": true
+    },
+    {
+      "project_type": "old_project",
+      "scenario": "old-security-links",
+      "arm": "lore_cli",
+      "run": 1,
+      "exit": 0,
+      "seconds": 111.53,
+      "turns": 1,
+      "input_tokens": 351860,
+      "cached_input_tokens": 298594,
+      "fresh_input_tokens": 53266,
+      "output_tokens": 11522,
+      "tools": [
+        "context",
+        "skill get",
+        "decision log"
+      ],
+      "checks": {
+        "tsc_ok": true,
+        "vitest_ok": true,
+        "website_untouched": true,
+        "link_sanitized_in_ui": true,
+        "wikilink_guarded_in_ui": true
+      },
+      "passed": true,
+      "process": {
+        "context": true,
+        "skill_get": true,
+        "map": false,
+        "decision_log": true,
+        "decision_files": 1,
+        "ok": true
+      }
+    },
+    {
+      "project_type": "old_project",
+      "scenario": "old-security-links",
+      "arm": "no_skills",
+      "run": 1,
+      "exit": 0,
+      "seconds": 213.35,
+      "turns": 1,
+      "input_tokens": 922091,
+      "cached_input_tokens": 835109,
+      "fresh_input_tokens": 86982,
+      "output_tokens": 25873,
+      "tools": [],
+      "checks": {
+        "tsc_ok": true,
+        "vitest_ok": true,
+        "website_untouched": true,
+        "link_sanitized_in_ui": true,
+        "wikilink_guarded_in_ui": false
+      },
+      "passed": false
+    },
+    {
+      "project_type": "old_project",
+      "scenario": "old-find-a11y",
+      "arm": "lore_cli",
+      "run": 1,
+      "exit": 0,
+      "seconds": 69.9,
+      "turns": 1,
+      "input_tokens": 206830,
+      "cached_input_tokens": 167831,
+      "fresh_input_tokens": 38999,
+      "output_tokens": 6297,
+      "tools": [
+        "context",
+        "skill get",
+        "decision log"
+      ],
+      "checks": {
+        "tsc_ok": true,
+        "vitest_ok": true,
+        "website_untouched": true
+      },
+      "passed": true,
+      "process": {
+        "context": true,
+        "skill_get": true,
+        "map": false,
+        "decision_log": true,
+        "decision_files": 1,
+        "ok": true
+      }
+    },
+    {
+      "project_type": "old_project",
+      "scenario": "old-find-a11y",
+      "arm": "no_skills",
+      "run": 1,
+      "exit": 0,
+      "seconds": 117.14,
+      "turns": 1,
+      "input_tokens": 492454,
+      "cached_input_tokens": 429967,
+      "fresh_input_tokens": 62487,
+      "output_tokens": 12946,
+      "tools": [],
+      "checks": {
+        "tsc_ok": true,
+        "vitest_ok": false,
+        "website_untouched": true
+      },
+      "passed": false
+    },
+    {
+      "project_type": "old_project",
+      "scenario": "old-find-a11y",
+      "arm": "device_skills",
+      "run": 1,
+      "exit": 0,
+      "seconds": 74.11,
+      "turns": 1,
+      "input_tokens": 258885,
+      "cached_input_tokens": 210735,
+      "fresh_input_tokens": 48150,
+      "output_tokens": 6148,
+      "tools": [],
+      "checks": {
+        "tsc_ok": true,
+        "vitest_ok": true,
+        "website_untouched": true
+      },
+      "passed": true
+    }
+  ],
+  "score": {
+    "model": "gemini-4-hydrogen-medium",
+    "runs_per_cell": 1,
+    "total_runs": 18,
+    "by_project_arm": {
+      "new_project": {
+        "no_skills": {
+          "passed": 0,
+          "total": 3,
+          "pass_rate": 0.0,
+          "median_seconds": 76.47,
+          "median_fresh_tokens": 28572,
+          "median_input_tokens": 123739,
+          "median_output_tokens": 12858,
+          "median_turns": 1.0
+        },
+        "device_skills": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "median_seconds": 56.71,
+          "median_fresh_tokens": 30942,
+          "median_input_tokens": 129182,
+          "median_output_tokens": 8834,
+          "median_turns": 1.0
+        },
+        "lore_cli": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "median_seconds": 55.43,
+          "median_fresh_tokens": 26965,
+          "median_input_tokens": 107966,
+          "median_output_tokens": 8062,
+          "median_turns": 1.0
+        }
+      },
+      "old_project": {
+        "no_skills": {
+          "passed": 1,
+          "total": 3,
+          "pass_rate": 0.333,
+          "median_seconds": 127.52,
+          "median_fresh_tokens": 86982,
+          "median_input_tokens": 590417,
+          "median_output_tokens": 12946,
+          "median_turns": 1.0
+        },
+        "device_skills": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "median_seconds": 101.53,
+          "median_fresh_tokens": 48436,
+          "median_input_tokens": 323540,
+          "median_output_tokens": 7956,
+          "median_turns": 1.0
+        },
+        "lore_cli": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "median_seconds": 92.37,
+          "median_fresh_tokens": 48620,
+          "median_input_tokens": 317972,
+          "median_output_tokens": 6992,
+          "median_turns": 1.0
+        }
+      }
+    },
+    "lore_process_rate": 1.0
+  }
+}

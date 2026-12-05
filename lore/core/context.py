@@ -479,11 +479,12 @@ def _skill_tokens(skill: Doc) -> set[str]:
         str(skill.get("description") or ""),
         str(skill.get("when_to_use") or ""),
     ]
-    tags = skill.header.get("tags")
-    if isinstance(tags, list):
-        bits.extend(str(tag) for tag in tags)
-    elif tags:
-        bits.append(str(tags))
+    for key in ("tags", "use_cases", "technologies"):
+        values = skill.header.get(key)
+        if isinstance(values, list):
+            bits.extend(str(item) for item in values)
+        elif values:
+            bits.append(str(values))
     return _tokens(" ".join(bits))
 
 
@@ -577,6 +578,24 @@ def _finish(
     items = list(items)
     files = None if files is None else list(files)
     omitted_ids = [str(item) for item in omitted]
+    convention_match: dict[str, Any] = {"conventions": [], "conflicts": [], "precedence": []}
+    try:
+        from lore.core.conventions import match_attached
+
+        convention_match = match_attached(project, intent=intent, file_path=file_path)
+        for row in convention_match.get("conventions") or []:
+            items.append(
+                {
+                    "kind": "convention",
+                    "id": row["id"],
+                    "title": row.get("title") or "",
+                    "summary": row.get("summary") or "",
+                    "confidence": row.get("confidence"),
+                    "precedence": row.get("precedence"),
+                }
+            )
+    except Exception:  # noqa: BLE001 — conventions are advisory enrichment
+        convention_match = {"conventions": [], "conflicts": [], "precedence": []}
     while len(items) > max_items:
         omitted_ids.append(str(items.pop()["id"]))
     while True:
@@ -636,7 +655,7 @@ def _finish(
         "directive": directive,
         "summary": final_summary,
         "items": items,
-        "conflicts": [],
+        "conflicts": list(convention_match.get("conflicts") or []),
         "violations": [],
         "excluded": {
             "superseded": 0,
@@ -653,13 +672,20 @@ def _finish(
             for name in (personas if personas is not None else [persona])
             if name and name != "task"
         ]
-        + [f"lore://skills/{str(item['id']).removeprefix('skill:')}" for item in items if item["kind"] == "skill"],
+        + [f"lore://skills/{str(item['id']).removeprefix('skill:')}" for item in items if item["kind"] == "skill"]
+        + [
+            f"lore://conventions/{str(item['id']).removeprefix('convention:')}"
+            for item in items
+            if item.get("kind") == "convention"
+        ],
         "data": {
             "persona": persona,
             "omitted": kept_omitted,
             "omitted_count": omitted_count,
             "graph_notes": graph_notes,
             "cite_ids": cite_ids,
+            "conventions": convention_match.get("conventions") or [],
+            "convention_precedence": convention_match.get("precedence") or [],
             **({"metadata_truncated": True} if omitted_count > len(kept_omitted) else {}),
             **({"files": files} if files is not None else {}),
             **({"personas": personas} if personas is not None else {}),

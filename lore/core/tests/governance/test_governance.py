@@ -383,7 +383,12 @@ def test_clean_edit_then_promote_stays_stable(project: Path) -> None:
 @pytest.mark.parametrize("field", [{"title": "Renamed"}, {"summary": "New summary."}])
 def test_metadata_only_edit_still_demotes(project: Path, field: dict[str, str]) -> None:
     approved = _approved_risky_skill(project)
-    edited = update_skill(project, approved.get("id"), **field)
+    edited = update_skill(
+        project,
+        approved.get("id"),
+        title=field.get("title"),
+        summary=field.get("summary"),
+    )
     assert edited.get("status") == "draft"
     assert find_skill(project, approved.get("id")) is None
 

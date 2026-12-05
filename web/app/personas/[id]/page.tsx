@@ -8,7 +8,6 @@ import { toast } from "sonner"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { ErrorAlert } from "@/components/error-alert"
 import { GovernanceBadges } from "@/components/governance-badges"
-import { Shell } from "@/components/Shell"
 import { api, ApiError, type GovernanceFinding, type Persona, type Skill } from "@/lib/api"
 import { skillHref } from "@/lib/routes"
 import { SKILL_SORT_OPTIONS, sortBySkillOption, statusLabel, type SkillSort } from "@/lib/sort"
@@ -204,7 +203,7 @@ export default function PersonaPage() {
   }
 
   return (
-    <Shell>
+    <>
       <ErrorAlert message={error} />
       {persona ? (
         <>
@@ -248,7 +247,7 @@ export default function PersonaPage() {
                     <Input id="summary" value={summary} onChange={(event) => setSummary(event.target.value)} />
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="body">Rules</FieldLabel>
+                    <FieldLabel htmlFor="body">Role prompt</FieldLabel>
                     <FieldDescription>
                       Short paragraphs and bullet lines are easier to skim before the agent uses them.
                     </FieldDescription>
@@ -416,6 +415,6 @@ export default function PersonaPage() {
           onConfirm={() => remove().catch((exc: Error) => setError(exc.message))}
         />
       ) : null}
-    </Shell>
+    </>
   )
 }

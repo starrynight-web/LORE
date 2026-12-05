@@ -328,11 +328,11 @@ def test_intensive_score_aggregates_2x3_matrix() -> None:
                     "output_tokens": 500,
                     "passed": passed,
                 }
-                if arm == "lore_mcp":
+                if arm in {"lore_mcp", "lore_cli"}:
                     row["process"] = {"ok": True}
                 rows.append(row)
     scored = _BENCHMARK._intensive_score(rows, expected_runs=1)
-    assert scored["total_runs"] == 18
+    assert scored["total_runs"] == len(_BENCHMARK.INTENSIVE_ARMS) * 6
     assert scored["lore_process_rate"] == 1.0
     assert scored["by_project_arm"]["new_project"]["no_skills"]["pass_rate"] == 0.0
     assert scored["by_project_arm"]["new_project"]["lore_mcp"]["pass_rate"] == 1.0

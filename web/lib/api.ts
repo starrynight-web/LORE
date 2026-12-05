@@ -10,7 +10,34 @@ export class ApiError extends Error {
   }
 }
 
+type CacheEntry = { expiresAt: number; data: unknown }
+
+const GET_CACHE_TTL_MS = 15_000
+const getCache = new Map<string, CacheEntry>()
+
+export function clearApiCache(prefix?: string) {
+  if (!prefix) {
+    getCache.clear()
+    return
+  }
+  for (const key of getCache.keys()) {
+    if (key.startsWith(prefix)) getCache.delete(key)
+  }
+}
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const method = (init?.method ?? "GET").toUpperCase()
+  const useCache = method === "GET" && init?.cache !== "no-store"
+
+  if (useCache) {
+    const hit = getCache.get(path)
+    if (hit && hit.expiresAt > Date.now()) {
+      return hit.data as T
+    }
+  } else if (method !== "GET") {
+    getCache.clear()
+  }
+
   const response = await fetch(path, {
     ...init,
     headers: {
@@ -27,6 +54,9 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (!response.ok) {
     throw new ApiError(data.error || "The setup site could not complete that.", response.status, data as Record<string, unknown>);
+  }
+  if (useCache) {
+    getCache.set(path, { expiresAt: Date.now() + GET_CACHE_TTL_MS, data })
   }
   return data;
 }
@@ -69,6 +99,9 @@ export type Skill = {
   status: string;
   body: string;
   persona?: string;
+  tags?: string[];
+  use_cases?: string[];
+  technologies?: string[];
   governance?: GovernanceSummary;
 };
 

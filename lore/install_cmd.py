@@ -4,7 +4,7 @@
 in ~/.lore/bin on macOS, Linux, and Windows.
 
 Default install tries the optional map extra (Graphify) via wheels. If no
-prebuilt wheel matches, core Lore still installs so personas and MCP work.
+prebuilt wheel matches, core Lore still installs so personas and CLI tools work.
 Lore never compiles native extensions on install and never downloads
 Visual Studio Build Tools.
 """
@@ -291,7 +291,7 @@ def is_map_unavailable(output: str) -> bool:
 def map_missing_message() -> str:
     return (
         "Installed Lore without the codebase map.\n"
-        "Personas, skills, and MCP still work. The optional map dependencies\n"
+        "Personas, skills, and CLI tools still work. The optional map dependencies\n"
         "did not install under the binary-only constraints on this machine.\n"
         "Retry: lore-solo install --map\n"
         "Or use the prebuilt Docker demo image for the full feature set."
@@ -368,7 +368,7 @@ def run(argv: list[str] | None = None) -> None:
             "usage: lore-solo install [--map|--no-map]\n"
             "  (default) try map extra via wheels; fall back to core on compile failure\n"
             "  --map      require map extra (fail if it cannot install)\n"
-            "  --no-map   install core only (personas + MCP, no Graphify)\n"
+            "  --no-map   install core only (personas + CLI, no Graphify)\n"
             "  On Windows, prefer: uvx lore-solo install",
             file=sys.stderr,
         )

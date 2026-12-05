@@ -1,6 +1,6 @@
 [project]
 name = "lore-solo"
-version = "0.2.9"
+version = "1.0.0"
 description = "Governed persona and skill context for a solo developer’s coding agent."
 readme = "README.md"
 license = "MIT"
@@ -9,7 +9,6 @@ requires-python = ">=3.11"
 dependencies = [
     "PyYAML>=6",
     "tiktoken>=0.7",
-    "fastmcp>=2",
     "django>=5.1",
 ]
 
@@ -62,7 +61,7 @@ disallow_untyped_defs = false
 warn_return_any = false
 
 [[tool.mypy.overrides]]
-module = ["django.*", "fastmcp.*", "tiktoken.*"]
+module = ["django.*", "tiktoken.*"]
 ignore_missing_imports = true
 
 [tool.ruff]

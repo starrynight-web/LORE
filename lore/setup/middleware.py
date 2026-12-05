@@ -1,4 +1,4 @@
-"""The setup key guards the website. `lore mcp` never sees it."""
+"""The setup key guards the website. CLI commands never see it."""
 
 from __future__ import annotations
 

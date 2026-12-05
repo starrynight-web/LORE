@@ -1,4 +1,4 @@
-"""Register Lore without touching the real home directory."""
+"""Register Lore CLI standing rules and Agent Skills without touching the real home directory."""
 
 from __future__ import annotations
 
@@ -7,123 +7,75 @@ from pathlib import Path
 
 import pytest
 from lore.connect import (
-    MCP_SERVER_NAME,
+    detected_editors,
     install_command,
-    mcp_entry,
     register_agents,
     windows_command,
+    write_project_connect,
 )
 
 
-def test_uvx_is_the_command_when_nothing_is_installed(
+def test_install_and_windows_command_formats(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.delenv("LORE_COMMAND", raising=False)
     monkeypatch.delenv("LORE_LAUNCHER", raising=False)
-    monkeypatch.delenv("LORE_WORKSPACE", raising=False)
-    monkeypatch.setattr("lore.connect.Path.home", lambda: tmp_path)
-    monkeypatch.setattr("lore.connect.shutil.which", lambda _name: None)
     monkeypatch.chdir(tmp_path)
-    from lore.release import published_spec
-
-    assert mcp_entry("cursor") == {
-        "command": "uvx",
-        "args": [
-            "--managed-python",
-            "--python",
-            "3.12",
-            "--no-build",
-            published_spec(with_map=False),
-            "mcp",
-        ],
-        "env": {"LORE_WORKSPACE": str(tmp_path)},
-    }
     assert install_command() == "uvx lore-solo connect"
     assert windows_command("uvx lore-solo connect") == "uvx lore-solo connect"
     assert windows_command("scripts/lore-solo connect") == "scripts/lore-solo.ps1 connect"
 
 
-def test_mcp_entry_is_a_local_process(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setenv("LORE_COMMAND", "/opt/lore/bin/lore")
-    monkeypatch.setenv("LORE_WORKSPACE", str(tmp_path / "proj"))
-    assert mcp_entry("cursor") == {
-        "command": "/opt/lore/bin/lore",
-        "args": ["mcp"],
-        "env": {"LORE_WORKSPACE": str(tmp_path / "proj")},
-    }
-    vscode = mcp_entry("vscode", client="Cursor")
-    assert vscode["command"] == "/opt/lore/bin/lore"
-    assert vscode["args"] == ["mcp"]
-    assert vscode["type"] == "stdio"
-    assert vscode["env"] == {
-        "LORE_CLIENT": "Cursor",
-        "LORE_WORKSPACE": str(tmp_path / "proj"),
-    }
-
-
-def test_register_keeps_servers_already_in_the_file(
+def test_register_writes_cli_standing_rules_and_leaves_mcp_json_untouched(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("LORE_COMMAND", "lore")
     monkeypatch.setenv("LORE_WORKSPACE", str(tmp_path))
     monkeypatch.setattr("lore.connect.Path.home", lambda: tmp_path)
-    cursor = tmp_path / ".cursor" / "mcp.json"
-    cursor.parent.mkdir()
-    cursor.write_text(
-        json.dumps(
-            {
-                "mcpServers": {
-                    "other": {"command": "other"},
-                    "lore": {"command": "old-go-lore"},
-                }
-            }
-        )
-        + "\n",
-        encoding="utf-8",
-    )
-    codex = tmp_path / ".codex"
-    codex.mkdir()
-    (codex / "config.toml").write_text(
-        'model = "keep"\n\n[mcp_servers.other]\ncommand = "stay"\n',
-        encoding="utf-8",
-    )
+    cursor = tmp_path / ".cursor"
+    cursor.mkdir()
+    before = {"mcpServers": {"other": {"command": "other"}}}
+    (cursor / "mcp.json").write_text(json.dumps(before) + "\n", encoding="utf-8")
+    (tmp_path / ".codex").mkdir()
     (tmp_path / ".claude").mkdir()
-    (tmp_path / ".claude.json").write_text("{", encoding="utf-8")
     (tmp_path / ".gemini" / "config").mkdir(parents=True)
     (tmp_path / ".vscode").mkdir()
 
     result = register_agents(tmp_path, system="linux")
 
-    saved = json.loads(cursor.read_text(encoding="utf-8"))
-    assert saved["mcpServers"]["other"]["command"] == "other"
-    assert "lore" not in saved["mcpServers"]
-    assert saved["mcpServers"][MCP_SERVER_NAME]["command"] == "lore"
-    assert saved["mcpServers"][MCP_SERVER_NAME]["args"] == ["mcp"]
-    toml = (codex / "config.toml").read_text(encoding="utf-8")
-    assert 'model = "keep"' in toml
-    assert "[mcp_servers.other]" in toml
-    assert f'[mcp_servers."{MCP_SERVER_NAME}"]' in toml
-    assert 'command = "lore"' in toml
-    assert 'args = ["mcp"]' in toml
-    assert str(cursor) in result["written"]
-    assert any(item.startswith("Claude Code:") for item in result["skipped"])
+    saved = json.loads((cursor / "mcp.json").read_text(encoding="utf-8"))
+    assert saved == before
+    assert str(cursor / "mcp.json") not in result["written"]
     assert not (tmp_path / ".config" / "Claude").exists()
+
     rule = (tmp_path / ".cursor" / "rules" / "lore.mdc").read_text(encoding="utf-8")
     assert "alwaysApply: true" in rule
-    assert "get_context once" in rule
-    assert "get_skill" in rule
+    assert "lore-solo context" in rule
     assert "Edit only those files" not in rule
+
     agents = (tmp_path / ".codex" / "AGENTS.md").read_text(encoding="utf-8")
     claude = (tmp_path / ".claude" / "CLAUDE.md").read_text(encoding="utf-8")
-    assert "get_context once" in agents
-    assert "get_context once" in claude
+    assert "lore-solo context" in agents
+    assert "lore-solo context" in claude
+
     project_agents = (tmp_path / "AGENTS.md").read_text(encoding="utf-8")
-    assert "log_decision" in project_agents
-    assert "rule_ids" in project_agents
+    assert "lore-solo context" in project_agents
+    assert "lore-solo decision log" in project_agents
     anti = (tmp_path / ".agents" / "rules" / "lore.md").read_text(encoding="utf-8")
     assert "trigger: always_on" in anti
     copilot = (tmp_path / ".github" / "copilot-instructions.md").read_text(encoding="utf-8")
-    assert "get_context once" in copilot
+    assert "lore-solo context" in copilot
+    assert (tmp_path / ".agents" / "skills" / "lore-solo" / "SKILL.md").is_file()
+
+
+def test_detected_editors_and_project_connect(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("lore.connect.Path.home", lambda: tmp_path)
+    (tmp_path / ".cursor").mkdir()
+    (tmp_path / ".codex").mkdir()
+    assert detected_editors(tmp_path, "linux") == ["Cursor", "Codex"]
+    project = tmp_path / "proj"
+    project.mkdir()
+    written = write_project_connect(project)
+    assert str(project / "AGENTS.md") in written
+    assert (project / ".agents" / "skills" / "lore-solo" / "SKILL.md").is_file()
 
 
 def test_upsert_rule_refreshes_the_managed_block_and_keeps_user_text(tmp_path: Path) -> None:

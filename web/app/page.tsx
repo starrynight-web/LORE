@@ -3,22 +3,22 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import {
-  ArrowUpRightIcon,
-  BarChart3Icon,
+  ArrowRightIcon,
   CheckIcon,
   ChevronDownIcon,
   CopyIcon,
   LibraryIcon,
   PlusIcon,
-  SlidersHorizontalIcon,
+  ScrollTextIcon,
+  SearchIcon,
   UsersIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 
 import { ErrorAlert } from "@/components/error-alert"
 import { Onboarding } from "@/components/onboarding"
-import { Shell } from "@/components/Shell"
-import { SkillBarChart } from "@/components/skill-bar-chart"
+import { PageHero } from "@/components/page-hero"
+import { TelemetryExport } from "@/components/telemetry-export"
 import { TokenSplineChart } from "@/components/token-spline-chart"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -28,8 +28,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { api, type Persona, type Skill, type Usage } from "@/lib/api"
-import { personaHref } from "@/lib/routes"
+import { Input } from "@/components/ui/input"
+import { api, type Codebase, type Persona, type Skill, type Usage } from "@/lib/api"
+import { personaHref, skillHref } from "@/lib/routes"
+import { statusLabel } from "@/lib/sort"
 import { cn } from "@/lib/utils"
 
 export default function DashboardPage() {
@@ -38,10 +40,12 @@ export default function DashboardPage() {
   const [prompt, setPrompt] = useState("")
   const [personas, setPersonas] = useState<Persona[]>([])
   const [skills, setSkills] = useState<Skill[]>([])
+  const [codebases, setCodebases] = useState<Codebase[]>([])
   const [waitingCount, setWaitingCount] = useState(0)
   const [budget, setBudget] = useState<number>(800)
-  const [notchTab, setNotchTab] = useState<"connect" | "mcp" | "store">("connect")
-  const [modal, setModal] = useState<"skills" | "persona" | null>(null)
+  const [notchTab, setNotchTab] = useState<"connect" | "store">("connect")
+  const [tableFilter, setTableFilter] = useState("")
+  const [modal, setModal] = useState<"skills" | "persona" | "convention" | null>(null)
   const [error, setError] = useState("")
 
   const reload = useCallback(() => {
@@ -50,7 +54,7 @@ export default function DashboardPage() {
       .catch((exc: Error) => setError(exc.message))
     api<{ command?: string; prompt: string }>("/api/connect")
       .then((row) => {
-        setCommand(row.command ?? "")
+        setCommand(row.command || "uvx lore-solo connect")
         setPrompt(row.prompt)
       })
       .catch((exc: Error) => setError(exc.message))
@@ -62,6 +66,9 @@ export default function DashboardPage() {
         setSkills(res.skills ?? [])
         setWaitingCount((res.waiting ?? []).length)
       })
+      .catch(() => {})
+    api<{ codebases: Codebase[] }>("/api/codebases")
+      .then((res) => setCodebases(res.codebases ?? []))
       .catch(() => {})
     api<{ token_budget?: number }>("/api/settings")
       .then((res) => {
@@ -78,12 +85,45 @@ export default function DashboardPage() {
     () => skills.filter((s) => s.status === "stable").length,
     [skills]
   )
+  const stablePersonasCount = useMemo(
+    () => personas.filter((p) => p.status === "stable").length,
+    [personas]
+  )
   const installedSkillsCount = skills.length + waitingCount
   const activeBudget = usage?.tokens?.budget ?? budget
+  const tokensTotal = usage?.tokens?.total ?? 0
   const tokensAvg = usage?.tokens?.avg ?? 0
   const tokensMax = usage?.tokens?.max ?? 0
 
-  const connectCmd = command || "lore-solo connect"
+  const skillCallCounts = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const row of usage?.skills ?? []) {
+      map.set(row.id, row.count)
+      map.set(row.name, row.count)
+    }
+    return map
+  }, [usage])
+
+  const filteredSkills = useMemo(() => {
+    const needle = tableFilter.trim().toLowerCase()
+    const list = needle
+      ? skills.filter(
+          (skill) =>
+            skill.title.toLowerCase().includes(needle) ||
+            (skill.persona ?? "").toLowerCase().includes(needle) ||
+            skill.id.toLowerCase().includes(needle)
+        )
+      : skills
+    return [...list].sort((a, b) => {
+      const ca = skillCallCounts.get(a.id) ?? skillCallCounts.get(a.title) ?? 0
+      const cb = skillCallCounts.get(b.id) ?? skillCallCounts.get(b.title) ?? 0
+      if (cb !== ca) return cb - ca
+      return a.title.localeCompare(b.title)
+    })
+  }, [skills, tableFilter, skillCallCounts])
+
+  const connectCmd = command || "uvx lore-solo connect"
+  const workspaceBadge = codebases[0]?.name ? `workspace:${codebases[0].name}` : null
 
   const copyCommand = () => {
     navigator.clipboard.writeText(connectCmd).then(
@@ -100,337 +140,426 @@ export default function DashboardPage() {
   }
 
   return (
-    <Shell>
+    <>
       <ErrorAlert message={error} />
 
-      {/* HERO ROW */}
-      <div className="flex flex-wrap items-end justify-between gap-5 pt-1">
-        <div>
-          <h1 className="text-[30px] font-bold tracking-[-0.03em] leading-[1.15]">
-            Dashboard
-          </h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Let&apos;s make this coding session productive.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-7">
-          <div>
-            <div className="text-[11.5px] text-muted-foreground">Installed skills</div>
-            <div className="text-[26px] font-bold tabular-nums">
-              {installedSkillsCount}
-              {waitingCount > 0 ? (
-                <span className="ml-1.5 text-xs font-medium text-muted-foreground">
-                  ({waitingCount} inbox)
-                </span>
-              ) : null}
-            </div>
-          </div>
-          <div>
-            <div className="text-[11.5px] text-muted-foreground">Created personas</div>
-            <div className="text-[26px] font-bold tabular-nums">{personas.length}</div>
-          </div>
-
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button className="rounded-full px-4 py-2 text-[13px] font-semibold" />
-              }
-            >
-              <PlusIcon className="size-4" />
-              Add
-              <ChevronDownIcon className="size-3.5 opacity-75" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48 rounded-2xl p-1.5">
-              <DropdownMenuItem
-                onClick={() => setModal("skills")}
-                className="cursor-pointer rounded-xl px-3 py-2 text-[13px] font-medium"
+      {/* DASHBOARD HEADER */}
+      <PageHero
+        title="Overview"
+        subtitle="Workspace telemetry, skills, and editor connection."
+        action={
+          <>
+            {workspaceBadge ? (
+              <span className="rounded-md bg-[var(--ag-bg-code)] px-2 py-1 font-mono text-xs text-[var(--ag-text-code)]">
+                {workspaceBadge}
+              </span>
+            ) : null}
+            <TelemetryExport />
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button className="h-8 rounded-lg bg-[var(--ag-bg-cta-primary)] px-3 text-xs font-medium text-[var(--ag-text-on-cta)] hover:opacity-90" />
+                }
               >
-                <LibraryIcon className="size-4" />
-                Add skill
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => setModal("persona")}
-                className="cursor-pointer rounded-xl px-3 py-2 text-[13px] font-medium"
-              >
-                <UsersIcon className="size-4" />
-                Create persona
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
-
-      {/* TOP BENTO ROW */}
-      <div className="grid grid-cols-1 gap-[18px] lg:grid-cols-[0.95fr_1.55fr]">
-        {/* EDITOR & MCP QUICKSTART CARD */}
-        <Card className="flex min-h-[290px] flex-col justify-between px-[22px] py-5">
-          <div>
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <div className="inline-flex items-center gap-1 rounded-full bg-muted p-1">
-                <button
-                  type="button"
-                  onClick={() => setNotchTab("connect")}
-                  className={cn(
-                    "rounded-full px-3 py-1.5 text-xs font-semibold transition-all",
-                    notchTab === "connect"
-                      ? "bg-card text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
+                <PlusIcon className="size-3.5" />
+                New
+                <ChevronDownIcon className="size-3 opacity-75" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-44 rounded-lg p-1">
+                <DropdownMenuItem
+                  onClick={() => setModal("skills")}
+                  className="cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium"
                 >
-                  Connect IDE
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setNotchTab("mcp")}
-                  className={cn(
-                    "rounded-full px-3 py-1.5 text-xs font-semibold transition-all",
-                    notchTab === "mcp"
-                      ? "bg-card text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
+                  <LibraryIcon className="size-3.5" />
+                  Add skill
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => setModal("persona")}
+                  className="cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium"
                 >
-                  MCP
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setNotchTab("store")}
-                  className={cn(
-                    "rounded-full px-3 py-1.5 text-xs font-semibold transition-all",
-                    notchTab === "store"
-                      ? "bg-card text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
+                  <UsersIcon className="size-3.5" />
+                  Create persona
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => setModal("convention")}
+                  className="cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium"
                 >
-                  Store
-                </button>
-              </div>
-              <Link
-                href="/connect"
-                aria-label="Open connect settings"
-                className="grid size-9 place-items-center rounded-full border border-border bg-card text-foreground transition-transform hover:scale-105"
-              >
-                <ArrowUpRightIcon className="size-4" />
-              </Link>
-            </div>
+                  <ScrollTextIcon className="size-3.5" />
+                  Add convention
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
+        }
+      />
 
-            {notchTab === "connect" ? (
-              <div className="flex flex-col gap-3">
-                <div>
-                  <div className="text-[15px] font-semibold tracking-[-0.01em]">
-                    Connect your editor
-                  </div>
-                  <p className="mt-0.5 text-[12.5px] text-muted-foreground">
-                    Registers Lore MCP and standing rules with installed IDEs.
-                  </p>
-                </div>
-                <div className="flex items-center justify-between gap-2 rounded-2xl border border-border bg-muted/70 px-3.5 py-2.5">
-                  <code className="truncate font-mono text-xs text-foreground">
-                    {connectCmd}
-                  </code>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={copyCommand}
-                    className="shrink-0 rounded-full px-3 text-xs"
-                  >
-                    <CopyIcon className="size-3" />
-                    Copy
-                  </Button>
-                </div>
-              </div>
-            ) : notchTab === "mcp" ? (
-              <div className="flex flex-col gap-2.5">
-                <div className="text-[15px] font-semibold tracking-[-0.01em]">
-                  MCP surfaces &amp; budget
-                </div>
-                <div className="grid grid-cols-2 gap-2.5 text-xs">
-                  <div className="rounded-2xl bg-muted/70 p-3">
-                    <div className="font-semibold text-foreground">Coding (default)</div>
-                    <div className="mt-0.5 text-muted-foreground">
-                      5 tools · {activeBudget} tok/call cap
-                    </div>
-                  </div>
-                  <div className="rounded-2xl bg-muted/70 p-3">
-                    <div className="font-semibold text-foreground">Autonomous (--full)</div>
-                    <div className="mt-0.5 text-muted-foreground">
-                      Install, persona, scan, approve
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-2.5">
-                <div className="text-[15px] font-semibold tracking-[-0.01em]">
-                  Store readiness
-                </div>
-                <div className="grid grid-cols-3 gap-2 text-xs">
-                  <div className="rounded-2xl bg-muted/70 p-3">
-                    <div className="text-muted-foreground">Stable</div>
-                    <div className="mt-0.5 text-lg font-bold tabular-nums">
-                      {stableSkillsCount}
-                    </div>
-                  </div>
-                  <div className="rounded-2xl bg-muted/70 p-3">
-                    <div className="text-muted-foreground">Inbox</div>
-                    <div className="mt-0.5 text-lg font-bold tabular-nums">
-                      {waitingCount}
-                    </div>
-                  </div>
-                  <div className="rounded-2xl bg-muted/70 p-3">
-                    <div className="text-muted-foreground">Personas</div>
-                    <div className="mt-0.5 text-lg font-bold tabular-nums">
-                      {personas.length}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-3.5">
-            <span className="text-xs text-muted-foreground">
-              {notchTab === "connect"
-                ? "Need the full agent prompt?"
-                : notchTab === "mcp"
-                  ? "Tune token cap & draft provider"
-                  : "Review & approve waiting drafts"}
+      {/* 4-COLUMN KPI ROW */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Card className="gap-2 rounded-xl border border-[var(--ag-border-default)] bg-[var(--ag-bg-surface)] p-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[var(--ag-text-muted)]">Total Calls</span>
+            <span className="rounded-md bg-[var(--ag-status-success-bg)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--ag-status-success-fg)]">
+              live
             </span>
-            {notchTab === "connect" ? (
-              <Button size="sm" variant="outline" onClick={copyPrompt} className="rounded-full px-3.5 text-xs">
-                <CopyIcon className="size-3" />
-                Copy prompt
-              </Button>
-            ) : notchTab === "mcp" ? (
-              <Button size="sm" variant="outline" render={<Link href="/settings" />} className="rounded-full px-3.5 text-xs">
-                Settings
-              </Button>
-            ) : (
-              <Button size="sm" variant="outline" render={<Link href="/skills" />} className="rounded-full px-3.5 text-xs">
-                Open skills
-              </Button>
-            )}
+          </div>
+          <div className="text-[28px] leading-[34px] font-semibold tracking-[-0.5px] text-[var(--ag-text-primary)] tabular-nums">
+            {(usage?.calls ?? 0).toLocaleString()}
+          </div>
+          <div className="text-xs text-[var(--ag-text-muted)]">
+            {usage?.tokens?.tracked_calls ?? 0} tracked context lookups
           </div>
         </Card>
 
-        {/* MOST CALLED SKILLS BAR CHART CARD */}
-        <Card className="px-[22px] py-5">
-          <div className="mb-3.5 flex items-start justify-between gap-3">
-            <div>
-              <div className="text-[15px] font-semibold tracking-[-0.01em]">Most called skills</div>
-              <div className="mt-0.5 text-[12.5px] text-muted-foreground">
-                Skills most frequently served into agent context
-              </div>
-            </div>
-            <Link
-              href="/skills"
-              aria-label="Open skills"
-              className="grid size-9 place-items-center rounded-full border border-border bg-card text-foreground transition-transform hover:scale-105"
-            >
-              <BarChart3Icon className="size-4" />
-            </Link>
+        <Card className="gap-2 rounded-xl border border-[var(--ag-border-selection)] bg-[var(--ag-bg-selection)] p-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[var(--ag-text-link)]">Tokens Used</span>
+            <span className="rounded-md bg-[var(--ag-bg-surface)]/80 px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--ag-text-link)]">
+              avg {tokensAvg}
+            </span>
           </div>
-          <SkillBarChart rows={usage?.skills ?? []} />
+          <div className="text-[28px] leading-[34px] font-semibold tracking-[-0.5px] text-[var(--ag-text-primary)] tabular-nums">
+            {tokensTotal.toLocaleString()}
+          </div>
+          <div className="text-xs text-[var(--ag-text-secondary)]">
+            {activeBudget} tok/call cap · Peak {tokensMax}
+          </div>
+        </Card>
+
+        <Card className="gap-2 rounded-xl border border-[var(--ag-border-default)] bg-[var(--ag-bg-surface)] p-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[var(--ag-text-muted)]">Saved Skills</span>
+            {waitingCount > 0 ? (
+              <span className="rounded-md bg-[var(--ag-status-warning-bg)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--ag-status-warning-fg)]">
+                {waitingCount} inbox
+              </span>
+            ) : (
+              <span className="rounded-md bg-[var(--ag-status-success-bg)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--ag-status-success-fg)]">
+                {stableSkillsCount} ready
+              </span>
+            )}
+          </div>
+          <div className="text-[28px] leading-[34px] font-semibold tracking-[-0.5px] text-[var(--ag-text-primary)] tabular-nums">
+            {installedSkillsCount}
+          </div>
+          <div className="text-xs text-[var(--ag-text-muted)]">
+            {stableSkillsCount} approved · {skills.length - stableSkillsCount} draft
+          </div>
+        </Card>
+
+        <Card className="gap-2 rounded-xl border border-[var(--ag-border-default)] bg-[var(--ag-bg-surface)] p-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[var(--ag-text-muted)]">Personas</span>
+            <span className="rounded-md bg-[var(--ag-bg-code)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--ag-text-code)]">
+              {stablePersonasCount} active
+            </span>
+          </div>
+          <div className="text-[28px] leading-[34px] font-semibold tracking-[-0.5px] text-[var(--ag-text-primary)] tabular-nums">
+            {personas.length}
+          </div>
+          <div className="text-xs text-[var(--ag-text-muted)]">
+            {codebases.length} mapped workspace{codebases.length === 1 ? "" : "s"}
+          </div>
         </Card>
       </div>
 
-      {/* BOTTOM BENTO ROW */}
-      <div className="grid grid-cols-1 gap-[18px] lg:grid-cols-[0.95fr_1.55fr]">
-        {/* PERSONAS CARD */}
-        <Card className="px-[22px] py-5">
-          <div className="mb-3.5 flex items-start justify-between gap-3">
+      {/* 2-COLUMN MIDDLE ROW */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.85fr_1fr]">
+        {/* LEFT: TOKEN & CALL ACTIVITY */}
+        <Card className="gap-4 rounded-xl border border-[var(--ag-border-default)] bg-[var(--ag-bg-surface)] p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <div className="text-[15px] font-semibold tracking-[-0.01em]">Personas</div>
-              <div className="mt-0.5 text-[12.5px] text-muted-foreground">
-                Roles routing your approved skills
-              </div>
+              <h2 className="text-[14px] leading-5 font-medium tracking-[-0.1px] text-[var(--ag-text-primary)]">
+                Token &amp; Call Activity
+              </h2>
+              <p className="mt-0.5 text-xs text-[var(--ag-text-muted)]">
+                Token telemetry across <code className="font-mono text-[11px]">lore-solo context</code> calls
+              </p>
             </div>
-            <Link
-              href="/personas"
-              aria-label="Open personas"
-              className="grid size-9 place-items-center rounded-full border border-border bg-card text-foreground transition-transform hover:scale-105"
-            >
-              <ArrowUpRightIcon className="size-4" />
-            </Link>
-          </div>
-
-          {personas.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No personas yet.{" "}
-              <Link href="/personas" className="underline">
-                Create one
-              </Link>{" "}
-              or let your agent call <code className="font-mono text-xs">setup_persona</code>.
-            </p>
-          ) : (
-            <div className="flex flex-col gap-3">
-              {personas.slice(0, 4).map((p) => {
-                const isStable = p.status === "stable"
-                return (
-                  <Link
-                    key={p.id}
-                    href={personaHref(p.id)}
-                    className="flex items-center justify-between gap-3 rounded-xl px-1.5 py-1 transition-colors hover:bg-muted/60"
-                  >
-                    <div className="min-w-0">
-                      <div className="truncate text-[13.5px] font-semibold">{p.title}</div>
-                      <div className="truncate text-[12px] text-muted-foreground">
-                        {p.summary || `${p.skill_ids.length} skill(s)`}
-                      </div>
-                    </div>
-                    <span
-                      title={p.status}
-                      className={cn(
-                        "grid size-[26px] shrink-0 place-items-center rounded-full text-xs font-bold",
-                        isStable
-                          ? "bg-[var(--lore-sage)] text-[#1a2e1c]"
-                          : "bg-amber-500/20 text-amber-600 dark:text-amber-400"
-                      )}
-                    >
-                      {isStable ? <CheckIcon className="size-3.5" /> : "•"}
-                    </span>
-                  </Link>
-                )
-              })}
-            </div>
-          )}
-        </Card>
-
-        {/* SUMMARY / TOKEN TELEMETRY SPLINE CARD */}
-        <Card className="px-[22px] py-5">
-          <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <div className="text-[15px] font-semibold tracking-[-0.01em]">Summary</div>
-              <div className="mt-0.5 text-[12.5px] text-muted-foreground">
-                Token telemetry across <code className="font-mono text-xs">get_context</code> calls
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="flex items-center gap-3 rounded-full bg-muted px-3 py-1 text-[11.5px] text-muted-foreground">
-                <span>
-                  Calls <strong className="text-foreground tabular-nums">{usage?.calls ?? 0}</strong>
-                </span>
-                <span>
-                  Avg <strong className="text-foreground tabular-nums">{tokensAvg}</strong>
-                </span>
-                <span>
-                  Peak <strong className="text-foreground tabular-nums">{tokensMax}</strong>
-                </span>
-              </div>
-              <Link
-                href="/settings"
-                title="Budget settings"
-                aria-label="Budget settings"
-                className="grid size-9 place-items-center rounded-full border border-border bg-card text-foreground transition-transform hover:scale-105"
-              >
-                <SlidersHorizontalIcon className="size-4" />
-              </Link>
+            <div className="flex items-center gap-3 rounded-lg bg-[var(--ag-bg-control-subtle)] px-2.5 py-1 text-xs text-[var(--ag-text-muted)]">
+              <span>
+                Calls <strong className="font-mono text-[var(--ag-text-primary)]">{usage?.calls ?? 0}</strong>
+              </span>
+              <span>
+                Avg <strong className="font-mono text-[var(--ag-text-primary)]">{tokensAvg}</strong>
+              </span>
+              <span>
+                Peak <strong className="font-mono text-[var(--ag-text-primary)]">{tokensMax}</strong>
+              </span>
             </div>
           </div>
 
           <TokenSplineChart series={usage?.tokens?.series ?? []} budget={activeBudget} />
         </Card>
+
+        {/* RIGHT: CONNECTION & SETUP CONTROLS */}
+        <Card className="flex flex-col justify-between gap-4 rounded-xl border border-[var(--ag-border-default)] bg-[var(--ag-bg-surface)] p-5">
+          <div className="flex flex-col gap-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-[14px] leading-5 font-medium tracking-[-0.1px] text-[var(--ag-text-primary)]">
+                Connection &amp; Setup
+              </h2>
+              <div
+                role="group"
+                aria-label="Setup mode"
+                className="inline-flex items-center rounded-lg border border-[var(--ag-border-subtle)] bg-[var(--ag-bg-control-subtle)] p-0.5"
+              >
+                {(
+                  [
+                    { key: "connect", label: "IDE" },
+                    { key: "store", label: "Store" },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setNotchTab(tab.key)}
+                    aria-pressed={notchTab === tab.key}
+                    className={cn(
+                      "rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors",
+                      notchTab === tab.key
+                        ? "bg-[var(--ag-bg-segmented-active)] text-[var(--ag-text-primary)] shadow-xs"
+                        : "text-[var(--ag-text-muted)] hover:text-[var(--ag-text-primary)]"
+                    )}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {notchTab === "connect" ? (
+              <div className="flex flex-col divide-y divide-[var(--ag-border-subtle)]">
+                <div className="pb-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13px] font-medium text-[var(--ag-text-primary)]">
+                      CLI Connection
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-[var(--ag-text-muted)]">
+                    Writes standing rules and Agent Skill for your editor.
+                  </p>
+                  <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-[var(--ag-border-default)] bg-[var(--ag-bg-code)] px-2.5 py-1.5">
+                    <code className="truncate font-mono text-xs text-[var(--ag-text-code)]">
+                      {connectCmd}
+                    </code>
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      onClick={copyCommand}
+                      className="shrink-0 text-xs"
+                    >
+                      <CopyIcon className="size-3" />
+                      Copy
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="pt-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13px] font-medium text-[var(--ag-text-primary)]">
+                      Agent Prompt
+                    </span>
+                    <Button size="xs" variant="outline" onClick={copyPrompt}>
+                      <CopyIcon className="size-3" />
+                      Copy prompt
+                    </Button>
+                  </div>
+                  <p className="mt-0.5 text-xs text-[var(--ag-text-muted)]">
+                    Paste into any coding chat to load Lore context immediately.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col divide-y divide-[var(--ag-border-subtle)]">
+                <div className="flex items-center justify-between pb-3">
+                  <div>
+                    <div className="text-[13px] font-medium text-[var(--ag-text-primary)]">
+                      Approved Skills
+                    </div>
+                    <div className="text-xs text-[var(--ag-text-muted)]">
+                      Ready to serve into context
+                    </div>
+                  </div>
+                  <span className="font-mono text-sm font-semibold text-[var(--ag-text-primary)]">
+                    {stableSkillsCount}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between py-3">
+                  <div>
+                    <div className="text-[13px] font-medium text-[var(--ag-text-primary)]">
+                      Inbox Waiting
+                    </div>
+                    <div className="text-xs text-[var(--ag-text-muted)]">
+                      Needs role assignment
+                    </div>
+                  </div>
+                  <span className="font-mono text-sm font-semibold text-[var(--ag-text-primary)]">
+                    {waitingCount}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between pt-3">
+                  <div>
+                    <div className="text-[13px] font-medium text-[var(--ag-text-primary)]">
+                      Active Personas
+                    </div>
+                    <div className="text-xs text-[var(--ag-text-muted)]">
+                      Role routers in `.lore/`
+                    </div>
+                  </div>
+                  <span className="font-mono text-sm font-semibold text-[var(--ag-text-primary)]">
+                    {personas.length}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between border-t border-[var(--ag-border-subtle)] pt-3">
+            <Link
+              href="/connect"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[var(--ag-text-link)] hover:underline"
+            >
+              View connect guide
+              <ArrowRightIcon className="size-3" />
+            </Link>
+            <Link
+              href="/settings"
+              className="text-xs text-[var(--ag-text-muted)] hover:text-[var(--ag-text-primary)]"
+            >
+              Budget settings
+            </Link>
+          </div>
+        </Card>
       </div>
+
+      {/* FULL-WIDTH BOTTOM TABLE CARD */}
+      <Card className="gap-0 overflow-hidden rounded-xl border border-[var(--ag-border-default)] bg-[var(--ag-bg-surface)] py-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ag-border-default)] px-5 py-3.5">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-[14px] leading-5 font-medium tracking-[-0.1px] text-[var(--ag-text-primary)]">
+              Skills &amp; Activity
+            </h2>
+            <span className="rounded-md bg-[var(--ag-bg-code)] px-2 py-0.5 font-mono text-[11px] text-[var(--ag-text-code)]">
+              {filteredSkills.length} skill{filteredSkills.length === 1 ? "" : "s"}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <div className="relative w-56">
+              <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-[var(--ag-text-muted)]" />
+              <Input
+                value={tableFilter}
+                onChange={(event) => setTableFilter(event.target.value)}
+                placeholder="Filter skills, personas..."
+                aria-label="Filter skills"
+                className="h-8 rounded-lg border-[var(--ag-border-default)] bg-[var(--ag-bg-input)] pl-8 text-xs"
+              />
+            </div>
+            <Link
+              href="/skills"
+              className="inline-flex h-8 items-center rounded-lg border border-[var(--ag-border-control)] bg-[var(--ag-bg-control-subtle)] px-2.5 text-xs font-medium text-[var(--ag-text-primary)] hover:bg-[var(--ag-bg-control)]"
+            >
+              Manage all
+            </Link>
+          </div>
+        </div>
+
+        {filteredSkills.length === 0 ? (
+          <div className="px-5 py-8 text-center text-xs text-[var(--ag-text-muted)]">
+            {skills.length === 0 ? (
+              <>
+                No skills saved yet.{" "}
+                <button
+                  type="button"
+                  onClick={() => setModal("skills")}
+                  className="font-medium text-[var(--ag-text-link)] hover:underline"
+                >
+                  Add your first skill
+                </button>
+                .
+              </>
+            ) : (
+              "No skills match that filter."
+            )}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left">
+              <thead>
+                <tr className="border-b border-[var(--ag-border-subtle)] bg-[var(--ag-bg-shell)]/60">
+                  <th className="px-5 py-2.5 text-[11px] font-medium tracking-[0.2px] text-[var(--ag-text-muted)] uppercase">
+                    Skill / Name
+                  </th>
+                  <th className="px-4 py-2.5 text-[11px] font-medium tracking-[0.2px] text-[var(--ag-text-muted)] uppercase">
+                    Persona
+                  </th>
+                  <th className="px-4 py-2.5 text-[11px] font-medium tracking-[0.2px] text-[var(--ag-text-muted)] uppercase">
+                    Status
+                  </th>
+                  <th className="px-5 py-2.5 text-right text-[11px] font-medium tracking-[0.2px] text-[var(--ag-text-muted)] uppercase">
+                    Calls
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--ag-border-subtle)] text-[13px]">
+                {filteredSkills.slice(0, 8).map((skill) => {
+                  const isStable = skill.status === "stable"
+                  const calls =
+                    skillCallCounts.get(skill.id) ?? skillCallCounts.get(skill.title) ?? 0
+                  return (
+                    <tr
+                      key={skill.id}
+                      className="transition-colors hover:bg-[var(--ag-bg-control-subtle)]/60"
+                    >
+                      <td className="px-5 py-3">
+                        <Link
+                          href={skillHref(skill.id)}
+                          className="font-medium text-[var(--ag-text-primary)] hover:text-[var(--ag-text-link)] hover:underline"
+                        >
+                          {skill.title}
+                        </Link>
+                        {skill.summary ? (
+                          <div className="mt-0.5 max-w-md truncate text-xs text-[var(--ag-text-muted)]">
+                            {skill.summary}
+                          </div>
+                        ) : null}
+                      </td>
+                      <td className="px-4 py-3">
+                        {skill.persona ? (
+                          <Link
+                            href={personaHref(skill.persona)}
+                            className="inline-block rounded-md bg-[var(--ag-bg-code)] px-2 py-0.5 font-mono text-xs text-[var(--ag-text-code)] hover:underline"
+                          >
+                            {skill.persona.replace(/^persona:/, "")}
+                          </Link>
+                        ) : (
+                          <span className="text-xs text-[var(--ag-text-muted)]">—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium",
+                            isStable
+                              ? "bg-[var(--ag-status-success-bg)] text-[var(--ag-status-success-fg)]"
+                              : "bg-[var(--ag-status-warning-bg)] text-[var(--ag-status-warning-fg)]"
+                          )}
+                        >
+                          {isStable ? <CheckIcon className="size-3" /> : null}
+                          {statusLabel(skill.status)}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3 text-right font-mono text-[13px] text-[var(--ag-text-secondary)] tabular-nums">
+                        {calls}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
 
       {modal ? (
         <Onboarding
@@ -439,12 +568,18 @@ export default function DashboardPage() {
           onDone={() => {
             const kind = modal
             setModal(null)
-            toast.success(kind === "persona" ? "Persona saved as a draft." : "Skills added.")
+            toast.success(
+              kind === "persona"
+                ? "Persona saved as a draft."
+                : kind === "convention"
+                  ? "Convention saved as a draft."
+                  : "Skills added."
+            )
             reload()
           }}
           onClose={() => setModal(null)}
         />
       ) : null}
-    </Shell>
+    </>
   )
 }

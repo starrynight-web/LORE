@@ -8,7 +8,6 @@ import { toast } from "sonner"
 import { ErrorAlert } from "@/components/error-alert"
 import { Onboarding } from "@/components/onboarding"
 import { PageHero } from "@/components/page-hero"
-import { Shell } from "@/components/Shell"
 import { api, type Codebase } from "@/lib/api"
 import { codebaseHref } from "@/lib/routes"
 import { cn } from "@/lib/utils"
@@ -43,7 +42,7 @@ export default function CodebasePage() {
   }
 
   return (
-    <Shell>
+    <>
       <ErrorAlert message={error} />
       <PageHero
         title="Codebase"
@@ -127,6 +126,6 @@ export default function CodebasePage() {
           onClose={() => setOpen(false)}
         />
       ) : null}
-    </Shell>
+    </>
   )
 }

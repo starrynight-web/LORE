@@ -16,14 +16,18 @@ export function TokenSplineChart({
 
   if (series.length === 0) {
     return (
-      <div className="flex h-[130px] items-center justify-center rounded-2xl bg-muted/60 px-4 text-center text-xs text-muted-foreground">
-        Token telemetry appears after an agent calls <code className="mx-1 font-mono">get_context</code>.
+      <div className="flex h-[156px] items-center justify-center rounded-lg border border-dashed border-[var(--ag-border-default)] bg-[var(--ag-bg-control-subtle)] px-4 text-center text-xs text-[var(--ag-text-muted)]">
+        Token telemetry appears after an agent calls{" "}
+        <code className="mx-1 rounded bg-[var(--ag-bg-code)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--ag-text-code)]">
+          lore-solo context
+        </code>
+        .
       </div>
     )
   }
 
-  const width = 460
-  const height = 128
+  const width = 520
+  const height = 152
   const padLeft = 40
   const padRight = 16
   const padTop = 26
@@ -44,7 +48,6 @@ export function TokenSplineChart({
     return { x, y, point }
   })
 
-  // Smooth cubic spline path
   const pathD = coords.reduce((acc, cur, idx, arr) => {
     if (idx === 0) return `M ${cur.x.toFixed(1)} ${cur.y.toFixed(1)}`
     const prev = arr[idx - 1]
@@ -68,40 +71,26 @@ export function TokenSplineChart({
     <div className="w-full">
       <svg
         width="100%"
-        height="132"
+        height="156"
         viewBox={`0 0 ${width} ${height}`}
-        className="overflow-visible text-foreground"
+        className="overflow-visible text-[var(--ag-text-muted)]"
         role="img"
         aria-label="Token usage per context call"
       >
         <defs>
           <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#8fbc8f" stopOpacity="0.35" />
-            <stop offset="100%" stopColor="#8fbc8f" stopOpacity="0" />
+            <stop offset="0%" stopColor="var(--ag-chart-1)" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="var(--ag-chart-1)" stopOpacity="0" />
           </linearGradient>
         </defs>
 
-        <text x="4" y={padTop + 4} fill="currentColor" opacity="0.45" fontSize="10" className="font-mono">
+        <text x="4" y={padTop + 4} fill="currentColor" fontSize="10" className="font-mono">
           {maxVal}
         </text>
-        <text
-          x="4"
-          y={midY + 3}
-          fill="currentColor"
-          opacity="0.45"
-          fontSize="10"
-          className="font-mono"
-        >
+        <text x="4" y={midY + 3} fill="currentColor" fontSize="10" className="font-mono">
           {midVal}
         </text>
-        <text
-          x="4"
-          y={baselineY + 3}
-          fill="currentColor"
-          opacity="0.45"
-          fontSize="10"
-          className="font-mono"
-        >
+        <text x="4" y={baselineY + 3} fill="currentColor" fontSize="10" className="font-mono">
           0
         </text>
 
@@ -110,8 +99,8 @@ export function TokenSplineChart({
           y1={budgetY}
           x2={width - padRight}
           y2={budgetY}
-          stroke="currentColor"
-          strokeOpacity="0.14"
+          stroke="var(--ag-chart-3)"
+          strokeOpacity="0.55"
           strokeDasharray="4 4"
         />
         <line
@@ -119,24 +108,22 @@ export function TokenSplineChart({
           y1={midY}
           x2={width - padRight}
           y2={midY}
-          stroke="currentColor"
-          strokeOpacity="0.08"
-          strokeDasharray="4 4"
+          stroke="var(--ag-chart-grid)"
+          strokeWidth="1"
         />
         <line
           x1={padLeft}
           y1={baselineY}
           x2={width - padRight}
           y2={baselineY}
-          stroke="currentColor"
-          strokeOpacity="0.1"
-          strokeDasharray="4 4"
+          stroke="var(--ag-chart-grid)"
+          strokeWidth="1"
         />
 
         {coords.length > 1 ? (
           <>
             <path d={areaD} fill={`url(#${gradId})`} />
-            <path d={pathD} fill="none" stroke="#5f8f6a" strokeWidth="2.2" strokeLinecap="round" />
+            <path d={pathD} fill="none" stroke="var(--ag-chart-1)" strokeWidth="2" strokeLinecap="round" />
           </>
         ) : null}
 
@@ -153,22 +140,22 @@ export function TokenSplineChart({
               <circle
                 cx={item.x}
                 cy={item.y}
-                r={isSelected ? 4.5 : 3.5}
-                fill={isSelected ? "#8fbc8f" : "var(--card)"}
-                stroke="#8fbc8f"
-                strokeWidth={isSelected ? 2 : 1.7}
+                r={isSelected ? 4.5 : 3}
+                fill={isSelected ? "var(--ag-chart-1)" : "var(--ag-bg-surface)"}
+                stroke="var(--ag-chart-1)"
+                strokeWidth={isSelected ? 2 : 1.5}
               />
             </g>
           )
         })}
 
         <g transform={`translate(${tooltipX}, ${tooltipY})`}>
-          <rect x="-24" y="-6" width="48" height="20" rx="6" fill="var(--primary)" />
+          <rect x="-24" y="-6" width="48" height="20" rx="5" fill="var(--ag-bg-cta-primary)" />
           <text
             x="0"
             y="7"
             textAnchor="middle"
-            fill="var(--primary-foreground)"
+            fill="var(--ag-text-on-cta)"
             fontSize="10"
             fontWeight="600"
             className="font-mono"
@@ -177,12 +164,13 @@ export function TokenSplineChart({
           </text>
         </g>
       </svg>
-      <div className="mt-1 flex items-center justify-between text-[11.5px] text-muted-foreground">
-        <span>
-          Call <span className="font-mono text-foreground">{selected.point.id}</span> ·{" "}
+      <div className="mt-2 flex items-center justify-between text-xs text-[var(--ag-text-muted)]">
+        <span className="flex items-center gap-2">
+          <span className="inline-block size-2 rounded-full bg-[var(--ag-chart-1)]" />
+          Call <span className="font-mono text-[var(--ag-text-primary)]">{selected.point.id}</span> ·{" "}
           {selected.point.persona || "task"} ({selected.point.client})
         </span>
-        <span className="font-mono">
+        <span className="font-mono text-[var(--ag-text-secondary)]">
           {selected.point.tokens_used} / {selected.point.token_budget} tok
         </span>
       </div>

@@ -212,7 +212,6 @@ def locate_skill(project: Path, skill_name: str) -> tuple[Path, Doc] | None:
             doc.get("title"),
             tail,
             tail.split("@", 1)[0],
-            skill_name,
         }
         if needle in names or skill_name in names:
             return path, doc
@@ -285,12 +284,22 @@ def update_skill(
     summary: str | None = None,
     body: str | None = None,
     status: str | None = None,
+    tags: list[str] | None = None,
+    use_cases: list[str] | None = None,
+    technologies: list[str] | None = None,
 ) -> Doc:
     found = locate_skill(project, skill_name)
     if found is None:
         raise FileNotFoundError(skill_name)
     path, doc = found
-    before = (doc.get("title"), doc.get("summary"), doc.body)
+    before = (
+        doc.get("title"),
+        doc.get("summary"),
+        doc.body,
+        tuple(doc.header.get("tags") or []),
+        tuple(doc.header.get("use_cases") or []),
+        tuple(doc.header.get("technologies") or []),
+    )
     if title is not None:
         text = title.strip()
         if not text:
@@ -300,12 +309,26 @@ def update_skill(
         doc.header["summary"] = summary.strip()
     if body is not None:
         doc.body = body
+    if tags is not None:
+        doc.header["tags"] = tags
+    if use_cases is not None:
+        doc.header["use_cases"] = use_cases
+    if technologies is not None:
+        doc.header["technologies"] = technologies
     promote = False
     if status is not None:
         if status not in {"draft", "stable"}:
             raise ValueError("Status must be draft or stable.")
         promote = status == "stable"
-    content_changed = (doc.get("title"), doc.get("summary"), doc.body) != before
+    after = (
+        doc.get("title"),
+        doc.get("summary"),
+        doc.body,
+        tuple(doc.header.get("tags") or []),
+        tuple(doc.header.get("use_cases") or []),
+        tuple(doc.header.get("technologies") or []),
+    )
+    content_changed = after != before
     if content_changed or status is not None:
         doc.header["status"] = "draft"
     if content_changed:

@@ -175,10 +175,12 @@ def test_approve_survives_after_django_stops() -> None:
         assert "connect" in install["command"]
         assert "uvx lore-solo connect" in install["prompt"]
         assert "macOS, Linux, or Windows" in install["prompt"]
-        written = _request(port, key, "POST", "/api/connect")
-        assert written["mcpServers"]["lore-solo"]["command"] == "lore"
-        assert written["mcpServers"]["lore-solo"]["args"] == ["mcp"]
-        assert (project / ".cursor" / "mcp.json").is_file()
+        # CLI-only connect writes standing rules and agent skill, no MCP files.
+        cli_written = _request(port, key, "POST", "/api/connect")
+        assert "mcpServers" not in cli_written
+        assert not (project / ".cursor" / "mcp.json").exists()
+        assert (project / "AGENTS.md").is_file()
+        assert (project / ".agents" / "skills" / "lore-solo" / "SKILL.md").is_file()
     finally:
         proc.terminate()
         proc.wait(timeout=5)
@@ -337,3 +339,61 @@ def test_update_to_stable_item_demotes_and_approve_blocks() -> None:
         finally:
             proc.terminate()
             proc.wait(timeout=5)
+
+
+def _download(port: int, key: str, path: str) -> tuple[int, dict[str, str], str]:
+    request = urllib.request.Request(
+        f"http://127.0.0.1:{port}{path}", headers={"X-Lore-Key": key}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=5) as response:
+            headers = {k.lower(): v for k, v in response.headers.items()}
+            return response.status, headers, response.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        return exc.code, {}, exc.read().decode("utf-8")
+
+
+def test_stats_export_downloads_json_and_csv() -> None:
+    project = ROOT / ".tmp" / "setup-export"
+    if project.exists():
+        shutil.rmtree(project)
+    (project / ".lore" / "decisions").mkdir(parents=True)
+    (project / ".lore" / "decisions" / "dec-0001.md").write_text(
+        "---\nid: dec-0001\ntool: get_context\nverdict: ok\npersona: task\nclient: Cursor\n"
+        "tokens_used: 120\ntoken_budget: 800\ntime: '2026-03-10T09:00:00+00:00'\n---\nbody\n",
+        encoding="utf-8",
+    )
+    port = _free_port()
+    key = "export-key"
+    proc = _server(port, key, project)
+    try:
+        _wait_until_up(port, proc)
+        _request(port, key, "POST", "/api/workspace", {"path": str(project)})
+
+        status, headers, body = _download(port, key, "/api/stats/export?period=daily&days=3660")
+        assert status == 200
+        assert headers["content-type"].startswith("application/json")
+        assert "attachment" in headers["content-disposition"]
+        assert headers["content-disposition"].endswith('.json"')
+        report = json.loads(body)
+        assert report["totals"]["calls"] == 1
+
+        status, headers, body = _download(
+            port, key, "/api/stats/export?period=weekly&format=csv&days=3660"
+        )
+        assert status == 200
+        assert headers["content-type"].startswith("text/csv")
+        assert ".csv" in headers["content-disposition"]
+        assert body.splitlines()[0].startswith("period,period_start,period_end,calls")
+        assert "2026-03-09" in body
+
+        for bad in ("period=monthly", "format=xml", "days=abc", "days=0"):
+            status, _headers, text = _download(port, key, f"/api/stats/export?{bad}")
+            assert status == 400, bad
+            assert "error" in json.loads(text)
+
+        status, _headers, _text = _download(port, "wrong-key", "/api/stats/export")
+        assert status == 401
+    finally:
+        proc.terminate()
+        proc.wait(timeout=5)

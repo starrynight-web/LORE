@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lore — Solo Dashboard × Enterprise Sidebar</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+      transition: background 0.3s ease, color 0.2s ease;
+    }
+    button, input { font: inherit; color: inherit; outline: none; }
+    button { cursor: pointer; border: none; background: none; }
+    a { color: inherit; text-decoration: none; }
+    code { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+
+    :root, [data-mode="light"] {
+      --sage: #8fbc8f;
+      --sage-deep: #5f8f6a;
+      --sage-soft: rgba(143, 188, 143, 0.28);
+      --sage-bright: #a8d5a2;
+      --lavender: #a59bf3;
+      --lavender-deep: #7c6fd6;
+      --lavender-soft: rgba(165, 155, 243, 0.22);
+      --lavender-mist: #c8c0f5;
+
+      --bg-canvas:
+        radial-gradient(circle at 8% 88%, rgba(165, 155, 243, 0.42) 0%, transparent 42%),
+        radial-gradient(circle at 94% 8%, rgba(143, 188, 143, 0.28) 0%, transparent 44%),
+        linear-gradient(135deg, #ececf2 0%, #e6e8ef 100%);
+      --bg-card: #ffffff;
+      --bg-muted: #f2f2f6;
+      --border: rgba(20, 22, 30, 0.08);
+      --shadow-card: 0 12px 32px -12px rgba(24, 26, 40, 0.08), 0 1px 2px rgba(24, 26, 40, 0.03);
+      --text-primary: #18191d;
+      --text-secondary: #686b75;
+      --text-muted: #9295a0;
+      --accent: #1c1d21;
+      --accent-fg: #ffffff;
+      --sidebar-w: 268px;
+      --radius-card: 22px;
+
+      --sidebar-bg:
+        linear-gradient(165deg,
+          rgba(255, 236, 220, 0.92) 0%,
+          rgba(232, 226, 248, 0.95) 42%,
+          rgba(214, 228, 218, 0.92) 100%);
+      --sidebar-border: rgba(20, 22, 30, 0.06);
+      --sidebar-text: #2e323a;
+      --sidebar-text-strong: #141517;
+      --sidebar-text-soft: #3f434c;
+      --sidebar-text-muted: #555964;
+      --sidebar-label: #5a5e68;
+      --sidebar-search-bg: rgba(255, 255, 255, 0.72);
+      --sidebar-search-border: rgba(20, 22, 30, 0.07);
+      --sidebar-search-text: #4a4e58;
+      --sidebar-kbd-bg: rgba(20, 22, 30, 0.05);
+      --sidebar-hover: rgba(255, 255, 255, 0.55);
+      --sidebar-card-bg: rgba(255, 255, 255, 0.68);
+      --chart-line: #5f8f6a;
+      --chart-axis: #9295a0;
+      --demo-tag-bg: rgba(255, 255, 255, 0.88);
+    }
+
+    [data-mode="dark"] {
+      --sage: #8fbc8f;
+      --sage-deep: #a8d5a2;
+      --sage-soft: rgba(143, 188, 143, 0.22);
+      --sage-bright: #8fbc8f;
+      --lavender: #b4aaf7;
+      --lavender-deep: #8b7fe0;
+      --lavender-soft: rgba(180, 170, 247, 0.2);
+
+      --bg-canvas:
+        radial-gradient(circle at 8% 88%, rgba(124, 108, 210, 0.28) 0%, transparent 45%),
+        radial-gradient(circle at 94% 8%, rgba(95, 143, 106, 0.18) 0%, transparent 44%),
+        linear-gradient(135deg, #121319 0%, #181a22 100%);
+      --bg-card: #1d1f28;
+      --bg-muted: #252834;
+      --border: rgba(255, 255, 255, 0.08);
+      --shadow-card: 0 12px 32px -12px rgba(0, 0, 0, 0.55);
+      --text-primary: #f3f4f8;
+      --text-secondary: #a1a5b4;
+      --text-muted: #727788;
+      --accent: #f3f4f8;
+      --accent-fg: #14151a;
+
+      --sidebar-bg:
+        linear-gradient(165deg,
+          rgba(48, 36, 42, 0.98) 0%,
+          rgba(36, 34, 52, 0.98) 45%,
+          rgba(28, 40, 36, 0.98) 100%);
+      --sidebar-border: rgba(255, 255, 255, 0.07);
+      --sidebar-text: #d8dae3;
+      --sidebar-text-strong: #f3f4f8;
+      --sidebar-text-soft: #c2c5d0;
+      --sidebar-text-muted: #a8acb8;
+      --sidebar-label: #9aa0b0;
+      --sidebar-search-bg: rgba(255, 255, 255, 0.07);
+      --sidebar-search-border: rgba(255, 255, 255, 0.1);
+      --sidebar-search-text: #b4b8c5;
+      --sidebar-kbd-bg: rgba(255, 255, 255, 0.1);
+      --sidebar-hover: rgba(255, 255, 255, 0.08);
+      --sidebar-card-bg: rgba(255, 255, 255, 0.07);
+      --chart-line: #8fbc8f;
+      --chart-axis: #727788;
+      --demo-tag-bg: rgba(29, 31, 40, 0.92);
+    }
+
+    .app {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* ========================================================================
+       ENTERPRISE SIDEBAR (structure kept, accents → lavender / sage)
+       ======================================================================== */
+    .sidebar {
+      width: var(--sidebar-w);
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      padding: 14px 12px 16px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--sidebar-border);
+      z-index: 30;
+    }
+
+    .workspace-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 10px 12px;
+      margin-bottom: 10px;
+    }
+    .workspace-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(145deg, var(--lavender), var(--lavender-deep));
+      color: #fff;
+      font-weight: 700;
+      font-size: 15px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(124, 111, 214, 0.28);
+    }
+    .workspace-meta { min-width: 0; flex: 1; }
+    .workspace-name {
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .workspace-sub {
+      font-size: 11px;
+      color: var(--sidebar-text-soft);
+      margin-top: 1px;
+    }
+    .workspace-role {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--sidebar-text-muted);
+      margin-top: 2px;
+    }
+    .badge-tier {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      background: var(--lavender);
+      color: #fff;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .cmd-search {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--sidebar-search-bg);
+      border: 1px solid var(--sidebar-search-border);
+      border-radius: 12px;
+      padding: 8px 11px;
+      margin: 0 4px 14px;
+      font-size: 12px;
+      color: var(--sidebar-search-text);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    }
+    .cmd-search kbd {
+      margin-left: auto;
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: var(--sidebar-kbd-bg);
+      color: var(--sidebar-text-muted);
+    }
+
+    .nav-primary {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin: 0 4px 14px;
+    }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 12px;
+      font-size: 12.5px;
+      font-weight: 550;
+      color: var(--sidebar-text);
+      text-align: left;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+    .nav-item:hover { background: var(--sidebar-hover); color: var(--sidebar-text-strong); }
+    .nav-item.active {
+      background: var(--lavender);
+      color: #fff;
+      box-shadow: 0 6px 16px rgba(124, 111, 214, 0.28);
+    }
+    .nav-ico {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+    .nav-ico svg { display: block; }
+    .nav-item .nav-ico { width: 30px; height: 30px; border-radius: 9px; }
+    .nav-item.active .nav-ico {
+      background: rgba(255, 255, 255, 0.24) !important;
+      color: #fff !important;
+    }
+    .nav-item.active .nav-ico svg { stroke: #fff; }
+
+    .ico-lavender { background: rgba(165, 155, 243, 0.28); color: #6b5fd4; }
+    .ico-sage { background: rgba(143, 188, 143, 0.32); color: #3f7a4a; }
+    .ico-peach { background: rgba(255, 176, 140, 0.32); color: #c45f2e; }
+    .ico-sky { background: rgba(125, 184, 220, 0.32); color: #2a7aa8; }
+    .ico-rose { background: rgba(232, 150, 180, 0.3); color: #b04572; }
+    .ico-mint { background: rgba(120, 200, 180, 0.3); color: #2a8a72; }
+    .ico-amber { background: rgba(240, 190, 110, 0.34); color: #a86b12; }
+
+    [data-mode="dark"] .ico-lavender { background: rgba(165, 155, 243, 0.22); color: #c4bcf8; }
+    [data-mode="dark"] .ico-sage { background: rgba(143, 188, 143, 0.22); color: #a8d5a2; }
+    [data-mode="dark"] .ico-peach { background: rgba(255, 176, 140, 0.2); color: #ffb48c; }
+    [data-mode="dark"] .ico-sky { background: rgba(125, 184, 220, 0.2); color: #8ecae8; }
+    [data-mode="dark"] .ico-rose { background: rgba(232, 150, 180, 0.2); color: #f0a8c4; }
+    [data-mode="dark"] .ico-mint { background: rgba(120, 200, 180, 0.2); color: #7ed4bc; }
+    [data-mode="dark"] .ico-amber { background: rgba(240, 190, 110, 0.2); color: #f0c878; }
+
+    .nav-group { margin: 0 4px 12px; }
+    .nav-group-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--sidebar-label);
+      padding: 6px 11px 6px;
+    }
+    .nav-sub {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      width: 100%;
+      padding: 7px 11px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--sidebar-text);
+      text-align: left;
+      transition: background 0.12s ease;
+    }
+    .nav-sub:hover { background: var(--sidebar-hover); color: var(--sidebar-text-strong); }
+    .nav-sub .live {
+      margin-left: auto;
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--sage-soft);
+      color: var(--sage-deep);
+      border: 1px solid rgba(95, 143, 106, 0.25);
+    }
+    .nav-sub .count {
+      margin-left: auto;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--sidebar-text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .platform-card {
+      margin: auto 4px 0;
+      padding: 12px 13px;
+      border-radius: 14px;
+      background: var(--sidebar-card-bg);
+      border: 1px solid var(--sidebar-border);
+      box-shadow: 0 4px 14px rgba(24, 26, 40, 0.04);
+    }
+    .platform-card-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 650;
+      color: var(--sidebar-text-strong);
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--sage-deep);
+      box-shadow: 0 0 0 3px var(--sage-soft);
+      flex-shrink: 0;
+    }
+    .platform-card-desc {
+      font-size: 11px;
+      color: var(--sidebar-text-soft);
+      margin-top: 5px;
+      padding-left: 16px;
+    }
+
+    /* ========================================================================
+       MAIN — SOLO DASHBOARD
+       ======================================================================== */
+    .main {
+      flex: 1;
+      min-width: 0;
+      padding: 22px 28px 48px;
+      max-width: 1280px;
+    }
+
+    .hero {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+    .hero h1 {
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+    }
+    .hero-sub {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+    .hero-stats {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      flex-wrap: wrap;
+    }
+    .stat-label { font-size: 11.5px; color: var(--text-secondary); }
+    .stat-value { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--accent); color: var(--accent-fg); }
+    .btn-secondary {
+      background: var(--bg-card);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+    }
+    .btn-sm { padding: 6px 13px; font-size: 12px; }
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+    }
+
+    .icon-circle {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      flex-shrink: 0;
+      transition: transform 0.12s ease;
+    }
+    .icon-circle:hover { transform: scale(1.05); }
+
+    .bento-row {
+      display: grid;
+      grid-template-columns: 0.95fr 1.55fr;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 980px) {
+      .bento-row { grid-template-columns: 1fr; }
+      .sidebar { width: 240px; }
+    }
+    @media (max-width: 720px) {
+      .app { flex-direction: column; }
+      .sidebar {
+        width: 100%;
+        height: auto;
+        position: relative;
+        max-height: none;
+      }
+      .main { padding: 18px 16px 40px; }
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      padding: 20px 22px;
+      box-shadow: var(--shadow-card);
+    }
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .card-title { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+    .card-desc { font-size: 12.5px; color: var(--text-secondary); margin-top: 2px; }
+
+    .connect-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 290px;
+    }
+    .tab-pills {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--bg-muted);
+      padding: 4px;
+      border-radius: 999px;
+    }
+    .tab-btn {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      transition: all 0.14s ease;
+    }
+    .tab-btn.active {
+      background: var(--bg-card);
+      color: var(--text-primary);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    }
+
+    .cmd-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(242, 242, 246, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 10px 14px;
+      margin-top: 12px;
+    }
+    .cmd-box code {
+      font-size: 12px;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .connect-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+      margin-top: 16px;
+    }
+    .connect-footer span { font-size: 12px; color: var(--text-muted); }
+
+    .mcp-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .mcp-tile {
+      background: var(--bg-muted);
+      border-radius: 16px;
+      padding: 12px;
+      font-size: 12px;
+    }
+    .mcp-tile strong { display: block; margin-bottom: 3px; }
+
+    .store-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .store-tile {
+      background: var(--bg-muted);
+      border-radius: 16px;
+      padding: 12px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+    .store-tile .n {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+
+    /* Skill bars — sage / lavender */
+    .skill-bars { display: flex; flex-direction: column; gap: 12px; padding-top: 2px; }
+    .skill-row { display: flex; flex-direction: column; gap: 5px; }
+    .skill-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      gap: 10px;
+    }
+    .skill-meta .name { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .skill-meta .calls {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    .bar-track {
+      height: 24px;
+      border-radius: 999px;
+      background: var(--bg-muted);
+      padding: 3px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    /* Personas */
+    .persona-list { display: flex; flex-direction: column; gap: 4px; }
+    .persona-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 6px;
+      border-radius: 12px;
+      transition: background 0.12s ease;
+    }
+    .persona-row:hover { background: rgba(242, 242, 246, 0.7); }
+    .persona-row .title { font-size: 13.5px; font-weight: 600; }
+    .persona-row .summary { font-size: 12px; color: var(--text-secondary); margin-top: 1px; }
+    .check {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--sage-bright);
+      color: #1a2e1c;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    /* Summary chart */
+    .summary-pills {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--bg-muted);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+    .summary-pills strong {
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      margin-left: 3px;
+    }
+    .chart-wrap { position: relative; margin-top: 4px; }
+    .chart-tooltip {
+      position: absolute;
+      left: 58%;
+      top: 8px;
+      background: var(--accent);
+      color: var(--accent-fg);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 8px;
+      pointer-events: none;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 28px;
+      right: 28px;
+      z-index: 9998;
+      background: #14161a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 12.5px;
+      font-weight: 500;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(6px);
+      transition: all 0.2s ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    .demo-tag {
+      position: fixed;
+      bottom: 28px;
+      left: calc(var(--sidebar-w) + 28px);
+      z-index: 40;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: var(--demo-tag-bg);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-card);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      backdrop-filter: blur(10px);
+    }
+    .demo-tag .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+    .mode-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      background: var(--bg-muted);
+      padding: 3px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+    .mode-toggle button {
+      width: 30px;
+      height: 26px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+    .mode-toggle button.active {
+      background: var(--bg-card);
+      color: var(--text-primary);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+    }
+    .chart-axis { fill: var(--chart-axis); }
+    .chart-line { stroke: var(--chart-line); }
+    .chart-dot-ring { stroke: var(--text-primary); fill: var(--bg-card); }
+    .chart-dot-core { fill: var(--sage); }
+    @media (max-width: 720px) {
+      .demo-tag { left: 16px; bottom: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- ENTERPRISE SIDEBAR -->
+    <aside class="sidebar" aria-label="Workspace navigation">
+      <div class="workspace-card">
+        <div class="workspace-avatar" aria-hidden="true">L</div>
+        <div class="workspace-meta">
+          <div class="workspace-name">Northstar Digital</div>
+          <div class="workspace-sub">Test workspace</div>
+          <div class="workspace-role">WORKSPACE_ADMIN</div>
+        </div>
+        <span class="badge-tier">ENTERPRISE</span>
+      </div>
+
+      <button class="cmd-search" type="button" onclick="toast('Command palette (⌘K)')" aria-label="Search and commands">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <span>Search &amp; Commands…</span>
+        <kbd>⌘K</kbd>
+      </button>
+
+      <div class="nav-primary">
+        <button class="nav-item active" type="button" data-nav="overview">
+          <span class="nav-ico ico-lavender" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+          </span>
+          Workspace Overview
+        </button>
+        <button class="nav-item" type="button" data-nav="rag">
+          <span class="nav-ico ico-sky" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6M8 11h6"/></svg>
+          </span>
+          Governed Search &amp; RAG
+        </button>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-group-label">Knowledge</div>
+        <button class="nav-sub" type="button">
+          <span class="nav-ico ico-sage" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          </span>
+          Knowledge Grid &amp; RAG
+        </button>
+        <button class="nav-sub" type="button">
+          <span class="nav-ico ico-peach" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+          </span>
+          All Documents
+        </button>
+        <button class="nav-sub" type="button">
+          <span class="nav-ico ico-mint" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          </span>
+          Live OCR Studio
+          <span class="live">Live</span>
+        </button>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-group-label">Sources</div>
+        <button class="nav-sub" type="button">
+          <span class="nav-ico ico-lavender" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="M7 12h4M13 7l3-1.5M13 17l3 1.5"/></svg>
+          </span>
+          Enterprise Connectors
+          <span class="count">5</span>
+        </button>
+        <button class="nav-sub" type="button">
+          <span class="nav-ico ico-rose" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v12H4z"/><path d="m4 6 8 6 8-6"/></svg>
+          </span>
+          Email Connectors
+        </button>
+        <button class="nav-sub" type="button">
+          <span class="nav-ico ico-amber" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>
+          </span>
+          Ingestion Activity
+        </button>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-group-label">Governance</div>
+        <button class="nav-sub" type="button">
+          <span class="nav-ico ico-sky" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </span>
+          9 Governance Layers
+        </button>
+        <button class="nav-sub" type="button">
+          <span class="nav-ico ico-sage" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          </span>
+          Review Queue
+        </button>
+        <button class="nav-sub" type="button">
+          <span class="nav-ico ico-peach" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h4"/></svg>
+          </span>
+          Audit Ledger
+        </button>
+      </div>
+
+      <div class="platform-card">
+        <div class="platform-card-title">
+          <span class="status-dot" aria-hidden="true"></span>
+          Anti-Hallucination Active
+        </div>
+        <div class="platform-card-desc">Systems operational · sage policy pack</div>
+      </div>
+    </aside>
+
+    <!-- SOLO DASHBOARD -->
+    <main class="main">
+      <header class="hero">
+        <div>
+          <h1>Dashboard</h1>
+          <p class="hero-sub">Let’s make this coding session productive.</p>
+        </div>
+        <div class="hero-stats">
+          <div class="mode-toggle" role="group" aria-label="Color mode">
+            <button type="button" id="mode-dark" onclick="setMode('dark')" title="Dark mode" aria-label="Dark mode">☾</button>
+            <button type="button" id="mode-light" class="active" onclick="setMode('light')" title="Light mode" aria-label="Light mode">☀</button>
+          </div>
+          <div>
+            <div class="stat-label">Installed skills</div>
+            <div class="stat-value">31</div>
+          </div>
+          <div>
+            <div class="stat-label">Created personas</div>
+            <div class="stat-value">6</div>
+          </div>
+          <button class="btn btn-primary" type="button" onclick="toast('Add menu')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+            Add
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- TOP BENTO -->
+      <div class="bento-row">
+        <section class="card connect-card">
+          <div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px">
+              <div class="tab-pills" role="tablist">
+                <button class="tab-btn active" type="button" data-tab="connect" role="tab">Connect IDE</button>
+                <button class="tab-btn" type="button" data-tab="mcp" role="tab">MCP</button>
+                <button class="tab-btn" type="button" data-tab="store" role="tab">Store</button>
+              </div>
+              <button class="icon-circle" type="button" title="Open connect" aria-label="Open connect">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7M7 7h10v10"/></svg>
+              </button>
+            </div>
+
+            <div id="panel-connect">
+              <div class="card-title">Connect your editor</div>
+              <p class="card-desc">Registers Lore MCP and standing rules with installed IDEs.</p>
+              <div class="cmd-box">
+                <code id="connect-cmd">uvx lore-solo connect</code>
+                <button class="btn btn-secondary btn-sm" type="button" onclick="copyCmd()">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  Copy
+                </button>
+              </div>
+            </div>
+
+            <div id="panel-mcp" hidden>
+              <div class="card-title">MCP surfaces &amp; budget</div>
+              <div class="mcp-grid">
+                <div class="mcp-tile">
+                  <strong>Coding (default)</strong>
+                  <span style="color:var(--text-secondary)">5 tools · 800 tok/call cap</span>
+                </div>
+                <div class="mcp-tile">
+                  <strong>Autonomous (--full)</strong>
+                  <span style="color:var(--text-secondary)">Install, persona, scan, approve</span>
+                </div>
+              </div>
+            </div>
+
+            <div id="panel-store" hidden>
+              <div class="card-title">Store readiness</div>
+              <div class="store-grid">
+                <div class="store-tile">Stable<div class="n">24</div></div>
+                <div class="store-tile">Inbox<div class="n">7</div></div>
+                <div class="store-tile">Personas<div class="n">6</div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="connect-footer">
+            <span id="connect-hint">Need the full agent prompt?</span>
+            <button class="btn btn-ghost btn-sm" type="button" id="connect-cta" onclick="copyPrompt()">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              Copy prompt
+            </button>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Most called skills</div>
+              <div class="card-desc">Skills most frequently served into agent context</div>
+            </div>
+            <button class="icon-circle" type="button" aria-label="Skills chart">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>
+            </button>
+          </div>
+          <div class="skill-bars" id="skill-bars"></div>
+        </section>
+      </div>
+
+      <!-- BOTTOM BENTO -->
+      <div class="bento-row">
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Personas</div>
+              <div class="card-desc">Roles routing your approved skills</div>
+            </div>
+            <button class="icon-circle" type="button" aria-label="Open personas">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7M7 7h10v10"/></svg>
+            </button>
+          </div>
+          <div class="persona-list" id="persona-list"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-header" style="margin-bottom:8px">
+            <div>
+              <div class="card-title">Summary</div>
+              <div class="card-desc">Token telemetry across <code style="font-size:11px">get_context</code> calls</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <div class="summary-pills">
+                <span>Calls<strong>128</strong></span>
+                <span>Avg<strong>312</strong></span>
+                <span>Peak<strong>473</strong></span>
+              </div>
+              <button class="icon-circle" type="button" aria-label="Budget settings">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <span class="chart-tooltip">473</span>
+            <svg width="100%" height="140" viewBox="0 0 520 140" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="sageFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#8fbc8f" stop-opacity="0.35"/>
+                  <stop offset="100%" stop-color="#8fbc8f" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <text class="chart-axis" x="2" y="18" font-size="10" font-family="Plus Jakarta Sans, sans-serif">800</text>
+              <text class="chart-axis" x="2" y="72" font-size="10" font-family="Plus Jakarta Sans, sans-serif">400</text>
+              <text class="chart-axis" x="2" y="126" font-size="10" font-family="Plus Jakarta Sans, sans-serif">0</text>
+              <path d="M36 118 C70 112, 95 96, 120 88 C160 74, 185 98, 220 82 C260 64, 290 48, 320 56 C360 66, 390 38, 430 44 C460 48, 490 28, 510 22 L510 130 L36 130 Z" fill="url(#sageFill)"/>
+              <path class="chart-line" d="M36 118 C70 112, 95 96, 120 88 C160 74, 185 98, 220 82 C260 64, 290 48, 320 56 C360 66, 390 38, 430 44 C460 48, 490 28, 510 22" fill="none" stroke-width="2.4" stroke-linecap="round"/>
+              <circle class="chart-dot-ring" cx="390" cy="38" r="5.5" stroke-width="2"/>
+              <circle class="chart-dot-core" cx="390" cy="38" r="2.5"/>
+            </svg>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div class="demo-tag" aria-hidden="true">
+    <span class="swatch" style="background:#a59bf3"></span>
+    <span class="swatch" style="background:#8fbc8f"></span>
+    Solo dashboard × Enterprise sidebar · lavender + sage
+  </div>
+  <div class="toast" id="toast">Copied</div>
+
+  <script>
+    const SKILLS = [
+      { name: 'Project Accessibility Standards', calls: 48, pct: 100, color: 'var(--sage)' },
+      { name: 'accessibility', calls: 41, pct: 86, color: 'var(--lavender)' },
+      { name: 'Project Backend & API Envelope Standards', calls: 36, pct: 76, color: 'var(--sage)' },
+      { name: 'Project Frontend Component Standards', calls: 29, pct: 62, color: 'var(--lavender)' },
+      { name: 'Project Database Migration Standards', calls: 22, pct: 48, color: 'var(--text-muted)' },
+    ];
+
+    const PERSONAS = [
+      { title: 'Accessibility Engineer', summary: 'WCAG reviews · a11y skills' },
+      { title: 'Backend Engineer', summary: 'API envelope · SQL skills' },
+      { title: 'Database Engineer', summary: 'Migrations · schema skills' },
+      { title: 'Frontend Engineer', summary: 'React · Tailwind skills' },
+    ];
+
+    const CONNECT = 'uvx lore-solo connect';
+    const PROMPT = 'Connect Lore Solo MCP to this editor and load standing project skills.';
+
+    function setMode(mode) {
+      const next = mode === 'dark' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-mode', next);
+      document.getElementById('mode-dark').classList.toggle('active', next === 'dark');
+      document.getElementById('mode-light').classList.toggle('active', next === 'light');
+      localStorage.setItem('lore_hybrid_mode', next);
+      const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
+      hash.set('mode', next);
+      location.hash = hash.toString();
+    }
+
+    (function initMode() {
+      const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
+      const saved = hash.get('mode') || localStorage.getItem('lore_hybrid_mode') || 'light';
+      setMode(saved);
+    })();
+
+    document.getElementById('skill-bars').innerHTML = SKILLS.map(s => `
+      <div class="skill-row">
+        <div class="skill-meta">
+          <span class="name">${s.name}</span>
+          <span class="calls">${s.calls} calls</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:${s.pct}%;background:${s.color}"></div>
+        </div>
+      </div>`).join('');
+
+    document.getElementById('persona-list').innerHTML = PERSONAS.map(p => `
+      <div class="persona-row">
+        <div>
+          <div class="title">${p.title}</div>
+          <div class="summary">${p.summary}</div>
+        </div>
+        <span class="check" aria-hidden="true">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg>
+        </span>
+      </div>`).join('');
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.remove('show'), 1800);
+    }
+
+    function copyCmd() {
+      if (navigator.clipboard) navigator.clipboard.writeText(CONNECT).catch(() => {});
+      toast('Copied connect command');
+    }
+    function copyPrompt() {
+      if (navigator.clipboard) navigator.clipboard.writeText(PROMPT).catch(() => {});
+      toast('Copied agent prompt');
+    }
+
+    /* Connect / MCP / Store tabs */
+    const panels = {
+      connect: document.getElementById('panel-connect'),
+      mcp: document.getElementById('panel-mcp'),
+      store: document.getElementById('panel-store'),
+    };
+    const hints = {
+      connect: ['Need the full agent prompt?', 'Copy prompt', copyPrompt],
+      mcp: ['Tune token cap & draft provider', 'Settings', () => toast('Open settings')],
+      store: ['Review & approve waiting drafts', 'Open skills', () => toast('Open skills')],
+    };
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+        Object.entries(panels).forEach(([k, el]) => { el.hidden = k !== tab; });
+        const [hint, cta, fn] = hints[tab];
+        document.getElementById('connect-hint').textContent = hint;
+        const ctaBtn = document.getElementById('connect-cta');
+        ctaBtn.lastChild.textContent = ' ' + cta;
+        ctaBtn.onclick = fn;
+      });
+    });
+
+    /* Sidebar primary highlight */
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        toast(btn.textContent.trim());
+      });
+    });
+    document.querySelectorAll('.nav-sub').forEach(btn => {
+      btn.addEventListener('click', () => toast(btn.textContent.trim().replace(/\s+/g, ' ')));
+    });
+  </script>
+</body>
+</html>

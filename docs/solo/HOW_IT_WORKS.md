@@ -2,11 +2,11 @@
 
 Diagrams of the end-to-end flow (user path, agent path, API ↔ MCP ↔ disk) are in [FLOW.md](FLOW.md).
 
-One developer. One coding agent. Lore is a **gateway + policy layer**: MCP tools are the I/O; standing IDE rules are advisory nudges the agent is asked to follow — not enforced (DevRelay-shaped); **personas** route which approved skills apply so the agent is not left guessing among an overloaded skill folder. Every answer is written down as a decision. The Solo promise is better-guided work — not guaranteed token savings. See [QUALITY_PLAN.md](QUALITY_PLAN.md).
+One developer. One coding agent. Lore is a **gateway + policy layer**: the **CLI is the primary agent I/O** (`lore-solo context` / `skill get` / `decision log` / `map` / `convention`); MCP is an optional thin adapter over the same `lore/services` operations. Standing IDE rules and a Lore Agent Skill are advisory nudges — not enforced; **personas** route approved skills; **conventions** hot-load portable personal methods. Every answer is written down as a decision. The Solo promise is better-guided work — not guaranteed token savings. See [QUALITY_PLAN.md](QUALITY_PLAN.md) and [ARCHITECTURE_CLI_FIRST.md](ARCHITECTURE_CLI_FIRST.md).
 
-The project folder is the database. Personas and skills are markdown under `.lore/`. The editor starts Lore as a normal local process. The setup site makes those files easier to create. Closing the site does not stop the agent.
+The project folder is the database. Personas and skills are markdown under `.lore/`; personal conventions live in the user library and attach per project. `lore-solo connect --mode cli` (default) writes CLI standing instructions; `--mode mcp|both` still registers MCP. The setup site makes those files easier to create.
 
-Default MCP surface (coding): `get_context`, `get_skill`, `map_codebase`, `check_applied`, `log_decision`. Admin tools stay behind `lore-solo mcp --full`. Enterprise (org policies, OCR, tenancy) lives on the `enterprise` branch — [HOSTING.md](HOSTING.md).
+Default MCP surface (coding, optional): `get_context`, `get_skill`, `map_codebase`, `check_applied`, `log_decision`. Admin tools stay behind `lore-solo mcp --full`. Enterprise (org policies, OCR, tenancy) lives on the `enterprise` branch — [HOSTING.md](HOSTING.md).
 
 ## One local program
 
@@ -31,12 +31,15 @@ flowchart LR
 | `lore-solo install` | You, once | Installs Lore Solo into `~/.lore/bin` on macOS, Linux, and Windows. Tries map (Graphify) via wheels; falls back to core when a wheel is unavailable (`--map` requires it, `--no-map` skips it). |
 | `lore-solo update` | You, when upgrading | Upgrades `lore-solo` from PyPI and refreshes the cached setup site. |
 | `lore-solo setup` | You, while setting up | Prints `http://127.0.0.1:3000/?key=...` and serves the dashboard until Ctrl+C. |
-| `lore-solo connect` | You, or the agent | Writes Lore MCP and standing rules into editors already installed on this computer; sets `LORE_WORKSPACE` and `LORE_CLIENT`. |
-| `lore-solo mcp` | The editor, for the session | Reads and writes `.lore/` over stdio. Default coding tools (5): `get_context`, `get_skill`, `map_codebase`, `check_applied`, `log_decision`. Pass `--full` (or `LORE_MCP_SURFACE=full`) for the 14 admin/autonomous tools. |
-| `lore-solo map` | You, or a git hook | Starts a codebase map rebuild for the open project and waits for completion. |
+| `lore-solo connect` | You, or the agent | Writes standing rules (+ optional MCP) and a Lore Agent Skill; `--mode cli\|mcp\|both` (default `cli`). |
+| `lore-solo mcp` | The editor (optional) | Reads and writes `.lore/` over stdio. Same coding ops as CLI via services. Pass `--full` for admin tools. |
+| `lore-solo context` | Agent | Task context: personas, skill summaries, conventions, advisory files (`--json`). |
+| `lore-solo decision` | Agent | `log` / `check` decision receipts (`--json`). |
+| `lore-solo convention` | You / agent | Personal rules library: list/search/get/create/capture/attach/detach/approve. |
+| `lore-solo map` | You, agent, or git hook | `status\|locate\|explain\|path\|refresh\|install-hook\|uninstall-hook` (legacy bare `map` still refreshes). |
 | `lore-solo govern` | You, or an autonomous agent | `scan`, `check`, or `approve` skills and personas (`--json`, `--accept-risk`, `--note`). |
-| `lore-solo skill` | You, or an autonomous agent | `featured`, `search`, `install`, `add`, `inbox`, `adopt`, `list`, `create`, `approve`, `remove` (`--json`). |
-| `lore-solo persona` | You, or an autonomous agent | `list`, `show`, `create`, `update`, `approve`, `delete` (`--json`). |
+| `lore-solo skill` | You, or an autonomous agent | Includes `get`, local `--tag/--use-case/--technology` search, `export`/`import` for agentskills.io. |
+| `lore-solo persona` | You, or an autonomous agent | `list`, `show` (role prompt), `create`, `update`, `approve`, `delete` (`--json`). |
 | `lore-solo stats` | You, or an autonomous agent | Shows call counts, token usage telemetry (`total`, `avg`, `max`, `budget`), and top agents/personas/skills (`--json`). |
 | `lore-solo container mcp\|setup\|map` | You, or the editor via `connect --runtime docker` | Runs the same verbs inside a locally built image with only `/workspace` and `/library` writable mounts. |
 | `lore-solo help` | You | Prints the command catalog or per-command help (`lore-solo help <command>`). |

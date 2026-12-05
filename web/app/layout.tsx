@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { IBM_Plex_Mono, Plus_Jakarta_Sans } from "next/font/google"
 import { ThemeProvider } from "next-themes"
 
+import { Shell } from "@/components/Shell"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
@@ -39,7 +40,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <TooltipProvider>
-            {children}
+            <Shell>{children}</Shell>
             <Toaster />
           </TooltipProvider>
         </ThemeProvider>

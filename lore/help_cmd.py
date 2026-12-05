@@ -11,13 +11,15 @@ COMMANDS: list[tuple[str, str]] = [
     ("update", "Upgrade lore-solo and refresh the cached setup site"),
     ("setup", "Start the local setup dashboard in your browser"),
     ("uninstall", "Remove the lore-solo command (keeps your library)"),
-    ("connect", "Write editor/agent connection files for a project"),
+    ("connect", "Write editor standing rules and Agent Skills for CLI use"),
     ("container", "Run Lore inside the demo container"),
-    ("mcp", "Start the MCP server for coding agents"),
-    ("map", "Build a codebase map for the current project"),
+    ("context", "Agent: retrieve task context (personas, skills, conventions)"),
+    ("decision", "Agent: log or check a decision receipt"),
+    ("convention", "Personal rules library: create, attach, capture, approve"),
+    ("map", "Build or query the codebase map; install git hooks"),
     ("doctor", "Check that Lore and optional tools are ready"),
     ("govern", "Scan skills, check freshness, and approve drafts"),
-    ("skill", "Search, install, inbox, adopt, create, and approve skills"),
+    ("skill", "Search, get, install, inbox, adopt, create, and approve skills"),
     ("persona", "List, show, create, update, approve, and delete personas"),
     ("stats", "Show call and token usage telemetry"),
     ("help", "Show this help, or help for one command"),
@@ -41,9 +43,13 @@ def _command_help(name: str) -> int:
 
     def load() -> None:
         from lore import (
+            context_cmd,
+            convention_cmd,
+            decision_cmd,
             doctor_cmd,
             govern_cmd,
             install_cmd,
+            map_cmd,
             persona_cmd,
             setup_cmd,
             skill_cmd,
@@ -51,6 +57,7 @@ def _command_help(name: str) -> int:
             uninstall_cmd,
             update_cmd,
         )
+        from lore.connect import run_connect
         from lore.container_cmd import run as run_container
 
         runners["install"] = install_cmd.run
@@ -63,11 +70,12 @@ def _command_help(name: str) -> int:
         runners["persona"] = persona_cmd.run
         runners["stats"] = stats_cmd.run
         runners["container"] = run_container
+        runners["context"] = context_cmd.run
+        runners["decision"] = decision_cmd.run
+        runners["convention"] = convention_cmd.run
+        runners["map"] = map_cmd.run
+        runners["connect"] = run_connect
 
-    if name in {"connect", "mcp", "map"}:
-        print(f"usage: lore-solo {name} [args]", file=sys.stderr)
-        print(f"  See `lore-solo help` — {dict(COMMANDS).get(name, name)}.", file=sys.stderr)
-        return 0
     if name == "help":
         print_catalog()
         return 0

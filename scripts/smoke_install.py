@@ -182,47 +182,33 @@ def make_fixture(workspace: Path, library: Path) -> None:
             shutil.copytree(source, store / kind)
 
 
-async def mcp_roundtrip(python: Path, env: dict[str, str]) -> dict[str, Any]:
-    from fastmcp import Client
+def cli_roundtrip(python: Path, env: dict[str, str]) -> dict[str, Any]:
+    def call(*args: str) -> dict[str, Any]:
+        proc = subprocess.run(
+            [str(python), "-m", "lore", *args, "--json"],
+            cwd=env["LORE_WORKSPACE"],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(f"{args} failed ({proc.returncode}): {proc.stderr.strip()}")
+        return json.loads(proc.stdout)
 
-    config = {
-        "mcpServers": {
-            "lore": {
-                "command": str(python),
-                "args": ["-m", "lore", "mcp"],
-                "env": env,
-                "cwd": env["LORE_WORKSPACE"],
-            }
-        }
-    }
     seen: dict[str, Any] = {}
-    async with Client(config) as client:
-        context = await client.call_tool(
-            "get_context",
-            {
-                "intent": "react component state handling",
-                "file_path": "src/App.tsx",
-            },
-        )
-        seen["context"] = context.data
-        cite_ids = list((seen["context"].get("data") or {}).get("cite_ids") or [])
-        skill = await client.call_tool(
-            "get_skill", {"name": "frontend-engineer/react-practices@v1"}
-        )
-        seen["skill"] = skill.data
-        decision_id = str(seen["context"].get("decision_id", ""))
-        applied = await client.call_tool(
-            "check_applied",
-            {"decision_id": decision_id, "rule_ids": cite_ids},
-        )
-        seen["applied"] = applied.data
-        logged = await client.call_tool(
-            "log_decision",
-            {"decision_id": decision_id, "outcome": "applied"},
-        )
-        seen["logged"] = logged.data
-        mapped = await client.call_tool("map_codebase", {})
-        seen["map"] = mapped.data
+    context = call("context", "react component state handling", "--file-path", "src/App.tsx")
+    seen["context"] = context
+    cite_ids = list((context.get("data") or {}).get("cite_ids") or [])
+    skill = call("skill", "get", "frontend-engineer/react-practices@v1")
+    seen["skill"] = skill
+    decision_id = str(context.get("decision_id", ""))
+    applied = call("decision", "check", decision_id, *cite_ids)
+    seen["applied"] = applied
+    logged = call("decision", "log", decision_id, "applied")
+    seen["logged"] = logged
+    mapped = call("map", "status")
+    seen["map"] = mapped.get("data") or mapped
     return seen
 
 
@@ -230,9 +216,9 @@ def _mcp_checks(python: Path, env: dict[str, str]) -> None:
     rehearsal = dict(env)
     rehearsal["LORE_MAP_ENABLED"] = "0"
     try:
-        seen = asyncio.run(mcp_roundtrip(python, rehearsal))
+        seen = cli_roundtrip(python, rehearsal)
     except Exception as exc:  # noqa: BLE001 - smoke must report, not traceback
-        check("mcp stdio round trip", False, str(exc)[:300])
+        check("cli round trip", False, str(exc)[:300])
         return
     context = seen.get("context") or {}
     check("get_context decision receipt", bool(context.get("decision_id")))

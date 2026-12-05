@@ -9,7 +9,6 @@ import { ConfirmDialog } from "@/components/confirm-dialog"
 import { ErrorAlert } from "@/components/error-alert"
 import { Onboarding } from "@/components/onboarding"
 import { PageHero } from "@/components/page-hero"
-import { Shell } from "@/components/Shell"
 import { api, type Persona } from "@/lib/api"
 import { personaHref } from "@/lib/routes"
 import { cn } from "@/lib/utils"
@@ -60,7 +59,7 @@ export default function PersonasPage() {
   }
 
   return (
-    <Shell>
+    <>
       <ErrorAlert message={error} />
       <PageHero
         title="Personas"
@@ -194,6 +193,6 @@ export default function PersonasPage() {
           onConfirm={() => remove(pendingDelete).catch((exc: Error) => setError(exc.message))}
         />
       ) : null}
-    </Shell>
+    </>
   )
 }

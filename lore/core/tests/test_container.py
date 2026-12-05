@@ -154,7 +154,7 @@ def test_convert_result_unmappable_left_alone(container: dict[str, Path]) -> Non
 
 
 def test_validate_image() -> None:
-    assert container_cmd._validate_image("lore-solo:0.1.2-mcp") == "lore-solo:0.1.2-mcp"
+    assert container_cmd._validate_image("lore-solo:0.1.2-core") == "lore-solo:0.1.2-core"
     digest = "repo/lore@sha256:" + "a" * 64
     assert container_cmd._validate_image(digest) == digest
     for bad in ("", "lore-solo", "lore-solo:latest", "-evil", "repo/x@"):
@@ -189,22 +189,22 @@ def test_docker_command_shape(
     monkeypatch.delenv("LORE_CLIENT", raising=False)
     command = container_cmd.docker_command(
         "docker",
-        mode="mcp",
-        image="lore-solo:0.1.2-mcp",
+        mode="map",
+        image="lore-solo:0.1.2-core",
         workspace="/host/ws",
         library="/host/lib",
         port=3000,
-        name="lore-mcp-deadbeef",
+        name="lore-map-deadbeef",
     )
     assert command[1:5] == ["run", "--rm", "--init", "--pull=never"]
-    assert "-i" in command
+    assert "-i" not in command
     assert "-t" not in command
     assert "--user" in command and "1000:1000" in command
     joined = " ".join(command)
     assert "type=bind,source=/host/ws,target=/workspace" in joined
     assert "type=bind,source=/host/lib,target=/library" in joined
     assert joined.count("type=bind") == 2
-    assert command[-2:] == ["lore-solo:0.1.2-mcp", "mcp"]
+    assert command[-3:] == ["lore-solo:0.1.2-core", "map", "/workspace"]
     assert "-e" in command
     assert any(arg == "LORE_HOST_WORKSPACE=/host/ws" for arg in command)
     assert "--publish" not in command
@@ -231,7 +231,7 @@ def test_docker_command_setup_and_map(
     mapped = container_cmd.docker_command(
         "docker",
         mode="map",
-        image="lore-solo:0.1.2-mcp",
+        image="lore-solo:0.1.2-core",
         workspace="/w",
         library="/l",
         port=3000,
@@ -249,7 +249,7 @@ def test_run_refuses_root_uid(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
         subprocess, "run", lambda *a, **k: _ok_completed()
     )
     code = container_cmd.run(
-        ["mcp", "--image", "x:1", "--workspace", str(tmp_path)]
+        ["map", "--image", "x:1", "--workspace", str(tmp_path)]
     )
     assert code == 2
 
@@ -262,7 +262,7 @@ def _ok_completed() -> object:
 
 def test_run_missing_docker(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(shutil, "which", lambda _n: None)
-    code = container_cmd.run(["mcp", "--image", "x:1", "--workspace", str(tmp_path)])
+    code = container_cmd.run(["map", "--image", "x:1", "--workspace", str(tmp_path)])
     assert code == 2
 
 
@@ -275,66 +275,8 @@ def test_run_missing_image(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> N
         return sp.CompletedProcess([], 1)
 
     monkeypatch.setattr(subprocess, "run", fail)
-    code = container_cmd.run(["mcp", "--image", "x:1", "--workspace", str(tmp_path)])
+    code = container_cmd.run(["map", "--image", "x:1", "--workspace", str(tmp_path)])
     assert code == 2
-
-
-def test_register_agents_docker_args(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.delenv("LORE_CONTAINER", raising=False)
-    monkeypatch.setenv("LORE_COMMAND", "/opt/lore/lore-solo")
-    monkeypatch.setenv("LORE_WORKSPACE", str(tmp_path))
-    (tmp_path / "lib").mkdir()
-    monkeypatch.setenv("LORE_LIBRARY", str(tmp_path / "lib"))
-    monkeypatch.setattr(Path, "home", lambda: tmp_path / "nohome")
-    entries: dict[str, Any] = {}
-
-    monkeypatch.setattr(
-        connect, "_write_json", lambda path, key, entry: entries.setdefault(key, entry)
-    )
-    monkeypatch.setattr(connect, "_write_rules", lambda home: [])
-    monkeypatch.setattr(connect, "_write_project_files", lambda *a, **k: [])
-    cursor = tmp_path / "nohome" / ".cursor"
-    cursor.mkdir(parents=True)
-    result = connect.register_agents(runtime="docker", image="lore-solo:0.1.2-mcp")
-    entry = entries["mcpServers"]
-    args = entry["args"]
-    assert args[:4] == [
-        "container",
-        "mcp",
-        "--image",
-        "lore-solo:0.1.2-mcp",
-    ]
-    assert "--workspace" in args and str(tmp_path.resolve()) in args
-    assert entry["command"] == "/opt/lore/lore-solo"
-    assert result["written"]
-
-
-def test_register_agents_uvx_docker_args(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.delenv("LORE_CONTAINER", raising=False)
-    monkeypatch.delenv("LORE_COMMAND", raising=False)
-    monkeypatch.setattr(Path, "home", lambda: tmp_path / "nohome")
-    monkeypatch.setattr(shutil, "which", lambda _n: None)
-    monkeypatch.setenv("LORE_WORKSPACE", str(tmp_path))
-    (tmp_path / "lib").mkdir()
-    monkeypatch.setenv("LORE_LIBRARY", str(tmp_path / "lib"))
-    command, args = connect._docker_invocation(*connect.invocation(), "img:1")
-    assert command == "uvx"
-    assert "--no-build" in args
-    tail = args[args.index("container") :]
-    assert tail == [
-        "container",
-        "mcp",
-        "--image",
-        "img:1",
-        "--workspace",
-        str(tmp_path.resolve()),
-        "--library",
-        str((tmp_path / "lib").resolve()),
-    ]
 
 
 def test_register_agents_refuses_inside_container(
@@ -346,28 +288,22 @@ def test_register_agents_refuses_inside_container(
 
 
 def test_run_connect_passes_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    seen: dict[str, object] = {}
     monkeypatch.setenv("LORE_WORKSPACE", "sentinel-ws")
     monkeypatch.setenv("LORE_LIBRARY", "sentinel-lib")
 
     monkeypatch.setattr(
         connect,
         "register_agents",
-        lambda home=None, system=None, **kw: seen.update(kw) or {"written": [], "skipped": []},
+        lambda home=None, system=None: {"written": [], "skipped": []},
     )
     connect.run_connect(
         [
-            "--runtime",
-            "docker",
-            "--image",
-            "img:1",
             "--workspace",
             str(tmp_path),
             "--library",
             str(tmp_path / "lib"),
         ]
     )
-    assert seen == {"runtime": "docker", "image": "img:1"}
     assert os.environ["LORE_WORKSPACE"] == str(tmp_path)
     assert os.environ["LORE_LIBRARY"] == str(tmp_path / "lib")
 
@@ -464,7 +400,7 @@ def test_connect_views_refuse_in_container(
     get = factory.get("/api/connect")
     response = views.connect(get)
     assert response.status_code == 200
-    assert "--runtime docker" in json.loads(response.content)["command"]
+    assert json.loads(response.content)["command"] == "lore-solo connect"
 
 
 def test_validate_image_empty_tag() -> None:
@@ -518,24 +454,24 @@ def test_docker_command_home_and_label(
     monkeypatch.setattr(container_cmd, "_uid_gid", lambda: (1000, 1000))
     command = container_cmd.docker_command(
         "docker",
-        mode="mcp",
-        image="lore-solo:0.1.2-mcp",
+        mode="map",
+        image="lore-solo:0.1.2-core",
         workspace="/host/ws",
         library="/host/lib",
         port=3000,
-        name="lore-mcp-x",
+        name="lore-map-x",
     )
     assert "io.lore.workspace=/host/ws" in command
     assert "HOME=/tmp/lore-home" in command
     monkeypatch.setattr(container_cmd, "_uid_gid", lambda: (1500, 1500))
     command = container_cmd.docker_command(
         "docker",
-        mode="mcp",
-        image="lore-solo:0.1.2-mcp",
+        mode="map",
+        image="lore-solo:0.1.2-core",
         workspace="/host/ws",
         library="/host/lib",
         port=3000,
-        name="lore-mcp-x",
+        name="lore-map-x",
     )
     assert "HOME=/tmp/lore-home-1500" in command
     assert "1500:1500" in command
@@ -547,7 +483,7 @@ def test_docker_command_keep_id(
     monkeypatch.setattr(container_cmd, "_uid_gid", lambda: (1000, 1000))
     command = container_cmd.docker_command(
         "docker",
-        mode="mcp",
+        mode="map",
         image="x:1",
         workspace="/w",
         library="/l",
@@ -559,7 +495,7 @@ def test_docker_command_keep_id(
     assert command.index("--userns=keep-id") < command.index("--user")
     plain = container_cmd.docker_command(
         "docker",
-        mode="mcp",
+        mode="map",
         image="x:1",
         workspace="/w",
         library="/l",
@@ -600,7 +536,7 @@ def test_run_identical_roots(tmp_path: Path) -> None:
     same.mkdir()
     code = container_cmd.run(
         [
-            "mcp",
+            "map",
             "--image",
             "x:1",
             "--workspace",
@@ -621,7 +557,7 @@ def test_run_inspect_error_concise(
         raise OSError("engine socket missing")
 
     monkeypatch.setattr(subprocess, "run", broken)
-    code = container_cmd.run(["mcp", "--image", "x:1", "--workspace", str(tmp_path)])
+    code = container_cmd.run(["map", "--image", "x:1", "--workspace", str(tmp_path)])
     assert code == 2
 
 
@@ -671,7 +607,7 @@ def test_run_returns_child_code_and_restores_sigterm(
     lib.mkdir()
     before = sig.getsignal(sig.SIGTERM) if hasattr(sig, "SIGTERM") else None
     code = container_cmd.run(
-        ["mcp", "--image", "x:1", "--workspace", str(tmp_path), "--library", str(lib)]
+        ["map", "--image", "x:1", "--workspace", str(tmp_path), "--library", str(lib)]
     )
     assert code == 7
     if before is not None:
@@ -705,7 +641,7 @@ def test_run_keyboardinterrupt_stops_own_container(
     stops = _stub_run_env(monkeypatch, Hanging)
     code = container_cmd.run(
         [
-            "mcp",
+            "map",
             "--image",
             "x:1",
             "--workspace",
@@ -718,46 +654,7 @@ def test_run_keyboardinterrupt_stops_own_container(
     assert len(stops) == 1
     stop = stops[0]
     assert "stop" in stop
-    assert stop[-1].startswith("lore-mcp-")
-
-
-def test_mcp_entry_honors_args_without_command(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.delenv("LORE_COMMAND", raising=False)
-    monkeypatch.setattr(shutil, "which", lambda _n: None)
-    entry = connect.mcp_entry("vscode", args=["custom", "args"])
-    assert entry["args"] == ["custom", "args"]
-    assert entry["command"] == connect.invocation()[0]
-
-
-def test_docker_invocation_rejects_bad_image(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    (tmp_path / "lib").mkdir()
-    monkeypatch.setenv("LORE_WORKSPACE", str(tmp_path))
-    monkeypatch.setenv("LORE_LIBRARY", str(tmp_path / "lib"))
-    for bad in ("", "img", "img:latest", "img:", "-img:1"):
-        with pytest.raises(SystemExit):
-            connect._docker_invocation("lore-solo", ["mcp"], bad)
-
-
-def test_docker_invocation_rejects_missing_library(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.setenv("LORE_WORKSPACE", str(tmp_path))
-    monkeypatch.setenv("LORE_LIBRARY", str(tmp_path / "missing"))
-    with pytest.raises(SystemExit):
-        connect._docker_invocation("lore-solo", ["mcp"], "img:1")
-
-
-def test_docker_invocation_rejects_same_roots(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.setenv("LORE_WORKSPACE", str(tmp_path))
-    monkeypatch.setenv("LORE_LIBRARY", str(tmp_path))
-    with pytest.raises(SystemExit):
-        connect._docker_invocation("lore-solo", ["mcp"], "img:1")
+    assert stop[-1].startswith("lore-map-")
 
 
 def _factory() -> Any:
@@ -891,7 +788,7 @@ def test_run_keyboardinterrupt_stop_timeout_still_kills_own_process(
     lib.mkdir()
     code = container_cmd.run(
         [
-            "mcp",
+            "map",
             "--image",
             "x:1",
             "--workspace",

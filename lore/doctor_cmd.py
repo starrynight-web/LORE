@@ -165,7 +165,7 @@ def check_node(system: str, *, required: bool = True, minimum: int = MIN_NODE_MA
             get_it=node_install_hint(system),
             without_it=(
                 "You cannot open the setup website (`lore-solo setup`). "
-                "MCP/agent tools still work after install if personas already exist."
+                "CLI agent tools still work after install if personas already exist."
             ),
         )
     version = _run_version([node, "--version"]) or "found"
@@ -256,7 +256,7 @@ def check_lore_command() -> Check:
         get_it="Install once: uvx lore-solo install",
         without_it=(
             "Editors and scripts that expect `~/.lore/bin/lore-solo` will not find it. "
-            "You can still use `uvx lore-solo …` for install, setup, connect, and mcp."
+            "You can still use `uvx lore-solo …` for install, setup, connect, and context."
         ),
     )
 
@@ -276,8 +276,8 @@ def check_map(system: str) -> Check:
             get_it=map_install_hint(system),
             without_it=(
                 "You cannot build or refresh `graphify-out/` "
-                "(`lore-solo map`, setup Codebase page, `map_codebase`). "
-                "Personas, skills, and `get_context` skill routing still work."
+                "(`lore-solo map`, setup Codebase page). "
+                "Personas, skills, and `lore-solo context` routing still work."
             ),
         )
     return Check(
@@ -326,9 +326,9 @@ def check_home_writable() -> Check:
 
 def check_editors(system: str, home: Path | None = None) -> Check:
     root = home if home is not None else Path.home()
-    from lore.connect import _targets
+    from lore.connect import detected_editors
 
-    found = [label for label, _path, _key, _editor in _targets(root, system)]
+    found = detected_editors(root, system)
     if found:
         return Check(
             id="editors",
@@ -350,8 +350,8 @@ def check_editors(system: str, home: Path | None = None) -> Check:
             "then run `lore-solo connect`."
         ),
         without_it=(
-            "`lore-solo connect` has nowhere to register MCP. "
-            "You can still write a project `.cursor/mcp.json` from the setup Connect page."
+            "`lore-solo connect` has nowhere to write global editor rules. "
+            "You can still write project `AGENTS.md` and Agent Skills from the setup Connect page."
         ),
     )
 
@@ -433,6 +433,23 @@ def check_knowledge() -> Check:
     )
 
 
+def check_connect_mode() -> Check:
+    from lore.core.paths import workspace_root
+
+    agents_md = workspace_root() / "AGENTS.md"
+    skill = workspace_root() / ".agents" / "skills" / "lore-solo" / "SKILL.md"
+    detail = f"rules={'yes' if agents_md.is_file() else 'no'}; agent_skill={'yes' if skill.is_file() else 'no'}"
+    return Check(
+        id="connect",
+        name="Agent connect",
+        ok=True,
+        required=False,
+        detail=detail,
+        get_it="Run: lore-solo connect",
+        without_it="Agents may not know when to invoke lore-solo.",
+    )
+
+
 def gather_checks(system: str | None = None, *, for_setup: bool = False) -> list[Check]:
     host = detect_os(system)
     if for_setup:
@@ -454,6 +471,7 @@ def gather_checks(system: str | None = None, *, for_setup: bool = False) -> list
         check_editors(host),
         check_skillspector(),
         check_knowledge(),
+        check_connect_mode(),
     ]
 
 

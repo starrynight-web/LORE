@@ -52,3 +52,21 @@ Thumbs.db
 
 # Launch video Remotion project (local assets + render output)
 video/
+brag-output/
+launch-output/
+pitch-output/
+LAUNCH_VIDEO_PLAN.md
+
+# Hackathon / submission notes
+FINAL_SUBMISSION.md
+SUBMISSION_ANSWERS.md
+SUBMISSION_EMPTY_SECTIONS_FILLED.md
+SUBMISSION_FORM_TEMPLATE.md
+
+# Local agent / skill tooling
+/.agents/
+/.claude/
+/skills-lock.json
+
+# Runtime map fingerprints in example projects
+examples/**/.lore/map-fingerprint.json

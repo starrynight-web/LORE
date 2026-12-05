@@ -8,9 +8,9 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from lore.cli_common import add_multi_option, common_parent, project_for, split_multi
 from lore.core.governance import GovernanceBlock, approve_item, governance_summary
 from lore.core.inbox import adopt_inbox
-from lore.core.paths import LoreNotFound, find_project, library_root
 from lore.core.personas import (
     delete_persona,
     find_persona,
@@ -22,15 +22,8 @@ from lore.core.personas import (
 )
 
 
-def _project(*, ensure: bool = False) -> Path:
-    try:
-        return find_project(Path.cwd())
-    except LoreNotFound as exc:
-        if ensure:
-            lib = library_root()
-            (lib / ".lore").mkdir(parents=True, exist_ok=True)
-            return lib
-        raise SystemExit("No .lore folder found. Run lore-solo setup first.") from exc
+def _project(args: argparse.Namespace, *, ensure: bool = False) -> Path:
+    return project_for(args, ensure=ensure)
 
 
 def _print_json(data: Any) -> None:
@@ -38,7 +31,7 @@ def _print_json(data: Any) -> None:
 
 
 def _cmd_list(args: argparse.Namespace) -> int:
-    project = _project()
+    project = _project(args)
     rows = []
     for doc in list_personas(project):
         gov = governance_summary(doc)
@@ -65,11 +58,10 @@ def _cmd_list(args: argparse.Namespace) -> int:
     return 0
 
 
-def _cmd_show(args: argparse.Namespace) -> int:
-    project = _project()
-    doc = find_persona(project, args.persona_id)
+def _persona_payload(project: Path, name: str) -> dict[str, Any]:
+    doc = find_persona(project, name)
     if doc is None:
-        raise SystemExit(f"No persona {args.persona_id!r}.")
+        raise SystemExit(f"No persona {name!r}.")
     skills = []
     for path, skill in list_skill_files(project):
         if skill_belongs(path, skill, doc.get("id")):
@@ -82,7 +74,7 @@ def _cmd_show(args: argparse.Namespace) -> int:
                     "governance": governance_summary(skill),
                 }
             )
-    payload = {
+    return {
         "id": doc.get("id"),
         "title": doc.get("title"),
         "status": doc.get("status"),
@@ -91,20 +83,40 @@ def _cmd_show(args: argparse.Namespace) -> int:
         "governance": governance_summary(doc),
         "skills": skills,
     }
-    if args.json:
-        _print_json(payload)
-        return 0
+
+
+def _print_persona(payload: dict[str, Any]) -> None:
     print(f"{payload['id']} [{payload['status']}] — {payload['title']}")
     if payload["summary"]:
         print(f"Summary: {payload['summary']}")
+    skills = payload["skills"]
     print(f"Skills ({len(skills)}):")
     for s in skills:
         print(f"  - {s['id']} [{s['status']}]")
+
+
+def _cmd_show(args: argparse.Namespace) -> int:
+    project = _project(args)
+    wanted = split_multi(args.persona_ids)
+    payloads = [_persona_payload(project, name) for name in wanted]
+    if len(payloads) == 1:
+        if args.json:
+            _print_json(payloads[0])
+        else:
+            _print_persona(payloads[0])
+        return 0
+    if args.json:
+        _print_json({"personas": payloads, "count": len(payloads)})
+        return 0
+    for index, payload in enumerate(payloads):
+        if index:
+            print()
+        _print_persona(payload)
     return 0
 
 
 def _cmd_create(args: argparse.Namespace) -> int:
-    project = _project(ensure=True)
+    project = _project(args, ensure=True)
     doc = write_persona(
         project,
         args.name,
@@ -113,8 +125,9 @@ def _cmd_create(args: argparse.Namespace) -> int:
         title=args.title or args.name,
         status="draft",
     )
-    if args.skill_ids:
-        adopt_inbox(project, doc.get("id"), args.skill_ids)
+    skill_ids = split_multi(args.skill_ids)
+    if skill_ids:
+        adopt_inbox(project, doc.get("id"), skill_ids)
         saved = find_persona(project, doc.get("id"))
         if saved is not None:
             doc = saved
@@ -134,7 +147,7 @@ def _cmd_create(args: argparse.Namespace) -> int:
 
 
 def _cmd_update(args: argparse.Namespace) -> int:
-    project = _project()
+    project = _project(args)
     try:
         doc = update_persona(
             project,
@@ -160,89 +173,148 @@ def _cmd_update(args: argparse.Namespace) -> int:
     return 0
 
 
-def _cmd_approve(args: argparse.Namespace) -> int:
-    project = _project()
+def _approve_one(project: Path, persona_ref: str, args: argparse.Namespace) -> dict[str, Any]:
     try:
         doc = approve_item(
             project,
-            args.persona_id,
+            persona_ref,
             accept_risk=args.accept_risk,
             accept_note=args.note,
         )
-    except FileNotFoundError as exc:
-        raise SystemExit(f"No persona {args.persona_id!r}.") from exc
+    except FileNotFoundError:
+        return {"id": persona_ref, "ok": False, "error": f"No persona {persona_ref!r}."}
     except GovernanceBlock as exc:
-        if args.json:
-            _print_json({"error": exc.message, "blocked": True, "governance": exc.governance})
-        else:
-            print(f"Blocked: {exc.message}", file=sys.stderr)
-        return 1
-    payload = {
+        return {
+            "id": persona_ref,
+            "ok": False,
+            "blocked": True,
+            "error": exc.message,
+            "governance": exc.governance,
+        }
+    return {
         "id": doc.get("id"),
+        "ok": True,
         "status": doc.get("status"),
         "governance": governance_summary(doc),
     }
+
+
+def _cmd_approve(args: argparse.Namespace) -> int:
+    project = _project(args)
+    wanted = split_multi(args.persona_ids)
+    rows = [_approve_one(project, item, args) for item in wanted]
+    if len(wanted) == 1:
+        row = rows[0]
+        if row.get("blocked"):
+            if args.json:
+                _print_json(
+                    {"error": row["error"], "blocked": True, "governance": row["governance"]}
+                )
+            else:
+                print(f"Blocked: {row['error']}", file=sys.stderr)
+            return 1
+        if not row["ok"]:
+            raise SystemExit(str(row["error"]))
+        payload = {k: row[k] for k in ("id", "status", "governance")}
+        if args.json:
+            _print_json(payload)
+        else:
+            print(f"Approved {payload['id']} -> {payload['status']}.")
+        return 0
+    failed = sum(1 for row in rows if not row["ok"])
     if args.json:
-        _print_json(payload)
+        _print_json({"items": rows, "count": len(rows), "failed": failed})
     else:
-        print(f"Approved {payload['id']} -> {payload['status']}.")
-    return 0
+        for row in rows:
+            if row["ok"]:
+                print(f"Approved {row['id']} -> {row['status']}.")
+            else:
+                print(f"{row['id']}: {row['error']}", file=sys.stderr)
+    return 1 if failed else 0
 
 
 def _cmd_delete(args: argparse.Namespace) -> int:
-    project = _project()
-    try:
-        delete_persona(project, args.persona_id)
-    except FileNotFoundError as exc:
-        raise SystemExit(f"No persona {args.persona_id!r}.") from exc
+    project = _project(args)
+    wanted = split_multi(args.persona_ids)
+    removed: list[str] = []
+    missing: list[str] = []
+    for item in wanted:
+        try:
+            delete_persona(project, item)
+        except FileNotFoundError:
+            missing.append(item)
+        else:
+            removed.append(item)
+    if len(wanted) == 1:
+        if missing:
+            raise SystemExit(f"No persona {wanted[0]!r}.")
+        if args.json:
+            _print_json({"removed": wanted[0]})
+        else:
+            print(f"Deleted {wanted[0]} (skills returned to inbox).")
+        return 0
     if args.json:
-        _print_json({"removed": args.persona_id})
+        _print_json({"removed": removed, "missing": missing, "count": len(removed)})
     else:
-        print(f"Deleted {args.persona_id} (skills returned to inbox).")
-    return 0
+        for item in removed:
+            print(f"Deleted {item} (skills returned to inbox).")
+        for item in missing:
+            print(f"No persona {item!r}.", file=sys.stderr)
+    return 1 if missing else 0
 
 
 def run(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="lore-solo persona", description="Manage Lore personas.")
+    parser = argparse.ArgumentParser(
+        prog="lore-solo persona",
+        description=(
+            "Manage Lore personas. show/approve/delete accept several ids at once; "
+            "`create --skill` accepts repeats, several values, or commas."
+        ),
+    )
+    parser.add_argument("--workspace", default="", help="Project/workspace path")
+    parser.add_argument("--json", action="store_true", help="Emit JSON")
     sub = parser.add_subparsers(dest="action", required=True)
+    common = [common_parent()]
 
-    p_list = sub.add_parser("list", help="List personas")
-    p_list.add_argument("--json", action="store_true")
+    p_list = sub.add_parser("list", parents=common, help="List personas")
     p_list.set_defaults(func=_cmd_list)
 
-    p_show = sub.add_parser("show", help="Show one persona and its skills")
-    p_show.add_argument("persona_id")
-    p_show.add_argument("--json", action="store_true")
+    p_show = sub.add_parser(
+        "show", parents=common, help="Show one or more personas and their skills"
+    )
+    p_show.add_argument("persona_ids", nargs="+", metavar="persona_id")
     p_show.set_defaults(func=_cmd_show)
 
-    p_create = sub.add_parser("create", help="Create a draft persona")
+    p_create = sub.add_parser("create", parents=common, help="Create a draft persona")
     p_create.add_argument("name")
     p_create.add_argument("--title", default="")
     p_create.add_argument("--summary", default="")
     p_create.add_argument("--body", default="")
-    p_create.add_argument("--skill", dest="skill_ids", action="append", default=[])
-    p_create.add_argument("--json", action="store_true")
+    add_multi_option(
+        p_create, "--skill", dest="skill_ids", help="Inbox skill ids to file under the persona"
+    )
     p_create.set_defaults(func=_cmd_create)
 
-    p_upd = sub.add_parser("update", help="Update a persona")
+    p_upd = sub.add_parser("update", parents=common, help="Update a persona")
     p_upd.add_argument("persona_id")
     p_upd.add_argument("--title", default=None)
     p_upd.add_argument("--summary", default=None)
     p_upd.add_argument("--body", default=None)
     p_upd.add_argument("--status", default=None)
-    p_upd.add_argument("--json", action="store_true")
     p_upd.set_defaults(func=_cmd_update)
 
-    p_app = sub.add_parser("approve", help="Run governance and approve a persona")
-    p_app.add_argument("persona_id")
+    p_app = sub.add_parser(
+        "approve", parents=common, help="Run governance and approve one or more personas"
+    )
+    p_app.add_argument("persona_ids", nargs="+", metavar="persona_id")
     p_app.add_argument("--accept-risk", action="store_true")
     p_app.add_argument("--note", default="")
-    p_app.add_argument("--json", action="store_true")
     p_app.set_defaults(func=_cmd_approve)
 
-    p_del = sub.add_parser("delete", help="Delete a persona (returns skills to inbox)")
-    p_del.add_argument("persona_id")
-    p_del.add_argument("--json", action="store_true")
+    p_del = sub.add_parser(
+        "delete", parents=common, help="Delete personas (skills return to inbox)"
+    )
+    p_del.add_argument("persona_ids", nargs="+", metavar="persona_id")
     p_del.set_defaults(func=_cmd_delete)
 
     args = parser.parse_args(argv)

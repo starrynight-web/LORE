@@ -5,7 +5,6 @@ import { toast } from "sonner"
 
 import { ErrorAlert } from "@/components/error-alert"
 import { PageHero } from "@/components/page-hero"
-import { Shell } from "@/components/Shell"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -174,7 +173,7 @@ export default function SettingsPage() {
   const savedLabel = provider?.provider ? LABELS[provider.provider] ?? provider.provider : ""
 
   return (
-    <Shell>
+    <>
       <ErrorAlert message={error} />
       <PageHero
         title="Settings"
@@ -353,6 +352,6 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
       </div>
-    </Shell>
+    </>
   )
 }

@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.0 — 2026-12-05
+
+### Breaking / Major Changes
+
+- **100% CLI-First Architecture (MCP Removed)**: Removed the optional MCP server (`lore-solo mcp`, `fastmcp` dependency, and `--mode cli|mcp|both` flags). `lore-solo connect` now installs always-on editor standing rules (`AGENTS.md`, `.agents/rules/lore.md`, `.cursor/rules/lore.mdc`, `CLAUDE.md`, `copilot-instructions.md`) and the `lore-solo` Agent Skill (`SKILL.md`) so agents invoke `lore-solo context` directly over the shell.
+- **Container Target Renamed**: Replaced `--target mcp` with `--target core` in `Dockerfile` and `lore-solo container`.
+
+### Changed
+
+- **Full-Screen Setup Wizard**: First-time setup (`Welcome` through `5. Project`) now runs in a continuous full-screen stage with Lore's lavender + sage rising bottom horizon gradient, dot-matrix overlay, light/dark theme support, and upward transitions across steps; post-setup actions keep using the compact modal dialog.
+- **Small-Screen UI Revamp**: Replaced the mobile icon strip with an Antigravity-style compact top bar (`PanelLeft` sidebar toggle, search, theme toggle, settings) and collapsible left sidebar drawer alongside the framed canvas; removed `mode:cli` badges and MCP setup tabs.
+- **Faster Navigation**: Persisted `<Shell>` in the root Next.js layout, enabled Turbopack for `next dev`, enabled `lucide-react` package import optimization, added background route prefetching, and added a short-TTL mutation-invalidated GET cache.
+
 ## 0.2.9 — 2026-11-20
 
 GitHub release artifacts are produced by the tag-triggered release workflow

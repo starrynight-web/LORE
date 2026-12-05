@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Exercise the container runtime end to end against prebuilt images.
 
-Uses `lore-solo container` (the same path editors take) with temporary
+Uses `lore-solo container` with temporary
 workspace/library fixtures. Asserts persistence, non-root write ownership,
-the real stdio MCP receipt flow, real Graphify mapping, the published setup
-site with settings persistence, and that MCP keeps working after setup
+the real CLI receipt flow, real Graphify mapping, the published setup
+site with settings persistence, and that CLI keeps working after setup
 stops. Only pre-existing images are used; missing Docker or images fails
 clearly — never a silent skip.
 """
@@ -12,7 +12,6 @@ clearly — never a silent skip.
 from __future__ import annotations
 
 import argparse
-import asyncio
 import json
 import os
 import queue
@@ -197,121 +196,135 @@ def _decision_ids(library: Path) -> set[str]:
     return {p.name for p in library.glob(".lore/decisions/*.md")}
 
 
-async def _session(
-    mcp_argv: list[str],
-    env: dict[str, str],
+def _docker_cli(
+    docker: str,
+    image: str,
+    workspace: Path,
+    library: Path,
+    *args: str,
+) -> dict[str, Any]:
+    cmd = [
+        docker,
+        "run",
+        "--rm",
+        "--init",
+        "--pull=never",
+        "--mount",
+        f"type=bind,source={workspace},target=/workspace",
+        "--mount",
+        f"type=bind,source={library},target=/library",
+        image,
+        *args,
+        "--json",
+    ]
+    res = subprocess.run(cmd, capture_output=True, text=True, timeout=60, check=False)
+    if res.returncode != 0:
+        raise RuntimeError(f"{args} failed ({res.returncode}): {res.stderr.strip()}")
+    return json.loads(res.stdout)
+
+
+def _session(
+    docker: str,
+    core_image: str,
+    workspace: Path,
+    library: Path,
     full_argv: list[str],
     port: int,
     library_runtime: str,
     workspace_runtime: str,
     artifacts: Path,
 ) -> dict[str, Any]:
-    """One MCP client session spanning a setup container start/stop cycle."""
-    from fastmcp import Client
-
-    config = {
-        "mcpServers": {
-            "lore": {
-                "command": mcp_argv[0],
-                "args": mcp_argv[1:],
-                "env": env,
-            }
-        }
-    }
+    """One CLI container session spanning a setup container start/stop cycle."""
     seen: dict[str, Any] = {}
-    async with Client(config) as client:
-        context = await client.call_tool(
-            "get_context",
-            {"intent": "react component state", "file_path": "src/App.tsx"},
-        )
-        seen["context"] = context.data
-        cite_ids = list((context.data.get("data") or {}).get("cite_ids") or [])
-        skill = await client.call_tool(
-            "get_skill", {"name": "frontend-engineer/react-practices@v1"}
-        )
-        seen["skill"] = skill.data
-        decision_id = str(context.data.get("decision_id", ""))
-        applied = await client.call_tool(
-            "check_applied", {"decision_id": decision_id, "rule_ids": cite_ids}
-        )
-        seen["applied"] = applied.data
-        logged = await client.call_tool(
-            "log_decision",
-            {"decision_id": decision_id, "outcome": "applied"},
-        )
-        seen["logged"] = logged.data
+    context = _docker_cli(
+        docker, core_image, workspace, library,
+        "context", "react component state", "--file-path", "src/App.tsx",
+    )
+    seen["context"] = context
+    cite_ids = list((context.get("data") or {}).get("cite_ids") or [])
+    seen["skill"] = _docker_cli(
+        docker, core_image, workspace, library,
+        "skill", "get", "frontend-engineer/react-practices@v1",
+    )
+    decision_id = str(context.get("decision_id", ""))
+    seen["applied"] = _docker_cli(
+        docker, core_image, workspace, library,
+        "decision", "check", decision_id, *cite_ids,
+    )
+    seen["logged"] = _docker_cli(
+        docker, core_image, workspace, library,
+        "decision", "log", decision_id, "applied",
+    )
 
-        for attempt in (1, 2):
-            if not full_argv:
+    for attempt in (1, 2):
+        if not full_argv:
+            break
+        process = subprocess.Popen(
+            full_argv,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+        key = ""
+        lines: list[str] = []
+        try:
+            banner, lines = _read_until(process, "?key=", 90)
+            if banner:
+                key = banner.split("?key=", 1)[-1].strip()
+            check(f"container setup banner (run {attempt})", bool(key))
+            if not key:
                 break
-            process = await asyncio.to_thread(
-                subprocess.Popen,
-                full_argv,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
+            check(
+                f"container setup root (run {attempt})",
+                _probe(f"http://127.0.0.1:{port}/") == 200,
             )
-            key = ""
-            lines: list[str] = []
+            browse = urllib.parse.quote(workspace_runtime)
+            check(
+                f"container api unkeyed 401 (run {attempt})",
+                _probe(f"http://127.0.0.1:{port}/api/browse?path={browse}") == 401,
+            )
+            check(
+                f"container api keyed 200 (run {attempt})",
+                _probe(f"http://127.0.0.1:{port}/api/browse?path={browse}", key) == 200,
+            )
+            settings_url = f"http://127.0.0.1:{port}/api/settings"
+            if attempt == 1:
+                code = _settings_write(
+                    settings_url, key, library_runtime,
+                    {"token_budget": 640, "max_items": 6},
+                )
+                check("container settings POST", code == 200, str(code))
+            else:
+                saved = _settings_read(settings_url, key, library_runtime)
+                check(
+                    "container settings persisted",
+                    saved.get("token_budget") == 640
+                    and saved.get("max_items") == 6,
+                    str(saved)[:150],
+                )
+        finally:
+            if process.poll() is None:
+                process.send_signal(signal.SIGINT)
             try:
-                banner, lines = _read_until(process, "?key=", 90)
-                if banner:
-                    key = banner.split("?key=", 1)[-1].strip()
-                check(f"container setup banner (run {attempt})", bool(key))
-                if not key:
-                    break
-                check(
-                    f"container setup root (run {attempt})",
-                    _probe(f"http://127.0.0.1:{port}/") == 200,
-                )
-                browse = urllib.parse.quote(workspace_runtime)
-                check(
-                    f"container api unkeyed 401 (run {attempt})",
-                    _probe(f"http://127.0.0.1:{port}/api/browse?path={browse}") == 401,
-                )
-                check(
-                    f"container api keyed 200 (run {attempt})",
-                    _probe(f"http://127.0.0.1:{port}/api/browse?path={browse}", key) == 200,
-                )
-                settings_url = f"http://127.0.0.1:{port}/api/settings"
-                if attempt == 1:
-                    code = _settings_write(
-                        settings_url, key, library_runtime,
-                        {"token_budget": 640, "max_items": 6},
-                    )
-                    check("container settings POST", code == 200, str(code))
-                else:
-                    saved = _settings_read(settings_url, key, library_runtime)
-                    check(
-                        "container settings persisted",
-                        saved.get("token_budget") == 640
-                        and saved.get("max_items") == 6,
-                        str(saved)[:150],
-                    )
-            finally:
-                if process.poll() is None:
-                    process.send_signal(signal.SIGINT)
-                try:
-                    process.wait(timeout=20)
-                except subprocess.TimeoutExpired:
-                    process.kill()
-                    process.wait(timeout=10)
-                check(
-                    f"container setup stops (run {attempt})",
-                    process.returncode in {0, 130},
-                    str(process.returncode),
-                )
-                _drain, extra = _read_until(process, "\x00never", 2)
-                lines.extend(extra)
-                (artifacts / f"setup-run{attempt}.log").write_text(
-                    "".join(lines), encoding="utf-8"
-                )
+                process.wait(timeout=20)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=10)
+            check(
+                f"container setup stops (run {attempt})",
+                process.returncode in {0, 130},
+                str(process.returncode),
+            )
+            _drain, extra = _read_until(process, "\x00never", 2)
+            lines.extend(extra)
+            (artifacts / f"setup-run{attempt}.log").write_text(
+                "".join(lines), encoding="utf-8"
+            )
 
-        after = await client.call_tool(
-            "get_context",
-            {"intent": "react component state", "file_path": "src/App.tsx"},
-        )
-        seen["after"] = after.data
+    seen["after"] = _docker_cli(
+        docker, core_image, workspace, library,
+        "context", "react component state", "--file-path", "src/App.tsx",
+    )
     return seen
 
 
@@ -420,14 +433,14 @@ def main(argv: list[str] | None = None) -> int:
     EVIDENCE["checks"] = []
     EVIDENCE["completed"] = False
     parser = argparse.ArgumentParser(prog="smoke_container.py")
-    parser.add_argument("--mcp-image", required=True)
+    parser.add_argument("--core-image", "--mcp-image", dest="core_image", required=True)
     parser.add_argument("--full-image", required=True)
     parser.add_argument("--artifacts", type=Path, required=True)
     args = parser.parse_args(argv)
     docker = _docker()
-    _require_image(docker, args.mcp_image)
+    _require_image(docker, args.core_image)
     _require_image(docker, args.full_image)
-    EVIDENCE["mcp_image"] = args.mcp_image
+    EVIDENCE["core_image"] = args.core_image
     EVIDENCE["full_image"] = args.full_image
     args.artifacts.mkdir(parents=True, exist_ok=True)
 
@@ -446,25 +459,24 @@ def main(argv: list[str] | None = None) -> int:
             )
             raise SystemExit(2)
 
-        mcp_argv = _lore_argv("mcp", args.mcp_image, workspace, library)
         full_argv = _lore_argv("setup", args.full_image, workspace, library, port)
         try:
-            seen = asyncio.run(
-                _session(
-                    mcp_argv,
-                    _stdio_env(),
-                    full_argv,
-                    port,
-                    "/library",
-                    "/workspace",
-                    args.artifacts,
-                )
+            seen = _session(
+                docker,
+                args.core_image,
+                workspace,
+                library,
+                full_argv,
+                port,
+                "/library",
+                "/workspace",
+                args.artifacts,
             )
         except Exception as exc:  # noqa: BLE001 - smoke must report, not traceback
-            check("container mcp stdio", False, str(exc)[:300])
+            check("container cli roundtrip", False, str(exc)[:300])
             seen = {}
         else:
-            check("container mcp stdio", True)
+            check("container cli roundtrip", True)
             _assert_receipt_flow(seen)
 
         after_ids = _decision_ids(library)
@@ -480,19 +492,19 @@ def main(argv: list[str] | None = None) -> int:
 
         # A second session must produce strictly new decision ids.
         try:
-            asyncio.run(
-                _session(
-                    mcp_argv,
-                    _stdio_env(),
-                    [],  # no setup on the second pass
-                    port,
-                    "/library",
-                    "/workspace",
-                    args.artifacts,
-                )
+            _session(
+                docker,
+                args.core_image,
+                workspace,
+                library,
+                [],  # no setup on the second pass
+                port,
+                "/library",
+                "/workspace",
+                args.artifacts,
             )
         except Exception as exc:  # noqa: BLE001 - report, never silently pass
-            check("second mcp session", False, str(exc)[:200])
+            check("second cli session", False, str(exc)[:200])
         later_ids = _decision_ids(library)
         check(
             "new decision ids across runs",
@@ -500,7 +512,7 @@ def main(argv: list[str] | None = None) -> int:
             f"{len(after_ids)} -> {len(later_ids)}",
         )
 
-        _map_flow(args.mcp_image, workspace, library)
+        _map_flow(args.core_image, workspace, library)
 
         leftover = subprocess.run(
             [

@@ -35,7 +35,7 @@ and on `push` of `v*` tags. It does not publish anything itself.
    runs `twine check --strict`, proves the sdist rebuilds a wheel, then runs
    core and full smokes. Uploads `release-packages` (wheel, sdist, manifest,
    constraints).
-4. `images` — rebuilds the `mcp`/`full` container images in release mode from
+4. `images` — rebuilds the `core`/`full` container images in release mode from
    those staged artifacts (`LORE_RELEASE_ARTIFACTS=1`, real Docker on the
    runner) and smokes them. Uploads `release-images` (docker save tarball)
    for inspection only.
@@ -49,7 +49,7 @@ candidate commit is fully green.**
 1. Land everything on the release branch; bump `pyproject.toml`,
    `lore/__init__.py`, and the `lore_version` placeholder in
    `lore/site_bundles.json` together; `uv lock` refreshes the root version.
-2. Push the source, wait for the full CI suite on that commit, then tag `v0.2.9`
+2. Push the source, wait for the full CI suite on that commit, then tag `v1.0.0`
    and push the tag. The release workflow runs on the tag.
 3. Download the `release-packages` artifact, verify it contains the wheel,
    sdist, pinned `site_bundles.json`, and `release_constraints.txt`, then
@@ -62,11 +62,11 @@ candidate commit is fully green.**
    directory:
 
    ```bash
-   mkdir -p dist/pypi-0.2.9
-   # copy the verified release wheel + sdist into dist/pypi-0.2.9/
-   cd dist/pypi-0.2.9
-   uvx twine check --strict lore_solo-0.2.9-py3-none-any.whl lore_solo-0.2.9.tar.gz
-   uvx twine upload lore_solo-0.2.9-py3-none-any.whl lore_solo-0.2.9.tar.gz
+   mkdir -p dist/pypi-1.0.0
+   # copy the verified release wheel + sdist into dist/pypi-1.0.0/
+   cd dist/pypi-1.0.0
+   uvx twine check --strict lore_solo-1.0.0-py3-none-any.whl lore_solo-1.0.0.tar.gz
+   uvx twine upload lore_solo-1.0.0-py3-none-any.whl lore_solo-1.0.0.tar.gz
    ```
 
 ## What Docker is (and is not)

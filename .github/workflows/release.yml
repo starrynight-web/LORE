@@ -158,11 +158,11 @@ jobs:
           path: dist/site
           merge-multiple: true
       - run: uv sync --frozen --extra dev
-      - run: docker build --build-arg LORE_RELEASE_ARTIFACTS=1 --target mcp -t lore-solo:release-mcp .
+      - run: docker build --build-arg LORE_RELEASE_ARTIFACTS=1 --target core -t lore-solo:release-core .
       - run: docker build --build-arg LORE_RELEASE_ARTIFACTS=1 --target full -t lore-solo:release-full .
-      - run: uv run --frozen python scripts/smoke_container.py --mcp-image lore-solo:release-mcp --full-image lore-solo:release-full --artifacts dist
+      - run: uv run --frozen python scripts/smoke_container.py --core-image lore-solo:release-core --full-image lore-solo:release-full --artifacts dist
       - name: Save Tested Images Without Publishing
-        run: docker save -o lore-images.tar lore-solo:release-mcp lore-solo:release-full
+        run: docker save -o lore-images.tar lore-solo:release-core lore-solo:release-full
       - uses: actions/upload-artifact@v4
         with:
           name: release-images

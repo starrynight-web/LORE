@@ -10,10 +10,12 @@ Like DevRelay (MCP tools + skills that fire unprompted), Solo has two layers:
 
 | Layer | Role |
 | --- | --- |
-| **MCP tools** | I/O: `get_context`, `get_skill`, `map_codebase`, `check_applied`, `log_decision` |
-| **Standing instructions / IDE rules** | Autopilot: call Lore on non-trivial work without being asked |
+| **CLI (primary)** | I/O: `lore-solo context`, `skill get`, `convention get`, `map …`, `decision log` |
+| **MCP tools (optional)** | Same operations via FastMCP when `--mode mcp|both` |
+| **Standing instructions / Agent Skill** | Autopilot: call Lore on non-trivial work; skip trivia; fail open |
 | **Personas** | Policy router: which approved skills apply to this task |
-| **Graphify map** | Codebase orientation (soft auto or manual rebuild) |
+| **Conventions** | Portable personal methods attached per project (with conflict reporting) |
+| **Graphify map** | Codebase orientation (soft auto or manual rebuild; advisory) |
 | **Project rule `.md` files** | Per-repo reinforcement (`AGENTS.md`, harness-specific rules) |
 
 **Problem Solo solves:** skill overload. People collect many skills, then forget to pick one, pick the wrong one, or leave the choice to the agent. Lore consults **personas**, returns **task-fit summaries**, names **files to open**, and requires a **receipt**.
@@ -46,16 +48,21 @@ We run a **quality bake-off**, not a token bake-off. Arms match how people actua
 
 | Arm | Meaning |
 | --- | --- |
-| **no_skills** | Forgot / never invoked skills |
-| **user_picked** | Told to use fixed skill(s) for the scenario (right pick; wrong-pick variants may be added) |
-| **agent_chosen** | Skills on disk; “use whatever skills you need”; no Lore MCP |
-| **lore** | Lore’s four-step loop |
+| **no_skills** / A | Forgot / never invoked skills |
+| **user_picked** / B | Told to use fixed skill(s) for the scenario |
+| **agent_chosen** | Skills on disk; “use whatever skills you need”; no Lore |
+| **lore_mcp** / C | Lore MCP four-step loop |
+| **lore_cli** / D | Lore CLI four-step loop (`context` → `skill get` → edit → `decision log`) |
+| **lore_cli_skill** / E | Lore CLI + installed Lore Agent Skill |
+| **lore_cli_conventions** / F | Lore CLI + attached personal conventions |
+
+Also measure **Lore Invocation Precision/Recall**: did the agent call Lore on tasks that need it, and skip tasks that do not?
 
 (The older **paste_skills** arm — read all twelve skill bodies — remains in historical HURDLES only. It is not a practical baseline.)
 
 Tasks use fixed rubrics (wrong lookalike file, accessible label, API field name). Lore wins when it passes those checks at least as often as the other arms, completes its receipt steps, and does not take wildly longer than `agent_chosen` or `user_picked`.
 
-Token and time numbers may be recorded as side notes. They are **not** the claim.
+Token and time numbers may be recorded as side notes. They are **not** the claim. CLI vs MCP token deltas are informational only.
 
 ## Solo vs Enterprise
 

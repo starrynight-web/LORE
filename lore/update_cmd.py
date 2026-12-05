@@ -94,7 +94,7 @@ def run(argv: list[str] | None = None) -> None:
             "  Upgrade lore-solo from PyPI and clear the cached setup site.\n"
             "  (default) try map extra via wheels; fall back to core on compile failure\n"
             "  --map      require map extra (fail if it cannot install)\n"
-            "  --no-map   upgrade core only (personas + MCP, no Graphify)\n"
+            "  --no-map   upgrade core only (personas + CLI, no Graphify)\n"
             "  On Windows, update restarts via uvx when run from the installed tool.",
             file=sys.stderr,
         )

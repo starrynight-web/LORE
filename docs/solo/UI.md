@@ -1,6 +1,6 @@
 # Setup site
 
-The site is the dashboard for creating personas. The editor still starts `lore-solo mcp` on its own. Closing the site leaves those files in place.
+The site is the dashboard for creating personas, skills, conventions, and project maps. Agents reach Lore through **CLI by default** (`lore-solo connect --mode cli`); MCP remains an optional connect mode. Closing the site leaves those files in place.
 
 `uvx lore-solo install` puts the command on this computer. `uvx lore-solo uninstall` removes it and leaves the persona library in place. `uvx lore-solo setup`, or `./scripts/lore-solo setup` from a clone, starts Django on `127.0.0.1:7421` and Next.js on `127.0.0.1:3000`. The same commands work on macOS, Linux, and Windows. The page rewrites `/api` to Django. The link printed in the terminal carries a setup key that changes every start. That key guards the site only.
 
@@ -16,25 +16,35 @@ npm run dev
 
 ## Pages
 
-A new library opens a welcome dialog over the dashboard (`web/components/onboarding.tsx`). Outside clicks and Escape do not dismiss the onboarding wizard. **Get started** leads through four steps: **1. Connect** (`connect` — auto-connect installed editors, copy the universal `uvx lore-solo connect` command, write project MCP configs, and check optional SkillSpector), **2. Skills** (`skills`), **3. Role** (`persona`), and **4. Project** (`codebase`). Each step can be skipped. Finishing or skipping the last step marks setup complete in `.lore/onboarding.json`.
+A new library opens a welcome dialog over the dashboard (`web/components/onboarding.tsx`). Outside clicks and Escape do not dismiss the onboarding wizard. **Get started** leads through four steps: **1. Connect** (`connect` — mode picker defaulting to CLI, auto-connect installed editors, copy `uvx lore-solo connect --mode …`, write project standing/MCP files, and check optional SkillSpector), **2. Skills** (`skills`), **3. Role** (`persona`), and **4. Project** (`codebase`). Each step can be skipped. Finishing or skipping the last step marks setup complete in `.lore/onboarding.json`.
 
 | Route | File | What it does |
 | --- | --- | --- |
-| `/` | `web/app/page.tsx` | **Dashboard**: installed skills & created personas counts, `+ Add` quick-add menu (`Add skill`, `Create persona`), Editor & MCP quickstart card (`Connect IDE`, `MCP`, `Store` tabs), `Most called skills` bar chart, `Personas` card, and `Summary` token telemetry spline chart |
+| `/` | `web/app/page.tsx` | **Dashboard**: installed skills & created personas counts, `+ Add` quick-add menu (`Add skill`, `Create persona`), Editor quickstart card (`Connect IDE`, `MCP`, `Store` tabs; CLI-first copy), `Most called skills` bar chart, `Personas` card, and `Summary` token telemetry spline chart |
 | `/personas` | `web/app/personas/page.tsx` | Create, list, delete personas (with confirm dialog; deleting returns skills to inbox), and add starter personas |
 | `/personas/[id]` | `web/app/personas/[id]/page.tsx` | Edit one persona, search/sort/select its skills, approve or bulk-approve drafts (with accept-risk flow), and add a skill |
-| `/skills` | `web/app/skills/page.tsx` | Search/sort saved skills and waiting inbox skills, add from skills.sh or local files/folders, adopt inbox skills into a persona, and delete skills |
-| `/skills/[...id]` | `web/app/skills/[...id]/page.tsx` | Read, edit, and approve one skill |
+| `/skills` | `web/app/skills/page.tsx` | Search/sort saved skills and waiting inbox skills, filter by technology/use case, import/export agentskills.io folders, add from skills.sh or local files/folders, adopt inbox skills into a persona, and delete skills |
+| `/skills/[...id]` | `web/app/skills/[...id]/page.tsx` | Read, edit, and approve one skill; edit tags / technologies / use cases; export agentskills.io |
+| `/conventions` | `web/app/conventions/page.tsx` | Create or capture OKF convention drafts, set technologies/use cases, approve, attach/detach to the project, and inspect detail/provenance |
 | `/codebase` | `web/app/codebase/page.tsx` | Add, list, and delete codebases |
-| `/codebase/[id]` | `web/app/codebase/[id]/page.tsx` | Rename a codebase, build/update its Graphify map, view the theme-synced embedded `/api/codebases/<id>/graph` map, and inspect extracted/inferred links |
+| `/codebase/[id]` | `web/app/codebase/[id]/page.tsx` | Rename a codebase, build/update its Graphify map, install/remove map refresh git hooks, view the theme-synced embedded `/api/codebases/<id>/graph` map, and inspect extracted/inferred links |
 | `/replay` | `web/app/replay/page.tsx` | **Decisions**: audit trail of `get_context` decision files and agent-reported receipts |
-| `/connect` | `web/app/connect/page.tsx` | Auto-connect installed editors (`POST /api/connect/agents`), copy the agent prompt/command (`GET /api/connect`), or write project MCP configs (`.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`) |
+| `/connect` | `web/app/connect/page.tsx` | Mode picker (`cli` / `mcp` / `both`, default CLI), auto-connect installed editors (`POST /api/connect/agents` with `{mode}`), copy the agent prompt/command (`GET /api/connect`), or write project standing files and optional MCP configs |
 | `/settings` | `web/app/settings/page.tsx` | Token budget, max items, draft provider key, draft model picker, and SkillSpector status/install command |
 | `/locked` | `web/app/locked/page.tsx` | Shown when the `lore_key` setup cookie is missing. No shell or navigation |
 
-The shell is `web/components/Shell.tsx` (which also keeps `backdrop-blur` on a `fixed inset-0 -z-10` layer so modals never clip). Desktop navigation is a sticky floating left icon rail in `web/components/app-sidebar.tsx` (`Dashboard`, `Personas`, `Skills`, `Codebase`, `Decisions`, plus a bottom dark/light theme switcher and `Settings`). Mobile navigation is a top bar with circular navigation pills and a theme button in `web/components/site-header.tsx`. `/locked` does not use the shell.
+The shell is `web/components/Shell.tsx` (which also keeps `backdrop-blur` on a `fixed inset-0 -z-10` layer so modals never clip). Desktop navigation is a sticky floating left icon rail in `web/components/app-sidebar.tsx` (`Dashboard`, `Connect`, `Personas`, `Skills`, `Conventions`, `Codebase`, `Decisions`, plus a bottom dark/light theme switcher and `Settings`). Mobile navigation is a top bar with circular navigation pills and a theme button in `web/components/site-header.tsx` (includes Conventions). `/locked` does not use the shell.
 
 API handlers are in `lore/setup/views.py`, routed from `lore/setup/urls.py`. A new page action needs a view there and a call in the page. The view writes markdown through `lore/core`. It does not keep a second store.
+
+Connect-related API notes:
+
+- `GET /api/connect` returns `command`, `prompt`, `mode`, `modes`, `commands`, and `agent_skill`.
+- `POST /api/connect/agents` accepts `{ "mode": "cli"|"mcp"|"both" }` (default `cli`) and calls `register_agents`.
+- `POST /api/connect` writes project standing files / Agent Skill for every mode, and MCP JSON only when mode is `mcp` or `both`.
+- `POST /api/skills/agentskills/export` and `/import` round-trip agentskills.io folders.
+- `POST /api/conventions` supports `action: "capture"` for project-distilled drafts.
+- `POST /api/codebases/<id>` accepts `install_hook` / `uninstall_hook` for map refresh hooks.
 
 ## Visual system
 
@@ -58,4 +68,4 @@ Until a model is saved, drafts use the default for that provider: Groq `llama-3.
 
 ## A window later
 
-The setup site can later open in its own application window. The installer would still place the `lore-solo` command where editors can start it. `lore-solo mcp` stays that process. A window has not been built.
+The setup site can later open in its own application window. The installer would still place the `lore-solo` command where editors can start it. `lore-solo mcp` stays the optional MCP process. A window has not been built.

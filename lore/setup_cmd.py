@@ -145,6 +145,18 @@ def _setup_log() -> IO[bytes]:
     return path.open("wb")
 
 
+def _posix_preexec() -> None:
+    """Put the child in its own process group and die with the parent on Linux."""
+    os.setpgrp()
+    if sys.platform.startswith("linux"):
+        try:
+            import ctypes
+
+            ctypes.CDLL("libc.so.6").prctl(1, signal.SIGTERM)
+        except OSError:
+            pass
+
+
 def _spawn(
     command: list[str],
     *,
@@ -162,7 +174,7 @@ def _spawn(
         env=env,
         stdout=log,
         stderr=subprocess.STDOUT,
-        start_new_session=True,
+        preexec_fn=_posix_preexec,  # noqa: PLW1509
     )
 
 

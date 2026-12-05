@@ -13,8 +13,8 @@ from lore.connect import (
     agent_prompt,
     container_refusal,
     install_command,
-    mcp_entry,
     register_agents,
+    write_project_connect,
 )
 from lore.container_paths import PathMappingError, active, to_runtime
 from lore.core.codebases import (
@@ -67,6 +67,7 @@ from lore.core.provider import (
     save_provider,
     set_model,
 )
+from lore.core.usage import PERIODS, telemetry_csv, telemetry_report
 from lore.core.usage import summary as usage_summary
 from lore.core.workspace import copy_persona, init_workspace, ready_personas
 from lore.setup.graph_job import start_build
@@ -171,6 +172,10 @@ def _project(request: HttpRequest) -> Path:
 def _skill_payload(doc: Doc) -> dict[str, Any]:
     from lore.core.governance import governance_summary
 
+    def _list(key: str) -> list[str]:
+        raw = doc.header.get(key) or []
+        return [str(item) for item in raw] if isinstance(raw, list) else []
+
     return {
         "id": doc.get("id"),
         "title": doc.get("title"),
@@ -178,6 +183,9 @@ def _skill_payload(doc: Doc) -> dict[str, Any]:
         "status": doc.get("status"),
         "body": doc.body,
         "persona": doc.get("persona"),
+        "tags": _list("tags"),
+        "use_cases": _list("use_cases"),
+        "technologies": _list("technologies"),
         "governance": governance_summary(doc),
     }
 
@@ -542,10 +550,7 @@ def decisions(request: HttpRequest) -> JsonResponse:
     return JsonResponse({"decisions": rows})
 
 
-_HOST_CONNECT = (
-    "lore-solo connect --runtime docker --image <image> "
-    "--workspace <dir> --library <dir>"
-)
+_HOST_CONNECT = "lore-solo connect"
 
 
 @_api
@@ -560,52 +565,26 @@ def connect(request: HttpRequest) -> JsonResponse:
                         "editors from the host instead; on the host run:\n\n"
                         f"{_HOST_CONNECT}\n"
                     ),
+                    "agent_skill": False,
                 }
             )
+        project = _project(request)
+        skill_path = project / ".agents" / "skills" / "lore-solo" / "SKILL.md"
         command = install_command()
-        return JsonResponse({"command": command, "prompt": agent_prompt(command)})
+        return JsonResponse(
+            {
+                "command": command,
+                "prompt": agent_prompt(command),
+                "agent_skill": skill_path.is_file(),
+            }
+        )
     if request.method != "POST":
-        raise ApiError(405, "Use POST to write the IDE config.")
+        raise ApiError(405, "Use POST to write the editor connection files.")
     if active():
         raise ApiError(400, container_refusal())
     project = _project(request)
-    payload = _json(request) if request.body else {}
-    target = str(payload.get("target") or "all").strip().lower()
-    from lore.connect import MCP_SERVER_NAME
-
-    targets: list[tuple[Path, str, str]] = []
-    if target in {"all", "mcp"}:
-        targets.append((project / ".mcp.json", "mcpServers", "claude-code"))
-    if target in {"all", "cursor"}:
-        targets.append((project / ".cursor" / "mcp.json", "mcpServers", "cursor"))
-    if target in {"all", "vscode"}:
-        targets.append((project / ".vscode" / "mcp.json", "servers", "vscode"))
-    if not targets:
-        raise ApiError(400, f"Unknown target {target!r}.")
-
-    written: list[str] = []
-    combined: dict[str, Any] = {}
-    for path, key, client in targets:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        data: dict[str, Any] = {}
-        if path.is_file():
-            try:
-                loaded = json.loads(path.read_text(encoding="utf-8"))
-            except json.JSONDecodeError:
-                loaded = {}
-            if isinstance(loaded, dict):
-                data = loaded
-        servers = data.get(key)
-        if not isinstance(servers, dict):
-            servers = {}
-        servers.pop("lore", None)
-        servers[MCP_SERVER_NAME] = mcp_entry(client)
-        data[key] = servers
-        path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-        written.append(str(path.relative_to(project)))
-        if key not in combined:
-            combined[key] = servers
-    return JsonResponse({**combined, "written": written})
+    written = write_project_connect(project)
+    return JsonResponse({"written": written})
 
 
 @_api
@@ -675,6 +654,40 @@ def stats(request: HttpRequest) -> JsonResponse:
 
 
 @_api
+def stats_export(request: HttpRequest) -> HttpResponse:
+    """Download daily/weekly telemetry as JSON or CSV (`?period=&format=&days=`)."""
+    if request.method != "GET":
+        raise ApiError(405, "Use GET to export telemetry.")
+    period = request.GET.get("period", "daily")
+    fmt = request.GET.get("format", "json")
+    if period not in PERIODS:
+        raise ApiError(400, f"period must be one of: {', '.join(PERIODS)}.")
+    if fmt not in {"json", "csv"}:
+        raise ApiError(400, "format must be json or csv.")
+    raw_days = request.GET.get("days", "")
+    days: int | None = None
+    if raw_days:
+        try:
+            days = int(raw_days)
+        except ValueError as exc:
+            raise ApiError(400, "days must be a whole number.") from exc
+    try:
+        report = telemetry_report(_project(request), period, days=days)
+    except ValueError as exc:
+        raise ApiError(400, str(exc)) from exc
+    filename = f"lore-telemetry-{period}-{report['to']}.{fmt}"
+    if fmt == "csv":
+        response = HttpResponse(telemetry_csv(report), content_type="text/csv; charset=utf-8")
+    else:
+        response = HttpResponse(
+            json.dumps(report, indent=2) + "\n", content_type="application/json"
+        )
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+@_api
 def skills(request: HttpRequest) -> JsonResponse:
     project = _project(request)
     if request.method == "POST":
@@ -709,6 +722,15 @@ def skill_detail(request: HttpRequest, skill_id: str) -> JsonResponse:
         return JsonResponse({"removed": skill_id})
     if request.method == "POST":
         payload = _json(request)
+
+        def _csv(key: str) -> list[str] | None:
+            if key not in payload:
+                return None
+            raw = payload.get(key)
+            if isinstance(raw, list):
+                return [str(item).strip() for item in raw if str(item).strip()]
+            return [part.strip() for part in str(raw or "").split(",") if part.strip()]
+
         doc = update_skill(
             project,
             skill_id,
@@ -716,6 +738,9 @@ def skill_detail(request: HttpRequest, skill_id: str) -> JsonResponse:
             summary=str(payload["summary"]) if "summary" in payload else None,
             body=str(payload["body"]) if "body" in payload else None,
             status=str(payload["status"]) if "status" in payload else None,
+            tags=_csv("tags"),
+            use_cases=_csv("use_cases"),
+            technologies=_csv("technologies"),
         )
         return JsonResponse(_skill_payload(doc))
     if request.method != "GET":
@@ -724,6 +749,46 @@ def skill_detail(request: HttpRequest, skill_id: str) -> JsonResponse:
     if found is None:
         raise ApiError(404, f"No skill {skill_id}.")
     return JsonResponse(_skill_payload(found[1]))
+
+
+@_api
+def skill_agentskills_export(request: HttpRequest) -> JsonResponse:
+    if request.method != "POST":
+        raise ApiError(405, "Use POST to export a skill.")
+    from lore.core.agentskills import export_skill
+
+    project = _project(request)
+    payload = _json(request)
+    skill_id = str(payload.get("skill_id") or "").strip()
+    dest = _allowed(str(payload.get("path") or ""))
+    found = locate_skill(project, skill_id)
+    if found is None:
+        raise ApiError(404, f"No skill {skill_id}.")
+    if not dest.is_dir():
+        raise ApiError(400, "Choose an existing export folder.")
+    path = export_skill(found[1], dest)
+    return JsonResponse({"path": str(path), "folder": str(path.parent)})
+
+
+@_api
+def skill_agentskills_import(request: HttpRequest) -> JsonResponse:
+    if request.method != "POST":
+        raise ApiError(405, "Use POST to import a skill.")
+    from lore.core.agentskills import import_skill_folder
+
+    project = _project(request)
+    payload = _json(request)
+    persona = str(payload.get("persona") or "").strip()
+    folder = _allowed(str(payload.get("path") or ""))
+    if find_persona(project, persona) is None:
+        raise ApiError(400, "Choose a persona for this skill.")
+    if not folder.is_dir():
+        raise ApiError(400, "Choose a folder that contains SKILL.md.")
+    try:
+        doc = import_skill_folder(project, folder, persona=make_persona_id(persona))
+    except (FileNotFoundError, ValueError) as exc:
+        raise ApiError(400, str(exc)) from exc
+    return JsonResponse(_skill_payload(doc), status=201)
 
 
 @_api
@@ -818,6 +883,19 @@ def codebase_detail(request: HttpRequest, codebase_id: str) -> JsonResponse:
                 raise ApiError(400, "That codebase folder is gone.")
             status = start_build(folder, force=True)
             return JsonResponse({**row, "map": status})
+        if payload.get("install_hook") or payload.get("uninstall_hook"):
+            from lore.map_cmd import _install_hooks, _uninstall_hooks
+
+            row = get_codebase(project, codebase_id)
+            folder = _codebase_folder(row)
+            try:
+                if payload.get("install_hook"):
+                    data = _install_hooks(folder)
+                else:
+                    data = _uninstall_hooks(folder)
+            except FileNotFoundError as exc:
+                raise ApiError(400, str(exc)) from exc
+            return JsonResponse({**_codebase_payload(project, row), "hooks": data})
         row = rename_codebase(project, codebase_id, str(payload.get("name", "")))
         return JsonResponse(_codebase_payload(project, row))
     if request.method != "GET":
@@ -841,4 +919,64 @@ def codebase_graph(request: HttpRequest, codebase_id: str) -> HttpResponse:
     if not html.is_file() or not html_current(folder):
         return HttpResponse("Map this project.", status=404)
     return HttpResponse(html.read_text(encoding="utf-8"), content_type="text/html")
+
+
+@_api
+def conventions(request: HttpRequest) -> JsonResponse:
+    from lore.core import conventions as store
+    from lore.services import convention_service
+
+    project = _project(request)
+    if request.method == "POST":
+        payload = _json(request)
+        action = str(payload.get("action") or "create")
+        if action == "attach":
+            data = convention_service.attach(project, str(payload.get("name") or ""))
+            return JsonResponse(data)
+        if action == "detach":
+            data = convention_service.detach(project, str(payload.get("name") or ""))
+            return JsonResponse(data)
+        if action == "approve":
+            data = convention_service.approve(str(payload.get("name") or ""))
+            return JsonResponse(data)
+        if action == "capture":
+            data = convention_service.capture(
+                slug=str(payload.get("slug") or payload.get("name") or "convention"),
+                title=str(payload.get("title") or ""),
+                summary=str(payload.get("summary") or ""),
+                body=str(payload.get("body") or ""),
+                source_project=project,
+                tags=list(payload.get("tags") or []),
+                use_cases=list(payload.get("use_cases") or []),
+                technologies=list(payload.get("technologies") or []),
+            )
+            return JsonResponse(data, status=201)
+        doc = convention_service.create(
+            slug=str(payload.get("slug") or payload.get("name") or "convention"),
+            title=str(payload.get("title") or ""),
+            summary=str(payload.get("summary") or ""),
+            body=str(payload.get("body") or ""),
+            tags=list(payload.get("tags") or []),
+            use_cases=list(payload.get("use_cases") or []),
+            technologies=list(payload.get("technologies") or []),
+            applies_to=list(payload.get("applies_to") or []),
+        )
+        return JsonResponse(doc, status=201)
+    if request.method != "GET":
+        raise ApiError(405, "Use GET or POST for conventions.")
+    library = convention_service.list_all()
+    attached = store.load_attachments(project)
+    return JsonResponse({**library, "attached": attached.get("attached") or []})
+
+
+@_api
+def convention_detail(request: HttpRequest, convention_id: str) -> JsonResponse:
+    from lore.services import convention_service
+
+    if request.method != "GET":
+        raise ApiError(405, "Use GET for a convention.")
+    try:
+        return JsonResponse(convention_service.get(convention_id))
+    except FileNotFoundError as exc:
+        raise ApiError(404, f"No convention {convention_id!r}.") from exc
 

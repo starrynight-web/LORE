@@ -17,6 +17,7 @@ Work these after the historical phases below. Check a box only when the exit lin
 - [x] **V.5** Devin connect writer + IDE docs refreshed to Solo coding surface.
 - [x] **V.6** Stronger persona/skill matching than bare word intersection (still summaries-only, draft-gated).
 - [x] **V.7** Governance on approve: built-in ATR static scan + optional SkillSpector; freshness stamps; critical/high block unless `accept_risk`; setup badges + `lore-solo govern` CLI. See [GOVERNANCE.md](GOVERNANCE.md).
+- [x] **V.8** CLI-first agent interface: shared `lore/services` layer; agent verbs `context` / `decision` / `map` / `convention` / `skill get`; `connect --mode cli|mcp|both` (default cli); Lore Agent Skill; personal conventions library; agentskills.io import/export; map explain/path/hooks. See [ARCHITECTURE_CLI_FIRST.md](ARCHITECTURE_CLI_FIRST.md) and [FEATURE_LIST.md](FEATURE_LIST.md).
 
 **Exit for this section:** each checked item matches the matching engineering change on `solo`.
 

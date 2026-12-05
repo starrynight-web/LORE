@@ -1,6 +1,6 @@
 """Run Lore inside a container image with only the two bind mounts.
 
-`lore-solo container mcp|setup|map --image IMAGE [--workspace DIR]
+`lore-solo container setup|map --image IMAGE [--workspace DIR]
 [--library DIR] [--port PORT]` wraps `docker run` so the editor or user
 never mounts a home directory, socket, or extra paths.
 """
@@ -31,7 +31,7 @@ class ContainerError(Exception):
 def _validate_image(image: str) -> str:
     name = image.strip()
     if not name or name.startswith("-"):
-        raise ContainerError("an image name is required, for example lore-solo:0.2.9-mcp")
+        raise ContainerError("an image name is required, for example lore-solo:1.0.0-full")
     tail = name.rsplit("/", 1)[-1]
     if "@" in tail:
         digest = tail.rsplit("@", 1)[-1]
@@ -41,12 +41,12 @@ def _validate_image(image: str) -> str:
     if ":" not in tail or not tail.rsplit(":", 1)[-1]:
         raise ContainerError(
             f"image {image} has no tag or digest; use a versioned tag like "
-            "lore-solo:0.2.9-mcp"
+            "lore-solo:1.0.0-full"
         )
     if tail.rsplit(":", 1)[-1] == "latest":
         raise ContainerError(
             "the :latest tag is not allowed; use a versioned tag like "
-            "lore-solo:0.2.9-mcp"
+            "lore-solo:1.0.0-full"
         )
     return name
 
@@ -120,7 +120,7 @@ def _ensure_image(docker: str, image: str, mode: str) -> None:
             f"running? ({exc})"
         ) from exc
     if probe.returncode != 0:
-        target = "mcp" if mode == "mcp" else "full"
+        target = "core" if mode == "map" else "full"
         raise ContainerError(
             f"container image {image} was not found locally. Build it first, for "
             f"example: docker build --target {target} -t {image} ."
@@ -149,8 +149,6 @@ def docker_command(
         "--label",
         f"io.lore.workspace={workspace}",
     ]
-    if mode == "mcp":
-        command.append("-i")
     ids = _uid_gid()
     if ids is not None:
         if keep_id:
@@ -191,7 +189,7 @@ def docker_command(
 
 def run(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="lore-solo container")
-    parser.add_argument("mode", choices=["mcp", "setup", "map"])
+    parser.add_argument("mode", choices=["setup", "map"])
     parser.add_argument("--image", required=True)
     parser.add_argument("--workspace", type=Path, default=None)
     parser.add_argument("--library", type=Path, default=None)

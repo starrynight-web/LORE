@@ -28,6 +28,11 @@ from typing import Any, Self
 
 from lore.core.instructions import STANDING_INSTRUCTIONS
 
+_LEGACY_MCP_INSTRUCTIONS = (
+    "Call get_context once with the task sentence. "
+    "It returns matching skill summaries, cite_ids, and suggested files to inspect."
+)
+
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "examples" / "bench-app"
 QUALITY_APP = ROOT / "examples" / "bench-quality-app"
@@ -44,7 +49,7 @@ MODEL = "gemini-3.8-flash-medium"
 INTENSIVE_MODEL = os.environ.get("LORE_BENCH_MODEL", "gemini-4-hydrogen-medium")
 INTENSIVE_NEW_SCENARIOS = ("new-registration", "new-pipeline-board", "new-readiness-planner")
 INTENSIVE_OLD_SCENARIOS = ("old-reading-callout", "old-security-links", "old-find-a11y")
-INTENSIVE_ARMS = ("no_skills", "device_skills", "lore_mcp")
+INTENSIVE_ARMS = ("no_skills", "device_skills", "lore_mcp", "lore_cli")
 GLOBAL_MCP = Path.home() / ".gemini" / "config" / "mcp_config.json"
 MCP_CACHE_ROOTS = (
     Path.home() / ".gemini" / "antigravity-cli" / "mcp",
@@ -724,6 +729,11 @@ def _agy(
         if device_skills_dir is not None and device_skills_dir.is_dir():
             shutil.copytree(device_skills_dir, iso_gemini / "skills", dirs_exist_ok=True)
         env = os.environ.copy()
+        venv_bin = str(LORE.parent)
+        existing_path = env.get("PATH", "")
+        path_parts = [p for p in existing_path.split(os.pathsep) if p]
+        if venv_bin not in path_parts:
+            env["PATH"] = f"{venv_bin}{os.pathsep}{existing_path}" if existing_path else venv_bin
         env.update({
             "HOME": isolated,
             "USERPROFILE": isolated,
@@ -923,6 +933,62 @@ def _lore_process(events: list[dict[str, Any]], work: Path) -> dict[str, Any]:
         "check_applied": check_ok and check_pass,
         "log_decision": log_ok,
         "ok": bool(get_ok and check_ok and check_pass and log_ok),
+    }
+
+
+def _cli_commands(events: list[dict[str, Any]]) -> list[str]:
+    """Return CommandLine strings from completed run_command tool steps."""
+    cmds: list[str] = []
+    for event in events:
+        if event.get("event") != "step_update":
+            continue
+        step = event.get("step_update")
+        if not isinstance(step, dict) or step.get("state") != "DONE":
+            continue
+        info = step.get("tool_info") if isinstance(step.get("tool_info"), dict) else {}
+        name = step.get("tool_name") or info.get("name")
+        if name != "run_command":
+            continue
+        params = info.get("parameters") if isinstance(info.get("parameters"), dict) else {}
+        cmd = params.get("CommandLine") or params.get("command")
+        if isinstance(cmd, str) and cmd.strip():
+            cmds.append(cmd)
+    return cmds
+
+
+def _cli_tool_order(events: list[dict[str, Any]]) -> list[str]:
+    """Ordered Lore CLI subcommands invoked via run_command."""
+    import re
+
+    found: list[str] = []
+    for cmd in _cli_commands(events):
+        for m in re.finditer(r"(?:^|[;&|\s])(?:\S*/)?lore-solo\s+([a-z-]+)(?:\s+(get|status|locate|explain|path|log|list|search))?", cmd):
+            sub = m.group(1)
+            action = m.group(2)
+            label = f"{sub} {action}" if action and sub in {"skill", "map", "decision", "convention", "persona"} else sub
+            if not found or found[-1] != label:
+                found.append(label)
+    return found
+
+
+def _lore_cli_process(events: list[dict[str, Any]], work: Path) -> dict[str, Any]:
+    import re
+
+    cmds = _cli_commands(events)
+    joined = "\n".join(cmds)
+    ctx_ok = bool(re.search(r"(?:^|[;&|\s])(?:\S*/)?lore-solo\s+context\b", joined))
+    skill_ok = bool(re.search(r"(?:^|[;&|\s])(?:\S*/)?lore-solo\s+skill\s+get\b", joined))
+    map_ok = bool(re.search(r"(?:^|[;&|\s])(?:\S*/)?lore-solo\s+map\b", joined))
+    log_cmd_ok = bool(re.search(r"(?:^|[;&|\s])(?:\S*/)?lore-solo\s+decision\s+log\b", joined))
+    decisions = sorted((work / ".lore" / "decisions").glob("dec-*.md"))
+    decision_file_ok = bool(decisions)
+    return {
+        "context": ctx_ok,
+        "skill_get": skill_ok,
+        "map": map_ok,
+        "decision_log": log_cmd_ok and decision_file_ok,
+        "decision_files": len(decisions),
+        "ok": bool(ctx_ok and log_cmd_ok and decision_file_ok),
     }
 
 
@@ -1375,8 +1441,9 @@ def _stage_intensive_worktree(
         (work / "node_modules").symlink_to(nm)
 
     device_skills_dir: Path | None = None
-    if arm == "lore_mcp":
-        (work / "AGENTS.md").write_text(STANDING_INSTRUCTIONS + "\n", encoding="utf-8")
+    if arm in {"lore_mcp", "lore_cli"}:
+        standing = STANDING_INSTRUCTIONS if arm == "lore_cli" else _LEGACY_MCP_INSTRUCTIONS
+        (work / "AGENTS.md").write_text(standing + "\n", encoding="utf-8")
         shutil.copytree(INTENSIVE_SKILLS / ".lore", work / ".lore")
         decisions = work / ".lore" / "decisions"
         if decisions.exists():
@@ -1384,7 +1451,8 @@ def _stage_intensive_worktree(
         decisions.mkdir(parents=True, exist_ok=True)
         if project_type == "old_project" and cold_map_dir is not None and (cold_map_dir / "graphify-out").is_dir():
             shutil.copytree(cold_map_dir / "graphify-out", work / "graphify-out")
-        _write_workspace_mcp(work, arm="lore", library=INTENSIVE_SKILLS)
+        mcp_arm = "lore" if arm == "lore_mcp" else "baseline"
+        _write_workspace_mcp(work, arm=mcp_arm, library=INTENSIVE_SKILLS)
     elif arm == "device_skills":
         device_skills_dir = INTENSIVE_SKILLS / "device_skills"
         shutil.copytree(device_skills_dir, work / ".agents" / "skills", dirs_exist_ok=True)
@@ -1452,11 +1520,12 @@ def _grade_intensive_run(project_type: str, scenario: str, work: Path, website_o
 
 
 def _intensive_score(rows: list[dict[str, Any]], *, expected_runs: int) -> dict[str, Any]:
+    present_arms = [a for a in INTENSIVE_ARMS if any(r.get("arm") == a for r in rows)]
     summary: dict[str, Any] = {}
     for project_type in ("new_project", "old_project"):
         proj_rows = [r for r in rows if r["project_type"] == project_type]
         arm_stats: dict[str, Any] = {}
-        for arm in INTENSIVE_ARMS:
+        for arm in present_arms:
             group = [r for r in proj_rows if r["arm"] == arm]
             secs = [r["seconds"] for r in group if isinstance(r.get("seconds"), (int, float))]
             fresh = [r["fresh_input_tokens"] for r in group if isinstance(r.get("fresh_input_tokens"), int)]
@@ -1474,7 +1543,7 @@ def _intensive_score(rows: list[dict[str, Any]], *, expected_runs: int) -> dict[
                 "median_turns": float(statistics.median(turns)) if turns else None,
             }
         summary[project_type] = arm_stats
-    lore_rows = [r for r in rows if r["arm"] == "lore_mcp"]
+    lore_rows = [r for r in rows if r["arm"] in {"lore_mcp", "lore_cli"}]
     process_ok = sum(1 for r in lore_rows if isinstance(r.get("process"), dict) and r["process"].get("ok"))
     return {
         "model": INTENSIVE_MODEL,
@@ -1485,13 +1554,25 @@ def _intensive_score(rows: list[dict[str, Any]], *, expected_runs: int) -> dict[
     }
 
 
+def _selected_intensive_arms() -> tuple[str, ...]:
+    raw = os.environ.get("LORE_BENCH_ARMS", "").strip()
+    if not raw:
+        return INTENSIVE_ARMS
+    chosen = tuple(part.strip() for part in raw.split(",") if part.strip())
+    invalid = [a for a in chosen if a not in INTENSIVE_ARMS]
+    if invalid:
+        raise SystemExit(f"Unknown LORE_BENCH_ARMS: {invalid}. Expected subset of {INTENSIVE_ARMS}")
+    return chosen
+
+
 def intensive(runs: int = 1, dest: Path | None = None) -> int:
-    """2x3 Intensive Benchmark: (new_project, old_project) x (no_skills, device_skills, lore_mcp)."""
+    """Intensive Benchmark: (new_project, old_project) x selected arms (default INTENSIVE_ARMS)."""
     _require_agent_approval()
     if runs < 1:
         raise ValueError("runs must be positive")
     if not (INTENSIVE_SKILLS / ".lore").is_dir() or not (INTENSIVE_SKILLS / "device_skills").is_dir():
         raise SystemExit("Run scripts/fetch_bench_skills.py first to populate examples/bench-intensive-skills.")
+    arms = _selected_intensive_arms()
     TMP.mkdir(parents=True, exist_ok=True)
     session = Path(tempfile.mkdtemp(prefix="intensive-", dir=TMP))
 
@@ -1517,8 +1598,8 @@ def intensive(runs: int = 1, dest: Path | None = None) -> int:
     rows: list[dict[str, Any]] = []
     for idx, (project_type, scenario, prompt) in enumerate(suite_tasks):
         for number in range(1, runs + 1):
-            order = (number - 1 + idx) % len(INTENSIVE_ARMS)
-            for arm in INTENSIVE_ARMS[order:] + INTENSIVE_ARMS[:order]:
+            order = (number - 1 + idx) % len(arms)
+            for arm in arms[order:] + arms[:order]:
                 work = session / f"{project_type}-{scenario}-{arm}-{number}"
                 device_dir = _stage_intensive_worktree(
                     project_type=project_type,
@@ -1554,7 +1635,7 @@ def intensive(runs: int = 1, dest: Path | None = None) -> int:
                     "cached_input_tokens": usage.get("cached_input_tokens"),
                     "fresh_input_tokens": _fresh(usage),
                     "output_tokens": usage.get("output_tokens"),
-                    "tools": _tool_order(events),
+                    "tools": _cli_tool_order(events) if arm == "lore_cli" else _tool_order(events),
                     "checks": checks,
                     "passed": all(checks.values()) and code == 0,
                 }
@@ -1563,6 +1644,9 @@ def intensive(runs: int = 1, dest: Path | None = None) -> int:
                     row["process"] = proc
                     row["mcp_get_context_ok"] = proc["get_context"]
                     row["mcp_get_context_error"] = _mcp_get_context_error(events)
+                elif arm == "lore_cli":
+                    proc = _lore_cli_process(events, work)
+                    row["process"] = proc
                 rows.append(row)
                 print(json.dumps(row), flush=True)
 
@@ -1570,12 +1654,14 @@ def intensive(runs: int = 1, dest: Path | None = None) -> int:
     payload: dict[str, Any] = {
         "runner": "agy",
         "model": INTENSIVE_MODEL,
+        "arms": list(arms),
         "session_dir": str(session),
         "cold_map_old_seconds": cold_seconds,
         "runs": rows,
         "score": score,
     }
-    out_path = dest or (LIBRARY / "results-intensive-2x3.json")
+    env_out = os.environ.get("LORE_BENCH_OUT", "").strip()
+    out_path = dest or (Path(env_out) if env_out else LIBRARY / "results-intensive-2x3.json")
     _write(out_path, payload)
     print(json.dumps(score, indent=2))
     return 0

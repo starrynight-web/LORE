@@ -84,15 +84,14 @@ def test_main_routes_install(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_main_routes_map(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     seen: list[Path] = []
 
-    def fake(
-        project: Path, status_path: Path | None = None, *, force: bool = False
-    ) -> dict[str, str]:
-        del status_path, force
-        seen.append(project)
+    def fake(maps: Path, *, force: bool = True, wait: bool = True) -> dict[str, str]:
+        del force, wait
+        seen.append(maps)
         return {"state": "ready"}
 
-    monkeypatch.setattr("lore.setup.graph_job.start_build", fake)
-    monkeypatch.setattr("lore.core.paths.map_root", lambda start: start)
+    monkeypatch.setattr("lore.map_cmd.map_service.refresh", fake)
+    monkeypatch.setattr("lore.map_cmd.resolve_maps", lambda start: start)
+    monkeypatch.setattr("lore.map_cmd.resolve_start", lambda workspace=None: Path(workspace) if workspace else tmp_path)
     assert main(["map", str(tmp_path)]) == 0
     assert seen == [tmp_path]
 
