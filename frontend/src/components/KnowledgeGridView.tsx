@@ -702,11 +702,11 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
           </div>
           <div className="p-3 rounded-xl border" style={{ backgroundColor: 'var(--bg-surface-soft)', borderColor: 'var(--border-color)' }}>
             <span className="text-[10px] uppercase font-mono tracking-wider text-secondary block">RAPTOR Communities</span>
-            <span className="text-lg font-bold text-emerald-400 font-mono">{communitiesList.length}</span>
+            <span className="text-lg font-bold text-[var(--well-sage-fg)] font-mono">{communitiesList.length}</span>
           </div>
           <div className="p-3 rounded-xl border" style={{ backgroundColor: 'var(--bg-surface-soft)', borderColor: 'var(--border-color)' }}>
             <span className="text-[10px] uppercase font-mono tracking-wider text-secondary block">Ceiling Invariant</span>
-            <span className="text-xs font-mono font-bold text-emerald-400 flex items-center gap-1 mt-1">
+            <span className="text-xs font-mono font-bold text-[var(--well-sage-fg)] flex items-center gap-1 mt-1">
               <CheckCircle2 className="w-3.5 h-3.5" /> ≤ 800 Tokens Bound
             </span>
           </div>
@@ -725,7 +725,7 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b pb-4" style={{ borderColor: 'var(--border-color)' }}>
           <div>
             <h3 className="text-base font-bold text-primary flex items-center gap-2">
-              <Network className="w-4 h-4 text-emerald-400" />
+              <Network className="w-4 h-4 text-[var(--well-sage-fg)]" />
               Graphify Interactive Knowledge Topology & Neighborhood Lineage
             </h3>
             <p className="text-xs text-secondary mt-0.5">
@@ -766,7 +766,7 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
                     onClick={() => setHopDepth(h)}
                     className={`px-2.5 py-1 text-xs font-mono font-bold transition-all cursor-pointer ${
                       hopDepth === h
-                        ? 'bg-emerald-500/20 text-emerald-400'
+                        ? 'bg-[var(--well-sage-bg)] text-[var(--well-sage-fg)]'
                         : 'text-secondary hover:text-primary'
                     }`}
                   >

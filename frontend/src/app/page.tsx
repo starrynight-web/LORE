@@ -18,7 +18,6 @@ import { EmailConnectorView } from '@/components/EmailConnectorView';
 import { KnowledgeGridView } from '@/components/KnowledgeGridView';
 import { EnterpriseConnectorsView } from '@/components/EnterpriseConnectorsView';
 import { CommandPalette } from '@/components/CommandPalette';
-import { WorkspaceSwitcherSheet } from '@/components/WorkspaceSwitcherSheet';
 import { StatusBar } from '@/components/StatusBar';
 import { 
   api, 
@@ -123,6 +122,17 @@ export default function Home() {
       console.error("Post-auth error:", err);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleWorkspaceCreated = async (newWs: Workspace) => {
+    try {
+      const wsList = await api.getWorkspaces();
+      setWorkspaces(wsList);
+      setCurrentWorkspace(newWs);
+      await loadWorkspaceData(newWs.id);
+    } catch (err) {
+      console.error('Failed to reload workspaces after creation:', err);
     }
   };
 
@@ -251,7 +261,10 @@ export default function Home() {
           isSidebarOpen={isSidebarOpen}
           onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
           onNavigateTab={setActiveTab}
-          onOpenWorkspaceSwitcher={() => setIsWorkspaceSwitcherOpen(true)}
+          onOpenWorkspaceSwitcher={() => {
+            setIsSidebarOpen(true);
+            setIsWorkspaceSwitcherOpen(true);
+          }}
         />
       </div>
 
@@ -278,7 +291,9 @@ export default function Home() {
             loadWorkspaceData(ws.id);
           }}
           onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
-          onOpenWorkspaceSwitcher={() => setIsWorkspaceSwitcherOpen(true)}
+          isWorkspaceMenuOpen={isWorkspaceSwitcherOpen}
+          onWorkspaceMenuOpenChange={setIsWorkspaceSwitcherOpen}
+          onWorkspaceCreated={handleWorkspaceCreated}
           onOpenUpload={() => handleOpenUploadWithMode('files')}
           mobileInsetTop
         />
@@ -434,29 +449,6 @@ export default function Home() {
         }}
         onNavigate={(tab) => setActiveTab(tab)}
         onOpenUpload={() => handleOpenUploadWithMode('files')}
-      />
-
-      {/* 6 · Workspace Switcher Sheet */}
-      <WorkspaceSwitcherSheet
-        isOpen={isWorkspaceSwitcherOpen}
-        onClose={() => setIsWorkspaceSwitcherOpen(false)}
-        workspaces={workspaces}
-        currentWorkspace={currentWorkspace}
-        currentOrg={currentOrg}
-        onSelectWorkspace={(ws) => {
-          setCurrentWorkspace(ws);
-          loadWorkspaceData(ws.id);
-        }}
-        onWorkspaceCreated={async (newWs) => {
-          try {
-            const wsList = await api.getWorkspaces();
-            setWorkspaces(wsList);
-            setCurrentWorkspace(newWs);
-            await loadWorkspaceData(newWs.id);
-          } catch (err) {
-            console.error('Failed to reload workspaces after creation:', err);
-          }
-        }}
       />
 
       {/* 7 · Auth Modal */}

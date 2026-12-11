@@ -2,6 +2,12 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme inline {
+  --color-primary: var(--text-primary);
+  --color-secondary: var(--text-secondary);
+  --color-muted: var(--text-muted);
+}
+
 /* =========================================================================
    DESIGN.MD SYSTEM TOKENS (LAVENDER + SAGE DESIGN SYSTEM)
    ========================================================================= */
@@ -121,7 +127,7 @@ html:not(.dark) {
   --accent-parrot: #a59bf3;
   --accent-cream: #ffffff;
   --accent-cream-soft: #f2f2f6;
-  --accent-light: rgba(143, 188, 143, 0.28);
+  --accent-light: rgba(124, 111, 214, 0.10);
   --cta-text: #ffffff;
   --success: #5f8f6a;
   --success-bg: rgba(143, 188, 143, 0.28);
@@ -271,7 +277,7 @@ body[data-theme="dark"],
   --accent-parrot: #b4aaf7;
   --accent-cream: #f3f4f8;
   --accent-cream-soft: #252834;
-  --accent-light: rgba(143, 188, 143, 0.22);
+  --accent-light: rgba(180, 170, 247, 0.14);
   --cta-text: #14151a;
   --success: #a8d5a2;
   --success-bg: rgba(143, 188, 143, 0.22);
@@ -307,6 +313,15 @@ body[data-theme="dark"],
    ========================================================================= */
 *, *::before, *::after {
   box-sizing: border-box;
+}
+
+/* Tailwind v4 defaults borders to currentColor; keep bare border/divide hairlines quiet. */
+@layer components {
+  *,
+  ::after,
+  ::before {
+    border-color: var(--ag-border-default);
+  }
 }
 
 html {

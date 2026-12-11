@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   Building2, 
   Users, 
@@ -16,7 +16,6 @@ import {
   Search, 
   AlertCircle,
   Crown,
-  Palette,
   Globe,
   Key,
   Server,
@@ -34,7 +33,8 @@ import {
   Shield,
   Scale,
   Clock,
-  AlertTriangle
+  AlertTriangle,
+  LucideIcon
 } from 'lucide-react';
 import { 
   api, 
@@ -50,7 +50,27 @@ import {
   CompliancePack
 } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
-import { ThemeToggle, LanguageToggle } from '@/components/PremiumToggles';
+
+const SETTINGS_SECTIONS: { id: string; label: string; icon: LucideIcon; danger?: boolean }[] = [
+  { id: 'api', label: 'AI Connect', icon: Zap },
+  { id: 'mcp', label: 'MCP Server Hub', icon: Server },
+  { id: 'compliance_packs', label: 'Compliance & Sovereignty', icon: ShieldCheck },
+  { id: 'layers', label: '9 Governance Layers', icon: Shield },
+  { id: 'team', label: 'Plans, Usage & Team', icon: Users },
+  { id: 'maintenance', label: 'Database & Maintenance', icon: Trash2, danger: true },
+];
+
+const SECTION_SCROLL_OFFSET = 16;
+
+function getScrollParent(el: HTMLElement): HTMLElement {
+  let node = el.parentElement;
+  while (node) {
+    const { overflowY } = getComputedStyle(node);
+    if (overflowY === 'auto' || overflowY === 'scroll') return node;
+    node = node.parentElement;
+  }
+  return document.documentElement;
+}
 
 interface OrgSettingsProps {
   currentOrg: Organization | null;
@@ -68,7 +88,20 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
   initialSection = 'all'
 }) => {
   const { t } = useI18n();
-  const [activeSection, setActiveSection] = useState<string>(initialSection);
+  const [activeSection, setActiveSection] = useState<string>(
+    SETTINGS_SECTIONS.some((sec) => sec.id === initialSection) ? initialSection : SETTINGS_SECTIONS[0].id
+  );
+  const scrollLockUntilRef = useRef(0);
+
+  const scrollToSection = useCallback((sectionId: string, behavior: ScrollBehavior = 'smooth') => {
+    const el = document.getElementById(`settings-${sectionId}`);
+    if (!el) return;
+    const scroller = getScrollParent(el);
+    const top = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - SECTION_SCROLL_OFFSET;
+    setActiveSection(sectionId);
+    scrollLockUntilRef.current = Date.now() + (behavior === 'smooth' ? 700 : 50);
+    scroller.scrollTo({ top: Math.max(0, top), behavior });
+  }, []);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [subData, setSubData] = useState<SubscriptionData | null>(null);
   const [members, setMembers] = useState<OrganizationMember[]>([]);
@@ -279,10 +312,49 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
   };
 
   useEffect(() => {
-    if (initialSection) {
-      setActiveSection(initialSection);
-    }
-  }, [initialSection]);
+    if (!SETTINGS_SECTIONS.some((sec) => sec.id === initialSection)) return;
+    const frame = requestAnimationFrame(() => scrollToSection(initialSection, 'auto'));
+    return () => cancelAnimationFrame(frame);
+  }, [initialSection, scrollToSection, currentOrg]);
+
+  useEffect(() => {
+    const first = document.getElementById(`settings-${SETTINGS_SECTIONS[0].id}`);
+    if (!first) return;
+    const scroller = getScrollParent(first);
+    const target: HTMLElement | Window = scroller === document.documentElement ? window : scroller;
+    let frame = 0;
+
+    const update = () => {
+      frame = 0;
+      if (Date.now() < scrollLockUntilRef.current) return;
+      const sections = SETTINGS_SECTIONS
+        .map((sec) => document.getElementById(`settings-${sec.id}`))
+        .filter((el): el is HTMLElement => !!el);
+      if (sections.length === 0) return;
+
+      let current = sections[0];
+      const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
+      if (atBottom) {
+        current = sections[sections.length - 1];
+      } else {
+        const threshold = scroller.getBoundingClientRect().top + SECTION_SCROLL_OFFSET + 80;
+        for (const el of sections) {
+          if (el.getBoundingClientRect().top <= threshold) current = el;
+        }
+      }
+      const id = current.dataset.settingsSection;
+      if (id) setActiveSection(id);
+    };
+
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    target.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      target.removeEventListener('scroll', onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [currentOrg]);
 
   const handleSaveGroqKey = () => {
     if (typeof window !== 'undefined') {
@@ -570,114 +642,45 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
         </div>
       )}
 
-      {/* Settings Navigation Tabs */}
-      <div 
-        className="flex items-center gap-1.5 p-1.5 rounded-xl border overflow-x-auto shadow-sm"
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          borderColor: 'var(--border-color)',
-        }}
-      >
-        {[
-          { id: 'all', label: 'All Settings', icon: Building2 },
-          { id: 'compliance_packs', label: 'Compliance Packs & Sovereignty', icon: ShieldCheck, highlight: true },
-          { id: 'layers', label: '9 Governance Layers', icon: Shield, highlight: true },
-          { id: 'api', label: 'AI Connect (Groq · gpt-oss-120B)', icon: Zap, highlight: true },
-          { id: 'mcp', label: 'LORE MCP Server Hub', icon: Server, highlight: true },
-          { id: 'theme', label: 'Appearance & Language', icon: Palette },
-          { id: 'team', label: 'Team & Quotas', icon: Users },
-          { id: 'maintenance', label: 'Database & Maintenance', icon: Trash2, highlight: true },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeSection === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveSection(tab.id)}
-              className="flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all duration-150 cursor-pointer whitespace-nowrap active:scale-95"
-              style={{
-                backgroundColor: isActive ? 'var(--accent-light)' : 'transparent',
-                color: isActive ? 'var(--brand-accent)' : 'var(--text-secondary)',
-                border: isActive ? '1px solid var(--border-color)' : '1px solid transparent',
-              }}
-            >
-              <Icon 
-                className="w-3.5 h-3.5" 
-                style={{
-                  color: isActive ? 'var(--brand-accent)' : tab.highlight ? 'var(--accent-parrot)' : 'var(--text-muted)'
-                }}
-              />
-              <span>{tab.label}</span>
-              {tab.highlight && !isActive && (
-                <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-parrot)]" />
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Appearance & Localization Section (Master Prompt 11.K) */}
-      {(activeSection === 'all' || activeSection === 'theme') && (
-        <div 
-          className="p-6 rounded-2xl border shadow-sm space-y-4"
+      <div className="flex flex-col md:flex-row gap-6 items-start">
+        <nav
+          aria-label="Settings sections"
+          className="w-full md:w-60 shrink-0 md:sticky md:top-4 flex md:flex-col gap-0.5 overflow-x-auto md:overflow-visible p-1.5 rounded-xl border"
           style={{
             backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--border-color)',
           }}
         >
-          <div className="border-b pb-3" style={{ borderColor: 'var(--border-color)' }}>
-            <h2 className="text-sm sm:text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-              <Palette className="w-4 h-4 text-[var(--brand-accent)]" />
-              <span>{t('settings.theme_section')} & {t('settings.lang_section')}</span>
-            </h2>
-            <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              Synchronize your workspace appearance and language preferences across the platform.
-            </p>
-          </div>
+          {SETTINGS_SECTIONS.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeSection === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => scrollToSection(tab.id)}
+                aria-current={isActive ? 'page' : undefined}
+                className={[
+                  'ag-nav-item flex items-center gap-2.5 text-left text-[13px] whitespace-nowrap cursor-pointer transition-colors shrink-0 md:w-full',
+                  isActive ? 'ag-nav-item-active font-medium' : 'border border-transparent hover:bg-[var(--ag-bg-control-subtle)]',
+                ].join(' ')}
+                style={{
+                  color: tab.danger ? 'var(--red-text)' : isActive ? 'var(--ag-text-primary)' : 'var(--ag-text-secondary)',
+                }}
+              >
+                <Icon className="w-4 h-4 shrink-0 stroke-[1.75]" aria-hidden="true" />
+                <span className="truncate">{tab.label}</span>
+              </button>
+            );
+          })}
+        </nav>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Theme Card */}
-            <div 
-              className="p-4 rounded-xl border flex items-center justify-between"
-              style={{
-                backgroundColor: 'var(--bg-surface-soft)',
-                borderColor: 'var(--border-color)',
-              }}
-            >
-              <div>
-                <div className="text-xs font-bold text-[var(--text-primary)]">{t('settings.theme_desc')}</div>
-                <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                  Light (Parrot & Cream) ↔ Dark (Obsidian & Emerald)
-                </div>
-              </div>
-              <ThemeToggle />
-            </div>
-
-            {/* Language Card */}
-            <div 
-              className="p-4 rounded-xl border flex items-center justify-between"
-              style={{
-                backgroundColor: 'var(--bg-surface-soft)',
-                borderColor: 'var(--border-color)',
-              }}
-            >
-              <div>
-                <div className="text-xs font-bold text-[var(--text-primary)]">{t('settings.lang_desc')}</div>
-                <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                  বাংলা (Bengali) ↔ English (EN)
-                </div>
-              </div>
-              <LanguageToggle />
-            </div>
-          </div>
-        </div>
-      )}
-
+        <div className="flex-1 min-w-0 w-full space-y-6">
       {/* =====================================================================
           AI Inference & Custom API Connect (Master Prompt: Groq & gpt-oss-120B)
           ===================================================================== */}
-      {(activeSection === 'all' || activeSection === 'api') && (
-        <div 
+      {(
+        <div id="settings-api" data-settings-section="api" 
           className="p-6 rounded-2xl border shadow-sm space-y-5"
           style={{
             backgroundColor: 'var(--bg-surface)',
@@ -1131,8 +1134,8 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
       {/* =====================================================================
           LORE MCP Server Hub & Generator (Master Prompt: Claude/Cursor/Windsurf)
           ===================================================================== */}
-      {(activeSection === 'all' || activeSection === 'mcp') && (
-        <div 
+      {(
+        <div id="settings-mcp" data-settings-section="mcp" 
           className="p-6 rounded-2xl border shadow-sm space-y-5"
           style={{
             backgroundColor: 'var(--bg-surface)',
@@ -1304,8 +1307,8 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
       {/* =====================================================================
           GOVERNANCE COMPLIANCE PACKS & SOVEREIGNTY (docs/enterprise/fix/knowledge.md §1 & §4)
           ===================================================================== */}
-      {(activeSection === 'all' || activeSection === 'compliance_packs') && (
-        <div 
+      {(
+        <div id="settings-compliance_packs" data-settings-section="compliance_packs" 
           className="p-6 rounded-2xl border shadow-sm space-y-6"
           style={{
             backgroundColor: 'var(--bg-surface)',
@@ -1316,11 +1319,11 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4" style={{ borderColor: 'var(--border-color)' }}>
             <div>
               <div className="flex items-center gap-2">
-                <span className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+                <span className="p-1.5 rounded-lg bg-[var(--well-sage-bg)] text-[var(--well-sage-fg)]">
                   <ShieldCheck className="w-4 h-4" />
                 </span>
                 <h3 className="text-base font-bold text-primary">Governance Compliance Packs & Data Sovereignty</h3>
-                <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+                <span className="px-2 py-0.5 rounded text-[10px] font-mono font-medium uppercase tracking-wider bg-[var(--ag-bg-control-subtle)] text-[var(--ag-text-secondary)] border border-[var(--ag-border-default)]">
                   lore.md §1 & §4
                 </span>
               </div>
@@ -1334,14 +1337,14 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold text-secondary flex items-center gap-1.5 uppercase tracking-wider">
-                <Globe className="w-3.5 h-3.5 text-blue-500" />
+                <Globe className="w-3.5 h-3.5" />
                 Data Sovereignty & Air-Gapped Residency Boundary
               </label>
-              <span className="text-[11px] font-mono text-emerald-400 bg-emerald-950/40 border border-emerald-800/40 px-2 py-0.5 rounded">
+              <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded bg-[var(--well-sage-bg)] text-[var(--well-sage-fg)]">
                 Active: {sovereigntyRegion.toUpperCase()}
               </span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {[
                 { id: 'eu_central', name: 'EU Central (Frankfurt)', desc: 'Strict GDPR & ISO 27001 sovereign boundary with zero US cloud transfer.', tag: 'GDPR / ISO' },
                 { id: 'us_east', name: 'US East (N. Virginia)', desc: 'Compliant with SOC 2 Type II, HIPAA, and US Federal statutory standards.', tag: 'SOC 2 / HIPAA' },
@@ -1363,14 +1366,14 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
                     <div>
                       <div className="flex items-center justify-between gap-1 mb-1">
                         <span className="text-xs font-bold text-primary">{region.name}</span>
-                        <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                        <span className="text-[9px] font-mono font-medium px-1.5 py-0.5 rounded whitespace-nowrap bg-[var(--ag-bg-control-subtle)] text-[var(--ag-text-secondary)] border border-[var(--ag-border-default)]">
                           {region.tag}
                         </span>
                       </div>
                       <p className="text-[11px] text-secondary leading-snug">{region.desc}</p>
                     </div>
                     {isSelected && (
-                      <div className="mt-2.5 flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
+                      <div className="mt-2.5 flex items-center gap-1 text-[11px] font-semibold text-[var(--well-sage-fg)]">
                         <CheckCircle2 className="w-3.5 h-3.5" /> Enforced Boundary
                       </div>
                     )}
@@ -1382,7 +1385,7 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
 
           {/* Feedback banner */}
           {packMessage && (
-            <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs font-medium text-emerald-400 flex items-center gap-2">
+            <div className="p-3 rounded-xl bg-[var(--well-sage-bg)] text-[var(--well-sage-fg)] text-xs font-medium flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
               <span>{packMessage}</span>
             </div>
@@ -1391,11 +1394,11 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
           {/* Compliance Packs Cards */}
           <div className="space-y-3 pt-2">
             <h4 className="text-xs font-semibold text-secondary uppercase tracking-wider flex items-center gap-1.5">
-              <Scale className="w-3.5 h-3.5 text-emerald-400" />
+              <Scale className="w-3.5 h-3.5" />
               Pre-Calibrated Compliance Packs ({compliancePacks.length > 0 ? compliancePacks.length : 5} Standards Available)
             </h4>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {(compliancePacks.length > 0 ? compliancePacks : [
                 {
                   id: 'soc2',
@@ -1456,7 +1459,7 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
                     <div>
                       <div className="flex items-start justify-between gap-2 mb-1.5">
                         <h5 className="text-sm font-bold text-primary leading-tight">{pack.name}</h5>
-                        <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 whitespace-nowrap">
+                        <span className="text-[10px] font-mono font-medium px-1.5 py-0.5 rounded bg-[var(--well-lavender-bg)] text-[var(--well-lavender-fg)] whitespace-nowrap">
                           Tier {pack.authority_level || 3}
                         </span>
                       </div>
@@ -1478,15 +1481,13 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
                                 key={ev}
                                 className={`text-[10px] font-mono px-2 py-0.5 rounded border flex items-center gap-1 ${
                                   status === 'SATISFIED'
-                                    ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                                    ? 'bg-[var(--well-sage-bg)] text-[var(--well-sage-fg)] border-transparent'
                                     : status === 'PENDING'
-                                    ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
-                                    : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
+                                    ? 'bg-[var(--well-amber-bg)] text-[var(--well-amber-fg)] border-transparent'
+                                    : 'bg-[var(--red-tint)] text-[var(--red-text)] border-transparent'
                                 }`}
                               >
-                                <span className={`w-1.5 h-1.5 rounded-full ${
-                                  status === 'SATISFIED' ? 'bg-emerald-400' : status === 'PENDING' ? 'bg-amber-400' : 'bg-rose-400'
-                                }`} />
+                                <span className="w-1.5 h-1.5 rounded-full bg-current" />
                                 {ev.replace(/_/g, ' ')}: {status}
                               </span>
                             );
@@ -1503,7 +1504,7 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
                         type="button"
                         disabled={isProvisioning}
                         onClick={() => handleProvisionPack(pack.id)}
-                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-all disabled:opacity-50 cursor-pointer shadow-sm active:scale-95 flex items-center gap-1.5"
+                        className="ag-control-btn px-3 py-1.5 text-xs font-medium text-[var(--ag-text-primary)] transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer active:scale-95 flex items-center gap-1.5 whitespace-nowrap shrink-0"
                       >
                         {isProvisioning ? (
                           <>
@@ -1527,8 +1528,8 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
       {/* =====================================================================
           9-LAYER ENTERPRISE GOVERNANCE ENGINE & POLICY STUDIO (lore.md §3, §4, §10)
           ===================================================================== */}
-      {(activeSection === 'all' || activeSection === 'layers') && (
-        <div 
+      {(
+        <div id="settings-layers" data-settings-section="layers" 
           className="p-6 rounded-2xl border shadow-sm space-y-6"
           style={{
             backgroundColor: 'var(--bg-surface)',
@@ -1870,8 +1871,8 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
       )}
 
       {/* Quota Usage Meters & Team Management */}
-      {(activeSection === 'all' || activeSection === 'team') && (
-        <>
+      {(
+        <div id="settings-team" data-settings-section="team" className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div 
           className="p-5 rounded-2xl border shadow-sm"
@@ -2230,12 +2231,12 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
           )}
         </div>
       </div>
-      </>
+      </div>
       )}
 
       {/* Workspace Database & Storage Maintenance (Danger Zone) */}
-      {(activeSection === 'all' || activeSection === 'maintenance') && (
-        <div 
+      {(
+        <div id="settings-maintenance" data-settings-section="maintenance" 
           className="p-6 sonoma-card border space-y-5"
           style={{
             backgroundColor: 'var(--card)',
@@ -2349,6 +2350,8 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
           </div>
         </div>
       )}
+        </div>
+      </div>
     </div>
   );
 };

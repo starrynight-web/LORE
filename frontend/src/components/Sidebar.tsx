@@ -26,6 +26,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Organization, Workspace } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
+import { SidebarWorkspaceSwitcher } from '@/components/SidebarWorkspaceSwitcher';
 
 interface NavItemDef {
   id: string;
@@ -56,7 +57,9 @@ interface SidebarProps {
   workspaces?: Workspace[];
   onSelectWorkspace?: (ws: Workspace) => void;
   onOpenCommandPalette?: () => void;
-  onOpenWorkspaceSwitcher?: () => void;
+  isWorkspaceMenuOpen?: boolean;
+  onWorkspaceMenuOpenChange?: (open: boolean) => void;
+  onWorkspaceCreated?: (ws: Workspace) => void;
   onOpenUpload?: () => void;
   /** When true, drawer starts under the mobile SiteHeader (solo pattern). */
   mobileInsetTop?: boolean;
@@ -78,12 +81,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onClose,
   currentOrg,
   currentWorkspace,
-  onOpenWorkspaceSwitcher,
+  workspaces = [],
+  onSelectWorkspace,
+  isWorkspaceMenuOpen = false,
+  onWorkspaceMenuOpenChange,
+  onWorkspaceCreated,
   onOpenUpload,
   onOpenCommandPalette,
   mobileInsetTop = true,
 }) => {
-  const { t } = useI18n();
+  const { t, language, setLanguage } = useI18n();
   const { theme, setTheme } = useTheme();
   const isDark = theme === 'dark';
 
@@ -216,12 +223,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="flex items-center gap-1">
             <button
               type="button"
-              onClick={onOpenWorkspaceSwitcher}
-              className="min-w-0 flex-1 h-9 px-1.5 rounded-lg flex items-center gap-2 cursor-pointer transition-colors hover:bg-[var(--ag-bg-control-subtle)]"
-              title="Switch organization / workspace"
+              onClick={() => onWorkspaceMenuOpenChange?.(!isWorkspaceMenuOpen)}
+              aria-expanded={isWorkspaceMenuOpen}
+              aria-label="Switch workspace"
+              className="min-w-0 flex-1 h-10 px-1.5 rounded-lg flex items-center gap-2 cursor-pointer transition-colors hover:bg-[var(--ag-bg-control-subtle)]"
+              title="Switch workspace"
             >
               <div
-                className="relative rounded-[6px] size-[22px] shrink-0 overflow-hidden flex items-center justify-center text-[10px] font-bold"
+                className="relative rounded-[6px] size-[24px] shrink-0 overflow-hidden flex items-center justify-center text-[10px] font-bold"
                 style={{
                   background: 'linear-gradient(135deg, #7c6fd6 0%, #5f52c4 100%)',
                   color: '#fff',
@@ -230,10 +239,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
               >
                 L
               </div>
-              <span className="text-[13px] font-semibold text-[var(--ag-text-primary)] truncate leading-tight">
-                {orgName}
+              <span className="min-w-0 flex-1 flex flex-col text-left leading-tight">
+                <span className="text-[13px] font-semibold text-[var(--ag-text-primary)] truncate">
+                  {currentWorkspace?.name || orgName}
+                </span>
+                {currentWorkspace && (
+                  <span className="text-[11px] text-[var(--ag-text-muted)] truncate">{orgName}</span>
+                )}
               </span>
-              <ChevronDown className="w-3.5 h-3.5 text-[var(--ag-text-muted)] shrink-0" aria-hidden="true" />
+              <ChevronDown
+                className={[
+                  'w-3.5 h-3.5 text-[var(--ag-text-muted)] shrink-0 transition-transform',
+                  isWorkspaceMenuOpen ? 'rotate-180' : '',
+                ].join(' ')}
+                aria-hidden="true"
+              />
             </button>
             {onOpenCommandPalette && (
               <button
@@ -247,6 +267,28 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </button>
             )}
           </div>
+
+          <AnimatePresence initial={false}>
+            {isWorkspaceMenuOpen && onSelectWorkspace && (
+              <motion.div
+                key="workspace-menu"
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.16, ease: 'easeOut' }}
+                className="overflow-hidden shrink-0"
+              >
+                <SidebarWorkspaceSwitcher
+                  workspaces={workspaces}
+                  currentWorkspace={currentWorkspace ?? null}
+                  currentOrg={currentOrg ?? null}
+                  onSelectWorkspace={onSelectWorkspace}
+                  onWorkspaceCreated={onWorkspaceCreated}
+                  onClose={() => onWorkspaceMenuOpenChange?.(false)}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* Upload Document CTA — control surface, not lavender tint */}
           <button
@@ -377,9 +419,46 @@ export const Sidebar: React.FC<SidebarProps> = ({
             })}
           </nav>
 
-          {/* Footer — Settings + theme (solo pattern) */}
+          {/* Appearance — theme + language */}
           <div
-            className="pt-2.5 shrink-0 border-t flex items-center justify-between gap-2"
+            className="shrink-0 rounded-xl border p-2.5 space-y-2"
+            style={{
+              borderColor: 'var(--ag-border-subtle)',
+              backgroundColor: 'var(--ag-bg-surface)',
+            }}
+          >
+            <div className="text-[10px] font-semibold tracking-[0.04em] uppercase text-[var(--ag-text-muted)] px-0.5">
+              Appearance
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] text-[var(--ag-text-secondary)] px-0.5">Theme</span>
+              <SegmentedControl
+                label="Color theme"
+                options={[
+                  { id: 'light', label: 'Light theme', icon: Sun },
+                  { id: 'dark', label: 'Dark theme', icon: Moon },
+                ]}
+                value={isDark ? 'dark' : 'light'}
+                onChange={(v) => setTheme(v as 'light' | 'dark')}
+              />
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] text-[var(--ag-text-secondary)] px-0.5">Language</span>
+              <SegmentedControl
+                label="Interface language"
+                options={[
+                  { id: 'en', label: 'English', text: 'EN' },
+                  { id: 'bn', label: 'বাংলা (Bengali)', text: 'বাং' },
+                ]}
+                value={language}
+                onChange={(v) => setLanguage(v as 'en' | 'bn')}
+              />
+            </div>
+          </div>
+
+          {/* Footer — Settings */}
+          <div
+            className="pt-2.5 shrink-0 border-t"
             style={{ borderColor: 'var(--ag-border-subtle)' }}
           >
             <button
@@ -387,7 +466,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onClick={() => selectLeaf('settings')}
               aria-current={activeTab === 'settings' || activeTab === 'api_connect' ? 'page' : undefined}
               className={[
-                'ag-nav-item flex-1 flex items-center gap-2.5 cursor-pointer transition-colors min-w-0',
+                'ag-nav-item w-full flex items-center gap-2.5 cursor-pointer transition-colors min-w-0',
                 activeTab === 'settings' || activeTab === 'api_connect'
                   ? 'ag-nav-item-active'
                   : 'hover:bg-[var(--ag-bg-control-subtle)] border border-transparent',
@@ -397,49 +476,63 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <Settings className="w-4 h-4 shrink-0 stroke-[1.75]" aria-hidden="true" />
               <span className="text-[13px] font-normal truncate">Settings</span>
             </button>
-            <div
-              className="inline-flex items-center rounded-lg border p-0.5 shrink-0"
-              style={{
-                borderColor: 'var(--ag-border-subtle)',
-                backgroundColor: 'var(--ag-bg-control-subtle)',
-              }}
-              role="group"
-              aria-label="Color theme"
-            >
-              <button
-                type="button"
-                onClick={() => setTheme('dark')}
-                title="Dark theme"
-                aria-label="Dark theme"
-                aria-pressed={isDark}
-                className={[
-                  'grid size-6 place-items-center rounded-md transition-colors cursor-pointer',
-                  isDark
-                    ? 'bg-[var(--ag-bg-surface)] text-[var(--ag-text-primary)] shadow-xs'
-                    : 'text-[var(--ag-text-muted)] hover:text-[var(--ag-text-primary)]',
-                ].join(' ')}
-              >
-                <Moon className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setTheme('light')}
-                title="Light theme"
-                aria-label="Light theme"
-                aria-pressed={!isDark}
-                className={[
-                  'grid size-6 place-items-center rounded-md transition-colors cursor-pointer',
-                  !isDark
-                    ? 'bg-[var(--ag-bg-surface)] text-[var(--ag-text-primary)] shadow-xs'
-                    : 'text-[var(--ag-text-muted)] hover:text-[var(--ag-text-primary)]',
-                ].join(' ')}
-              >
-                <Sun className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-            </div>
           </div>
         </div>
       </aside>
     </>
   );
 };
+
+interface SegmentOption {
+  id: string;
+  label: string;
+  icon?: LucideIcon;
+  text?: string;
+}
+
+function SegmentedControl({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: SegmentOption[];
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  return (
+    <div
+      className="inline-flex items-center rounded-lg border p-0.5 shrink-0"
+      style={{
+        borderColor: 'var(--ag-border-subtle)',
+        backgroundColor: 'var(--ag-bg-control-subtle)',
+      }}
+      role="group"
+      aria-label={label}
+    >
+      {options.map((opt) => {
+        const selected = opt.id === value;
+        const Icon = opt.icon;
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={() => onChange(opt.id)}
+            title={opt.label}
+            aria-label={opt.label}
+            aria-pressed={selected}
+            className={[
+              'h-6 min-w-6 px-1.5 grid place-items-center rounded-md text-[11px] font-medium transition-colors cursor-pointer',
+              selected
+                ? 'bg-[var(--ag-bg-surface)] text-[var(--ag-text-primary)] shadow-xs'
+                : 'text-[var(--ag-text-muted)] hover:text-[var(--ag-text-primary)]',
+            ].join(' ')}
+          >
+            {Icon ? <Icon className="w-3.5 h-3.5" aria-hidden="true" /> : opt.text}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

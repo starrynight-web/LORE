@@ -263,7 +263,7 @@ export const AuditView: React.FC<AuditViewProps> = ({
             </div>
 
             {verifyError && (
-              <div className="p-3 rounded-xl border flex items-start gap-2.5 text-xs bg-red-500/10 border-red-500/30 text-red-400">
+              <div className="p-3 rounded-xl border flex items-start gap-2.5 text-xs bg-[var(--red-tint)] border-transparent text-[var(--red-text)]">
                 <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-red-500" />
                 <span>{verifyError}</span>
               </div>

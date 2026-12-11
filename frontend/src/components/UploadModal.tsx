@@ -1139,7 +1139,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                                   {entry.entry_path}
                                 </span>
                                 {entry.is_private && (
-                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30 flex items-center gap-0.5">
+                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[var(--red-tint)] text-[var(--red-text)] border border-transparent flex items-center gap-0.5">
                                     <Shield className="w-2.5 h-2.5" />
                                     Private / Restricted
                                   </span>
