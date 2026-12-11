@@ -41,7 +41,9 @@ import {
   api, 
   ConversationSummary, 
   ConversationDetail, 
-  ChatMessage 
+  ChatMessage,
+  AuditEvent,
+  SourceDocument,
 } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { ConversationHistoryPanel } from './chat/ConversationHistoryPanel';
@@ -51,12 +53,25 @@ interface GovernedRAGViewProps {
   workspaceId: string;
   documents?: any[];
   initialDocumentId?: string;
+  /** Optional leaf navigation for Review / Audit deep links (Dashboard 28:461). */
+  onNavigate?: (tab: string) => void;
 }
+
+const auditBadge = (eventType: string): { label: string; tone: string } => {
+  const t = (eventType || '').toLowerCase();
+  if (t.includes('attest') || t.includes('zk')) return { label: 'ZK', tone: 'lavender' };
+  if (t.includes('quarantine') || t.includes('hold') || t.includes('review')) return { label: 'Hold', tone: 'amber' };
+  if (t.includes('mcp')) return { label: 'MCP', tone: 'muted' };
+  if (t.includes('fail') || t.includes('deny') || t.includes('conflict')) return { label: 'Hold', tone: 'amber' };
+  if (t.includes('rag') || t.includes('query') || t.includes('search')) return { label: 'OK', tone: 'sage' };
+  return { label: 'OK', tone: 'sage' };
+};
 
 export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
   workspaceId,
   documents = [],
-  initialDocumentId
+  initialDocumentId,
+  onNavigate,
 }) => {
   const { t, language } = useI18n();
   const [query, setQuery] = useState('');
@@ -65,6 +80,11 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [activeModel, setActiveModel] = useState('gpt-oss-120B');
   const [hasGroqKey, setHasGroqKey] = useState(false);
+
+  // Dashboard 28:461 density: compact Review + Audit snapshots (sidebar leaves stay deep links)
+  const [reviewSnapshot, setReviewSnapshot] = useState<SourceDocument[]>([]);
+  const [auditSnapshot, setAuditSnapshot] = useState<AuditEvent[]>([]);
+  const [snapshotsLoading, setSnapshotsLoading] = useState(false);
 
   // Persistent Conversation History State
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
@@ -97,6 +117,34 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
       document.removeEventListener('mousedown', handleClickOutside);
     };
   }, [isExportMenuOpen]);
+
+  // Load compact Review + Audit tails for the density rail (does not replace review/audit tabs)
+  useEffect(() => {
+    if (!workspaceId) return;
+    let cancelled = false;
+    const loadSnapshots = async () => {
+      setSnapshotsLoading(true);
+      try {
+        const fromDocs = (documents || []).filter(
+          (d: any) => d.status === 'needs_review' || d.status === 'quarantine' || d.status === 'conflict'
+        );
+        const [reviewRes, auditRes] = await Promise.all([
+          api.getReviewQueue(workspaceId).catch(() => []),
+          api.getAuditEvents(workspaceId).catch(() => []),
+        ]);
+        if (cancelled) return;
+        const reviewList = Array.isArray(reviewRes) && reviewRes.length > 0 ? reviewRes : fromDocs;
+        setReviewSnapshot(reviewList.slice(0, 4));
+        setAuditSnapshot((Array.isArray(auditRes) ? auditRes : []).slice(0, 6));
+      } finally {
+        if (!cancelled) setSnapshotsLoading(false);
+      }
+    };
+    loadSnapshots();
+    return () => {
+      cancelled = true;
+    };
+  }, [workspaceId, documents]);
 
   const handleExport = async (format: 'json' | 'markdown' = 'json', download: boolean = true, targetConvId?: string) => {
     const convId = targetConvId || activeConversationId;
@@ -551,17 +599,31 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
     </div>
   );
 
+  const reviewCount = reviewSnapshot.length;
+  const toneStyles = (tone: string) => {
+    switch (tone) {
+      case 'lavender':
+        return { bg: 'var(--well-lavender-bg)', fg: 'var(--well-lavender-fg)' };
+      case 'amber':
+        return { bg: 'var(--well-amber-bg)', fg: 'var(--well-amber-fg)' };
+      case 'muted':
+        return { bg: 'var(--well-muted-bg)', fg: 'var(--well-muted-fg)' };
+      default:
+        return { bg: 'var(--well-sage-bg)', fg: 'var(--well-sage-fg)' };
+    }
+  };
+
   return (
-    <div className="space-y-4 max-w-6xl mx-auto">
-      {/* Top Header Bar */}
+    <div className="space-y-3 max-w-[1400px] mx-auto">
+      {/* Top Header Bar — density toward Dashboard 28:461 */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-lg sm:text-xl font-extrabold text-[var(--text-primary)] flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-[var(--brand-accent)]" />
-            <span>{t('rag.title', 'Governed Search & RAG')}</span>
+            <span>{t('rag.title', 'Governed Search, Review & Audit')}</span>
           </h2>
-          <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-1 leading-relaxed">
-            Persistent, citation-verified conversational RAG with strict 9-state governance arbitration.
+          <p className="text-xs text-[var(--text-muted)] mt-1 leading-relaxed max-w-2xl">
+            Fail-closed lore.result/2 answers with 7-rank authority citations and ZK attestation proofs.
           </p>
         </div>
 
@@ -574,6 +636,17 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
             <Clock className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
             <span>History ({conversations.length})</span>
           </button>
+
+          <span
+            className="px-2.5 py-1 rounded-full text-[11px] font-semibold border flex items-center gap-1.5"
+            style={{
+              backgroundColor: 'var(--bg-surface-soft)',
+              borderColor: 'var(--border-color)',
+              color: 'var(--text-primary)',
+            }}
+          >
+            lore.result/2
+          </span>
 
           {hasGroqKey ? (
             <span 
@@ -597,26 +670,28 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
               }}
             >
               <ShieldCheck className="w-3 h-3 text-[var(--brand-accent)]" />
-              <span>Deterministic Anti-Hallucination Engine</span>
+              <span>9/9 layers</span>
             </span>
           )}
 
-          <span 
-            className="px-2.5 py-1 rounded-full text-[11px] font-semibold border flex items-center gap-1.5"
+          <button
+            type="button"
+            onClick={handleNewConversation}
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold border flex items-center gap-1.5 cursor-pointer active:scale-95 transition"
             style={{
-              backgroundColor: 'var(--bg-surface-soft)',
-              borderColor: 'var(--border-color)',
-              color: 'var(--text-primary)',
+              backgroundColor: 'var(--accent)',
+              borderColor: 'var(--accent)',
+              color: 'var(--accent-fg)',
             }}
           >
-            <CheckCircle2 className="w-3 h-3 text-[var(--success)]" />
-            <span>Hybrid Reranker Active</span>
-          </span>
+            <Plus className="w-3.5 h-3.5" />
+            <span>New Query</span>
+          </button>
         </div>
       </div>
 
-      {/* Main Grid: Left History Panel + Right Chat Stream */}
-      <div className="flex items-start gap-4">
+      {/* Main Grid: History | Chat | Review/Audit density rail */}
+      <div className="flex items-start gap-3">
         {/* Desktop History Panel */}
         <div className="hidden sm:block">
           <ConversationHistoryPanel
@@ -1103,6 +1178,146 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
             )}
           </div>
         </div>
+
+        {/* Right density rail — Review + Audit snapshots (Dashboard 28:461); leaves remain deep links */}
+        <aside className="hidden xl:flex w-[280px] shrink-0 flex-col gap-3 sticky top-2">
+          <div
+            className="rounded-2xl border p-3.5 space-y-2.5"
+            style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-color)' }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5 text-[var(--well-amber-fg)]" />
+                <h3 className="text-xs font-bold text-[var(--text-primary)]">Review Queue</h3>
+              </div>
+              <span
+                className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md"
+                style={{
+                  backgroundColor: reviewCount > 0 ? 'var(--well-amber-bg)' : 'var(--well-sage-bg)',
+                  color: reviewCount > 0 ? 'var(--well-amber-fg)' : 'var(--well-sage-fg)',
+                }}
+              >
+                {reviewCount > 0 ? `${reviewCount} needs review` : 'Clear'}
+              </span>
+            </div>
+
+            {snapshotsLoading && reviewSnapshot.length === 0 ? (
+              <div className="text-[11px] text-[var(--text-muted)] py-3 text-center">Loading…</div>
+            ) : reviewSnapshot.length === 0 ? (
+              <div className="text-[11px] text-[var(--text-muted)] py-3 text-center">
+                No items awaiting verification.
+              </div>
+            ) : (
+              <ul className="space-y-1.5">
+                {reviewSnapshot.map((doc: any) => {
+                  const status = (doc.status || 'needs_review').toLowerCase();
+                  const tag =
+                    status.includes('quarantine') ? 'Quarantine' :
+                    status.includes('conflict') ? 'Conflict' :
+                    'Review';
+                  const tagTone = tag === 'Conflict' ? 'amber' : tag === 'Quarantine' ? 'amber' : 'lavender';
+                  const styles = toneStyles(tagTone);
+                  return (
+                    <li
+                      key={doc.id}
+                      className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg border text-[11px]"
+                      style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-surface-soft)' }}
+                    >
+                      <span className="truncate font-medium text-[var(--text-primary)] min-w-0">
+                        {doc.title || doc.original_filename || doc.id}
+                      </span>
+                      <span
+                        className="shrink-0 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide"
+                        style={{ backgroundColor: styles.bg, color: styles.fg }}
+                      >
+                        {tag}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate('review')}
+                className="w-full text-[11px] font-semibold text-[var(--brand-accent)] hover:underline text-left cursor-pointer pt-1"
+              >
+                Open full Review Queue →
+              </button>
+            )}
+          </div>
+
+          <div
+            className="rounded-2xl border p-3.5 space-y-2.5"
+            style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-color)' }}
+          >
+            <div className="flex items-center gap-1.5">
+              <Shield className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
+              <h3 className="text-xs font-bold text-[var(--text-primary)]">Immutable Audit Ledger</h3>
+            </div>
+
+            {snapshotsLoading && auditSnapshot.length === 0 ? (
+              <div className="text-[11px] text-[var(--text-muted)] py-3 text-center">Loading…</div>
+            ) : auditSnapshot.length === 0 ? (
+              <div className="text-[11px] text-[var(--text-muted)] py-3 text-center">
+                No recent audit events.
+              </div>
+            ) : (
+              <ul className="space-y-1.5">
+                {auditSnapshot.map((ev) => {
+                  const badge = auditBadge(ev.event_type);
+                  const styles = toneStyles(badge.tone);
+                  const when = (() => {
+                    try {
+                      const mins = Math.floor((Date.now() - new Date(ev.created_at).getTime()) / 60000);
+                      if (mins < 1) return 'just now';
+                      if (mins < 60) return `${mins}m`;
+                      const hrs = Math.floor(mins / 60);
+                      if (hrs < 24) return `${hrs}h`;
+                      return `${Math.floor(hrs / 24)}d`;
+                    } catch {
+                      return '';
+                    }
+                  })();
+                  return (
+                    <li
+                      key={ev.id}
+                      className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg border text-[11px]"
+                      style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-surface-soft)' }}
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate font-medium text-[var(--text-primary)]">
+                          {ev.event_type || 'Event'}
+                        </div>
+                        <div className="text-[10px] text-[var(--text-muted)] font-mono truncate">
+                          {ev.username || 'system'}{when ? ` · ${when}` : ''}
+                        </div>
+                      </div>
+                      <span
+                        className="shrink-0 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide"
+                        style={{ backgroundColor: styles.bg, color: styles.fg }}
+                      >
+                        {badge.label}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate('audit')}
+                className="w-full text-[11px] font-semibold text-[var(--brand-accent)] hover:underline text-left cursor-pointer pt-1"
+              >
+                Open full Audit Ledger →
+              </button>
+            )}
+          </div>
+        </aside>
       </div>
     </div>
   );

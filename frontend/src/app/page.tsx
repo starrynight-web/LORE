@@ -366,6 +366,7 @@ export default function Home() {
                   workspaceId={currentWorkspace.id}
                   documents={documents}
                   initialDocumentId={ragScopedDocId}
+                  onNavigate={setActiveTab}
                 />
               )}
 

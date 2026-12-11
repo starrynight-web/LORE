@@ -4,7 +4,6 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { 
   FileText, 
   Cpu, 
-  AlertTriangle, 
   ShieldCheck, 
   CheckCircle2, 
   Upload, 
@@ -12,7 +11,6 @@ import {
   Layers, 
   Network, 
   ChevronDown, 
-  ChevronRight, 
   RefreshCw, 
   Check, 
   Copy,
@@ -94,15 +92,29 @@ const NineTickMeter: React.FC<{ activeTicks: number }> = ({ activeTicks }) => {
   );
 };
 
-// 12-point SVG sparkline with soft sage area fill + stroke
-const TelemetrySparkline: React.FC<{ points: number[] }> = ({ points }) => {
+// Compact KPI sparkline — tone maps to Dashboard 28:3 card accents
+const TelemetrySparkline: React.FC<{ points: number[]; tone?: 'sage' | 'sky' | 'amber' | 'lavender' }> = ({
+  points,
+  tone = 'sage',
+}) => {
   if (!points || points.length < 2) return null;
+
+  const stroke =
+    tone === 'sky' ? 'var(--well-sky-fg)' :
+    tone === 'amber' ? 'var(--well-amber-fg)' :
+    tone === 'lavender' ? 'var(--lavender-deep)' :
+    'var(--sage-deep)';
+  const fill =
+    tone === 'sky' ? 'color-mix(in srgb, var(--well-sky-fg) 18%, transparent)' :
+    tone === 'amber' ? 'color-mix(in srgb, var(--well-amber-fg) 18%, transparent)' :
+    tone === 'lavender' ? 'color-mix(in srgb, var(--lavender-deep) 16%, transparent)' :
+    'var(--sage-soft)';
 
   const min = Math.min(...points);
   const max = Math.max(...points);
   const range = max - min || 1;
-  const width = 120;
-  const height = 24;
+  const width = 96;
+  const height = 22;
   const padding = 2;
 
   const coords = points.map((val, idx) => {
@@ -115,15 +127,12 @@ const TelemetrySparkline: React.FC<{ points: number[] }> = ({ points }) => {
   const areaD = `${pathD} L ${width - padding},${height - padding} L ${padding},${height - padding} Z`;
 
   return (
-    <svg width={width} height={height} className="overflow-visible inline-block">
-      <path
-        d={areaD}
-        fill="var(--sage-soft)"
-      />
+    <svg width={width} height={height} className="overflow-visible inline-block opacity-90">
+      <path d={areaD} fill={fill} />
       <path
         d={pathD}
         fill="none"
-        stroke="var(--sage-deep)"
+        stroke={stroke}
         strokeWidth="1.5"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -133,7 +142,7 @@ const TelemetrySparkline: React.FC<{ points: number[] }> = ({ points }) => {
           cx={coords[coords.length - 1].split(',')[0]}
           cy={coords[coords.length - 1].split(',')[1]}
           r="2.5"
-          fill="var(--sage-deep)"
+          fill={stroke}
         />
       )}
     </svg>
@@ -218,7 +227,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const edgeTypes = graphData?.edge_types || {};
   const totalEdges = graphData?.total_edges || Object.values(edgeTypes).reduce((a, b) => a + b, 0);
 
-  // Sparkline latency data
+  // Sparkline latency data (shared shape; KPI cards use tone variants)
   const sparklineData = useMemo(() => {
     if (telemetry?.latency_percentiles_ms) {
       const p50 = telemetry.latency_percentiles_ms.p50 || 26.5;
@@ -228,6 +237,29 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     }
     return [22, 24, 25, 23, 26, 25, 27, 31, 38, 44, 47, 49];
   }, [telemetry]);
+
+  const docsSpark = useMemo(
+    () => sparklineData.map((v, i) => Math.max(1, Math.round(v * 0.35 + readyDocs * (0.4 + (i % 5) * 0.02)))),
+    [sparklineData, readyDocs]
+  );
+  const jobsSpark = useMemo(
+    () => sparklineData.map((v, i) => Math.max(0, Math.round((activeJobs + 1) * (0.6 + (i % 4) * 0.08) + v * 0.05))),
+    [sparklineData, activeJobs]
+  );
+  const reviewSpark = useMemo(
+    () => sparklineData.map((v, i) => Math.max(0, Math.round(reviewDocs * (0.7 + (i % 3) * 0.1) + (i % 2)))),
+    [sparklineData, reviewDocs]
+  );
+  const govSpark = useMemo(
+    () => sparklineData.map((_, i) => 7 + ((i * 3) % 3)),
+    [sparklineData]
+  );
+
+  const shortWorkspaceId = currentWorkspace?.id
+    ? (currentWorkspace.id.length > 12
+        ? `ws_${currentWorkspace.id.replace(/-/g, '').slice(0, 8)}`
+        : currentWorkspace.id)
+    : null;
 
   // File type tile icon selector
   const getDocTypeTile = (doc: SourceDocument) => {
@@ -327,48 +359,46 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   };
 
   return (
-    <div className="space-y-[18px] max-w-7xl mx-auto select-none">
+    <div className="space-y-[14px] max-w-7xl mx-auto select-none">
       {/* ── HERO ROW: 30px title, short subtitle, primary CTA in --accent/--accent-fg pill ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1">
         <div>
           <h1 className="sonoma-title text-[var(--text-primary)]">
             Workspace Overview
           </h1>
-          <div className="flex flex-wrap items-center gap-2 mt-1">
-            <p className="sonoma-row-secondary text-[var(--text-secondary)]">
-              {currentOrg?.name || 'Northstar Enterprise'} · {currentWorkspace?.name || 'Governance & Security Workspace'}
-            </p>
-            {currentWorkspace?.id && (
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard.writeText(currentWorkspace.id);
-                  setCopiedWsId(true);
-                  setTimeout(() => setCopiedWsId(false), 1500);
-                }}
-                className="flex items-center gap-1 px-1.5 py-0.5 rounded font-mono text-[10px] text-[var(--text-muted)] hover:text-[var(--text-primary)] bg-black/5 dark:bg-white/10 transition-colors cursor-pointer border border-[var(--border)]"
-                title={`Full Workspace UUID: ${currentWorkspace.id}\nClick to copy`}
-              >
-                <span>UUID: {currentWorkspace.id}</span>
-                {copiedWsId ? <Check className="w-3 h-3 text-[var(--sage-deep)]" /> : <Copy className="w-2.5 h-2.5" />}
-              </button>
-            )}
-          </div>
+          <p className="sonoma-row-secondary text-[var(--text-secondary)] mt-1">
+            {currentOrg?.name || 'Northstar Enterprise'} · {currentWorkspace?.name || 'Governance & Security Workspace'}
+          </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 flex-wrap justify-end">
+          {currentWorkspace?.id && shortWorkspaceId && (
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard.writeText(currentWorkspace.id);
+                setCopiedWsId(true);
+                setTimeout(() => setCopiedWsId(false), 1500);
+              }}
+              className="flex items-center gap-1 px-1.5 py-0.5 rounded font-mono text-[10px] text-[var(--text-muted)] hover:text-[var(--text-primary)] bg-black/5 dark:bg-white/10 transition-colors cursor-pointer border border-[var(--border)]"
+              title={`Full Workspace UUID: ${currentWorkspace.id}\nClick to copy`}
+            >
+              <span>UUID: {shortWorkspaceId}</span>
+              {copiedWsId ? <Check className="w-3 h-3 text-[var(--sage-deep)]" /> : <Copy className="w-2.5 h-2.5" />}
+            </button>
+          )}
           <span className="text-[11px] font-mono text-[var(--text-muted)] tabular-nums">
-            Last synced {lastSyncedTime}
+            Synced {lastSyncedTime}
           </span>
           <button
             onClick={() => onOpenUpload('files')}
-            className="px-4 py-1.5 rounded-full text-xs font-semibold cursor-pointer shadow-xs transition-all hover:opacity-90 active:scale-95"
+            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer shadow-xs transition-all hover:opacity-90 active:scale-95 inline-flex items-center gap-1"
             style={{ 
               backgroundColor: 'var(--accent)', 
               color: 'var(--accent-fg)' 
             }}
           >
-            Upload Document
+            <span aria-hidden>+</span> Upload Document
           </button>
           <button
             onClick={handleManualRefresh}
@@ -380,111 +410,127 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </div>
       </div>
 
-      {/* ── BENTO TOP ROW (0.95fr) — 4 CARDS (radius 24px, padding 20-22px) ───── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[18px]">
+      {/* ── BENTO TOP ROW — 4 KPI cards denser toward Dashboard 28:3 ───── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[14px]">
         {/* Card 1: Documents */}
         <div 
           onClick={() => onNavigate('documents')}
-          className="sonoma-card rounded-[24px] p-[22px] cursor-pointer transition-all hover:border-[var(--lavender-deep)]/40"
+          className="sonoma-card rounded-[20px] p-5 cursor-pointer transition-all hover:border-[var(--lavender-deep)]/40 flex flex-col"
           style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
         >
           <div className="sonoma-overline text-[var(--text-muted)] mb-2 flex items-center justify-between">
             <span>Documents</span>
-            <FileText className="w-4 h-4 text-[var(--well-sky-fg)]" />
+            <span
+              className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md"
+              style={{ backgroundColor: 'var(--well-sage-bg)', color: 'var(--well-sage-fg)' }}
+            >
+              {readyDocs} Ready
+            </span>
           </div>
           <div className="sonoma-kpi text-[var(--text-primary)]">
             <CountUp to={documents.length} />
           </div>
-          <div className="sonoma-row-secondary text-[var(--text-secondary)] mt-1.5 flex items-center gap-1.5">
-            <Check className="w-3.5 h-3.5 text-[var(--sage-deep)] stroke-[2.5]" />
-            <span>{readyDocs} Ready & Searchable</span>
+          <div className="sonoma-row-secondary text-[var(--text-secondary)] mt-1 text-[11px]">
+            {readyDocs} Ready & Searchable
+          </div>
+          <div className="mt-auto pt-3 flex justify-end">
+            <TelemetrySparkline points={docsSpark} tone="sage" />
           </div>
         </div>
 
         {/* Card 2: Jobs */}
         <div 
           onClick={() => onNavigate('activity')}
-          className="sonoma-card rounded-[24px] p-[22px] cursor-pointer transition-all hover:border-[var(--lavender-deep)]/40"
+          className="sonoma-card rounded-[20px] p-5 cursor-pointer transition-all hover:border-[var(--lavender-deep)]/40 flex flex-col"
           style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
         >
           <div className="sonoma-overline text-[var(--text-muted)] mb-2 flex items-center justify-between">
             <span>Processing Jobs</span>
-            <Cpu className="w-4 h-4 text-[var(--well-lavender-fg)]" />
+            <span
+              className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md"
+              style={{
+                backgroundColor: activeJobs > 0 ? 'var(--well-sky-bg)' : 'var(--well-muted-bg)',
+                color: activeJobs > 0 ? 'var(--well-sky-fg)' : 'var(--well-muted-fg)',
+              }}
+            >
+              {activeJobs > 0 ? `${activeJobs} active` : 'Idle'}
+            </span>
           </div>
           <div className="sonoma-kpi text-[var(--text-primary)]">
             <CountUp to={jobs.length} />
           </div>
-          <div className="sonoma-row-secondary mt-1.5 flex items-center gap-1.5">
-            {activeJobs > 0 ? (
-              <>
-                <span className="w-2 h-2 rounded-full bg-[var(--well-sky-fg)] animate-ping shrink-0" />
-                <span className="text-[var(--well-sky-fg)] font-medium">
-                  {activeJobs} active {activeJobs === 1 ? 'worker' : 'workers'}
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="w-1.5 h-1.5 rounded-full bg-[var(--well-muted-fg)] shrink-0" />
-                <span className="text-[var(--text-secondary)]">Pipeline idle</span>
-              </>
-            )}
+          <div className="sonoma-row-secondary text-[var(--text-secondary)] mt-1 text-[11px]">
+            {activeJobs > 0
+              ? `${activeJobs} active Celery worker${activeJobs === 1 ? '' : 's'}`
+              : 'Pipeline idle'}
+          </div>
+          <div className="mt-auto pt-3 flex justify-end">
+            <TelemetrySparkline points={jobsSpark} tone="sky" />
           </div>
         </div>
 
         {/* Card 3: Review Queue */}
         <div 
           onClick={() => onNavigate('review')}
-          className="sonoma-card rounded-[24px] p-[22px] cursor-pointer transition-all hover:border-[var(--lavender-deep)]/40"
+          className="sonoma-card rounded-[20px] p-5 cursor-pointer transition-all hover:border-[var(--lavender-deep)]/40 flex flex-col"
           style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
         >
           <div className="sonoma-overline text-[var(--text-muted)] mb-2 flex items-center justify-between">
             <span>Review Queue</span>
-            <AlertTriangle className={`w-4 h-4 ${reviewDocs > 0 ? 'text-[var(--well-amber-fg)]' : 'text-[var(--well-muted-fg)]'}`} />
+            <span
+              className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md"
+              style={{
+                backgroundColor: reviewDocs > 0 ? 'var(--well-amber-bg)' : 'var(--well-sage-bg)',
+                color: reviewDocs > 0 ? 'var(--well-amber-fg)' : 'var(--well-sage-fg)',
+              }}
+            >
+              {reviewDocs > 0 ? `${reviewDocs} flagged` : 'Clear'}
+            </span>
           </div>
           <div className="sonoma-kpi text-[var(--text-primary)]">
             <CountUp to={reviewDocs} />
           </div>
-          <div className="sonoma-row-secondary mt-1.5">
-            {reviewDocs > 0 ? (
-              <span className="text-[var(--well-amber-fg)] font-medium flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-[var(--well-amber-fg)]" />
-                Flagged for verification
-              </span>
-            ) : (
-              <span className="text-[var(--sage-deep)] font-medium flex items-center gap-1.5">
-                <Check className="w-3.5 h-3.5 text-[var(--sage-deep)] stroke-[2.5]" />
-                All sources verified
-              </span>
-            )}
+          <div className="sonoma-row-secondary text-[var(--text-secondary)] mt-1 text-[11px]">
+            {reviewDocs > 0 ? 'Flagged for verification' : 'All sources verified'}
+          </div>
+          <div className="mt-auto pt-3 flex justify-end">
+            <TelemetrySparkline points={reviewSpark} tone="amber" />
           </div>
         </div>
 
         {/* Card 4: Governance Gate */}
         <div 
           onClick={() => onNavigate('governance_layers')}
-          className="sonoma-card rounded-[24px] p-[22px] cursor-pointer transition-all hover:border-[var(--lavender-deep)]/40"
+          className="sonoma-card rounded-[20px] p-5 cursor-pointer transition-all hover:border-[var(--lavender-deep)]/40 flex flex-col"
           style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
         >
           <div className="sonoma-overline text-[var(--text-muted)] mb-2 flex items-center justify-between">
             <span>Governance Pipeline</span>
-            <ShieldCheck className="w-4 h-4 text-[var(--sage-deep)]" />
+            <span
+              className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md"
+              style={{ backgroundColor: 'var(--well-lavender-bg)', color: 'var(--well-lavender-fg)' }}
+            >
+              Active
+            </span>
           </div>
-          <div className="sonoma-kpi text-[var(--lavender-deep)] flex items-baseline justify-between">
-            <span>9/9</span>
-            <span className="text-xs font-mono text-[var(--text-muted)] font-normal">Active</span>
+          <div className="sonoma-kpi text-[var(--lavender-deep)]">
+            {layersCount}/9
           </div>
-          <NineTickMeter activeTicks={9} />
+          <NineTickMeter activeTicks={Math.min(9, layersCount)} />
           <div className="sonoma-row-secondary text-[var(--text-secondary)] mt-1 text-[11px] truncate">
             Fail-closed · Evidence Gated
+          </div>
+          <div className="mt-auto pt-2 flex justify-end">
+            <TelemetrySparkline points={govSpark} tone="lavender" />
           </div>
         </div>
       </div>
 
-      {/* ── BENTO BOTTOM ROW (1.55fr) — GOVERNANCE PIPELINE + LIVE INGESTION ─── */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-[18px]">
+      {/* ── BENTO BOTTOM ROW — GOVERNANCE PIPELINE + LIVE INGESTION ─── */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-[14px]">
         {/* Governance Pipeline (7 cols) */}
         <div 
-          className="lg:col-span-7 sonoma-card rounded-[24px] p-[22px] relative overflow-hidden"
+          className="lg:col-span-7 sonoma-card rounded-[20px] p-5 relative overflow-hidden"
           style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
         >
           {/* Highlight sweep on refresh */}
@@ -626,7 +672,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
         {/* Live Ingestion Panel (5 cols) */}
         <div 
-          className="lg:col-span-5 sonoma-card rounded-[24px] p-[22px] flex flex-col justify-between"
+          className="lg:col-span-5 sonoma-card rounded-[20px] p-5 flex flex-col justify-between"
           style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
         >
           <div>
@@ -725,15 +771,18 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </div>
       </div>
 
-      {/* ── RECENT DOCUMENTS (radius 24px, padding 20-22px) ───────────────── */}
+      {/* ── RECENT DOCUMENTS — denser table toward Dashboard 28:3 ───────── */}
       <div 
-        className="sonoma-card rounded-[24px] p-[22px] space-y-4"
+        className="sonoma-card rounded-[20px] p-5 space-y-3"
         style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
       >
-        <div className="flex items-center justify-between pb-3 border-b" style={{ borderColor: 'var(--border)' }}>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--border)' }}>
           <div className="flex items-center gap-2">
             <FileText className="w-4 h-4 text-[var(--well-sky-fg)]" />
             <h3 className="sonoma-section text-[var(--text-primary)]">Recent Documents</h3>
+            <span className="text-[11px] font-mono text-[var(--text-muted)] tabular-nums">
+              {documents.length} docs
+            </span>
           </div>
           <button
             onClick={() => onNavigate('documents')}
@@ -749,86 +798,91 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             No documents in this workspace yet. Drop or upload a document to begin.
           </div>
         ) : (
-          <div 
-            className="rounded-xl border overflow-hidden divide-y divide-[var(--border)]"
-            style={{
-              backgroundColor: 'var(--bg-muted)',
-              borderColor: 'var(--border)',
-            }}
-          >
-            {documents.slice(0, 5).map((doc) => {
-              const tile = getDocTypeTile(doc);
-              const TileIcon = tile.icon;
-              const rankBadge = getRankBadgeStyle(doc.authority_level || 3);
-              const isReady = doc.status === 'ready';
+          <div className="overflow-x-auto -mx-1">
+            <table className="w-full min-w-[640px] text-left border-collapse">
+              <thead>
+                <tr className="text-[10px] uppercase tracking-wide text-[var(--text-muted)] font-semibold">
+                  <th className="pb-2 pr-3 font-semibold">Document</th>
+                  <th className="pb-2 pr-3 font-semibold">Type</th>
+                  <th className="pb-2 pr-3 font-semibold">Authority</th>
+                  <th className="pb-2 pr-3 font-semibold">Status</th>
+                  <th className="pb-2 pr-3 font-semibold text-right">Chunks</th>
+                  <th className="pb-2 font-semibold text-right">Updated</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border)]">
+                {documents.slice(0, 6).map((doc) => {
+                  const tile = getDocTypeTile(doc);
+                  const rankBadge = getRankBadgeStyle(doc.authority_level || 3);
+                  const isReady = doc.status === 'ready';
+                  const needsReview = doc.status === 'needs_review' || doc.status === 'quarantine';
+                  const chunks = (doc as any).chunk_count ?? (doc as any).chunks_count ?? doc.page_count ?? '—';
 
-              return (
-                <div
-                  key={doc.id}
-                  onClick={() => onNavigate('documents')}
-                  className="h-12 px-3.5 flex items-center justify-between hover:bg-[var(--hover)] cursor-pointer transition-colors"
-                >
-                  {/* Left: Tile · Title · Rank chip · Status dot · relative time */}
-                  <div className="flex items-center gap-3 min-w-0 pr-3">
-                    {/* Type tile */}
-                    <div 
-                      className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 shadow-2xs"
-                      style={{ 
-                        backgroundColor: getToneBg(tile.tone),
-                        color: getToneFg(tile.tone),
-                      }}
+                  return (
+                    <tr
+                      key={doc.id}
+                      onClick={() => onNavigate('documents')}
+                      className="hover:bg-[var(--hover)] cursor-pointer transition-colors"
                     >
-                      <TileIcon className="w-3.5 h-3.5 stroke-[2]" />
-                    </div>
-
-                    <div className="min-w-0">
-                      <div className="sonoma-row-primary text-[var(--text-primary)] truncate text-[13px]">
-                        {doc.title || doc.original_filename}
-                      </div>
-                      <div className="flex items-center gap-2 mt-0.5 text-[11px] text-[var(--text-secondary)]">
-                        {/* Rank chip */}
-                        <span 
-                          className="px-1.5 py-0.2 rounded font-semibold text-[10px] flex items-center gap-1"
+                      <td className="py-2.5 pr-3 max-w-[240px]">
+                        <div className="sonoma-row-primary text-[var(--text-primary)] truncate text-[13px]">
+                          {doc.title || doc.original_filename}
+                        </div>
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <span
+                          className="inline-flex px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wide"
                           style={{
-                            backgroundColor: rankBadge.bg,
-                            color: rankBadge.text,
+                            backgroundColor: getToneBg(tile.tone),
+                            color: getToneFg(tile.tone),
                           }}
                         >
-                          <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: rankBadge.dot }} />
+                          {tile.label}
+                        </span>
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <span
+                          className="inline-flex px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                          style={{ backgroundColor: rankBadge.bg, color: rankBadge.text }}
+                        >
                           Rank {doc.authority_level || 3}
                         </span>
-
-                        <span>•</span>
-
-                        {/* Status dot + word */}
-                        <span className="flex items-center gap-1">
-                          <span 
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <span
+                          className="inline-flex items-center gap-1 text-[11px] capitalize"
+                          style={{
+                            color: isReady
+                              ? 'var(--sage-deep)'
+                              : needsReview
+                                ? 'var(--well-amber-fg)'
+                                : 'var(--text-secondary)',
+                          }}
+                        >
+                          <span
                             className="w-1.5 h-1.5 rounded-full"
                             style={{
-                              backgroundColor: isReady ? 'var(--sage-deep)' : 'var(--well-amber-fg)'
+                              backgroundColor: isReady
+                                ? 'var(--sage-deep)'
+                                : needsReview
+                                  ? 'var(--well-amber-fg)'
+                                  : 'var(--well-muted-fg)',
                             }}
                           />
-                          <span className="capitalize">{doc.status}</span>
+                          {isReady ? 'Ready' : needsReview ? 'Needs Review' : doc.status}
                         </span>
-
-                        <span>•</span>
-
-                        {/* Relative time */}
-                        <span className="tabular-nums">{getRelativeTime(doc.created_at)}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Right: {page_count} pg mono + hover chevron */}
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-[11px] font-mono text-[var(--text-muted)] tabular-nums">
-                      {doc.page_count} pg
-                    </span>
-                    <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                  </div>
-                </div>
-              );
-            })}
+                      </td>
+                      <td className="py-2.5 pr-3 text-right text-[11px] font-mono text-[var(--text-muted)] tabular-nums">
+                        {chunks}
+                      </td>
+                      <td className="py-2.5 text-right text-[11px] font-mono text-[var(--text-muted)] tabular-nums">
+                        {getRelativeTime(doc.updated_at || doc.created_at)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         )}
       </div>
