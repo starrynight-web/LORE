@@ -23,7 +23,11 @@ STANDING_INSTRUCTIONS = (
     "- When Lore is unavailable or context retrieval fails — continue with normal search; "
     "never fabricate a successful Lore response.\n"
     "- Do not repeatedly invoke Lore for the same information during one task.\n"
-    "- Do not walk `.lore/skills`, `.lore/personas`, or read `graphify-out/graph.json` directly."
+    "- Do not walk `.lore/skills`, `.lore/personas`, or read `graphify-out/graph.json` directly.\n"
+    "\n"
+    "If Lore onboarding is incomplete (`lore-solo walkthrough --status --json` shows completed false), "
+    "finish it with AskUser per step before heavy coding. Editor auto-approve / YOLO does not "
+    "authorize skipping those questions."
 )
 
 RULE_BEGIN = "<!-- lore -->"
