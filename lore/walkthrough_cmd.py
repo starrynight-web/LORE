@@ -201,15 +201,17 @@ def _pick_skill_ids(
         token = part.strip()
         if not token:
             continue
-        row = by_index.get(token) or by_id.get(token)
-        if row is None:
+        matched = by_index.get(token)
+        if matched is None:
+            matched = by_id.get(token)
+        if matched is None:
             print(f"Unknown skill {token!r}; skipping it.", file=out)
             continue
-        key = f"{row['source']}/{row['skill_id']}"
+        key = f"{matched['source']}/{matched['skill_id']}"
         if key in seen:
             continue
         seen.add(key)
-        chosen.append((str(row["source"]), str(row["skill_id"])))
+        chosen.append((str(matched["source"]), str(matched["skill_id"])))
     return chosen
 
 
@@ -260,8 +262,8 @@ def _run_skills(
         path = Path(path_raw).expanduser().resolve()
         try:
             if path.is_dir():
-                saved = add_from_folder(project, path)
-                print(f"Imported {len(saved)} skill(s) into inbox.", file=out)
+                imported = add_from_folder(project, path)
+                print(f"Imported {len(imported)} skill(s) into inbox.", file=out)
             elif path.is_file():
                 content = path.read_text(encoding="utf-8")
                 item = add_text(project, path.stem, content)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 from pathlib import Path
+from typing import TextIO, cast
 
 import pytest
 from lore.core.codebases import list_codebases
@@ -145,15 +146,17 @@ def test_scripted_wizard_creates_artifacts(
         ]
     )
 
-    def fake_readline() -> str:
-        try:
-            return next(answers) + "\n"
-        except StopIteration:
-            return ""
+    class FakeStdin:
+        def isatty(self) -> bool:
+            return True
 
-    inn = io.StringIO()
-    inn.isatty = lambda: True  # type: ignore[method-assign]
-    inn.readline = fake_readline  # type: ignore[method-assign]
+        def readline(self, _size: int = -1) -> str:
+            try:
+                return next(answers) + "\n"
+            except StopIteration:
+                return ""
+
+    inn = cast(TextIO, FakeStdin())
     out = io.StringIO()
 
     monkeypatch.setattr(
