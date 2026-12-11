@@ -7,6 +7,9 @@
 - `lore-solo walkthrough` — interactive CLI twin of the setup wizard, with
   `--status` / `--json` / `--resume` / `--skip` and `walkthrough advance`
   for agent-driven first-run setup (shared `.lore/onboarding.json`).
+- Docs for GUI vs human CLI vs agent-mediated first-run flows
+  (`docs/solo/WALKTHROUGH.md`), plus `scripts/smoke_walkthrough_prompt.py`
+  for AskUser / YOLO wording checks.
 
 ## 1.0.1 — 2026-12-05
 

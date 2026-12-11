@@ -71,7 +71,7 @@ lore-solo setup
 
 `install` puts the `lore-solo` command on this computer, in `~/.lore/bin` (the install prefix), so after installing you call `lore-solo` directly — via `~/.lore/bin/lore-solo` or wherever your PATH exposes it — instead of going through `uvx` each time. Personas live in the OS library (`~/.local/share/lore`, macOS Application Support, or `%APPDATA%\Lore`), not under that prefix. Install pins every dependency from the packaged constraints and accepts binary wheels only — nothing compiles on your machine. The optional map extra (Graphify and its tree-sitter grammars) is tried first; when its wheels do not cover the platform, core Lore still installs so personas and CLI commands work, and the output says exactly what was skipped. Use `lore-solo install --no-map` to skip map, or `lore-solo install --map` to require it. Lore never downloads a C toolchain.
 
-`setup` prints status while the dashboard starts, then a labeled local URL, and keeps running until you press Ctrl+C. Open that link to walk through the full-screen setup wizard (connect editors, add skills, draft a persona, add conventions, map a project) or manage everything later from the dashboard. CLI twin: `lore-solo walkthrough`. Agent installs must AskUser per step (see Agent install below). `lore-solo help` lists commands; `lore-solo update` upgrades from PyPI and refreshes the cached setup site. Personas, skills, and conventions you write stay drafts until you approve them. `lore-solo uninstall` removes that command while keeping your library and editor registrations intact.
+`setup` prints status while the dashboard starts, then a labeled local URL, and keeps running until you press Ctrl+C. Open that link to walk through the full-screen setup wizard (connect editors, add skills, draft a persona, add conventions, map a project) or manage everything later from the dashboard. CLI twin: `lore-solo walkthrough`. Agent installs must AskUser per step (see Agent install below). Compare the three first-run paths in [docs/solo/WALKTHROUGH.md](docs/solo/WALKTHROUGH.md). `lore-solo help` lists commands; `lore-solo update` upgrades from PyPI and refreshes the cached setup site. Personas, skills, and conventions you write stay drafts until you approve them. `lore-solo uninstall` removes that command while keeping your library and editor registrations intact.
 
 ### Agent install (AskUser walkthrough)
 
@@ -90,7 +90,7 @@ Humans who prefer the shell can run the interactive twin of the setup wizard:
 lore-solo walkthrough
 ```
 
-Or open the GUI wizard with `lore-solo setup`. All three paths share `.lore/onboarding.json`.
+Or open the GUI wizard with `lore-solo setup`. All three paths share `.lore/onboarding.json`. Full comparison (GUI vs human CLI vs agent-mediated): [docs/solo/WALKTHROUGH.md](docs/solo/WALKTHROUGH.md).
 
 Once installed, the same subcommands run through `lore-solo` (`uvx lore-solo ...` also works for one-shot calls):
 
@@ -98,6 +98,7 @@ Once installed, the same subcommands run through `lore-solo` (`uvx lore-solo ...
 lore-solo doctor
 lore-solo update
 lore-solo setup
+lore-solo walkthrough
 lore-solo connect
 lore-solo context "Add input validation to the signup route" --json
 lore-solo skill --help
