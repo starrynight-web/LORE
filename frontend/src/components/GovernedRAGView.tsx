@@ -615,74 +615,48 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
 
   return (
     <div className="space-y-3 max-w-[1400px] mx-auto">
-      {/* Top Header Bar — density toward Dashboard 28:461 */}
+      {/* Top Header Bar — Antigravity Dashboard 28:461 */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg sm:text-xl font-extrabold text-[var(--text-primary)] flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-[var(--brand-accent)]" />
-            <span>{t('rag.title', 'Governed Search, Review & Audit')}</span>
+          <h2 className="sonoma-title text-[var(--ag-text-primary)]">
+            {t('rag.title', 'Governed Search, Review & Audit')}
           </h2>
-          <p className="text-xs text-[var(--text-muted)] mt-1 leading-relaxed max-w-2xl">
+          <p className="text-[13px] text-[var(--ag-text-muted)] mt-1 leading-relaxed max-w-2xl">
             Fail-closed lore.result/2 answers with 7-rank authority citations and ZK attestation proofs.
           </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          {/* Mobile History Toggle */}
           <button
             onClick={() => setIsMobileHistoryOpen(true)}
-            className="sm:hidden px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-1.5 bg-[var(--bg-surface)] border-[var(--border-color)] text-[var(--text-primary)]"
+            className="sm:hidden ag-control-btn h-8 px-3 text-[12px] font-medium flex items-center gap-1.5 text-[var(--ag-text-primary)]"
           >
-            <Clock className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
+            <Clock className="w-3.5 h-3.5" />
             <span>History ({conversations.length})</span>
           </button>
 
           <span
-            className="px-2.5 py-1 rounded-full text-[11px] font-semibold border flex items-center gap-1.5"
+            className="h-8 px-2.5 rounded-[var(--ag-radius-md)] text-[12px] font-mono flex items-center border"
             style={{
-              backgroundColor: 'var(--bg-surface-soft)',
-              borderColor: 'var(--border-color)',
-              color: 'var(--text-primary)',
+              backgroundColor: 'var(--ag-bg-code)',
+              borderColor: 'var(--ag-border-subtle)',
+              color: 'var(--ag-text-code)',
             }}
           >
             lore.result/2
           </span>
 
-          {hasGroqKey ? (
-            <span 
-              className="px-2.5 py-1 rounded-full text-[11px] font-semibold border flex items-center gap-1.5"
-              style={{
-                backgroundColor: 'var(--accent-light)',
-                borderColor: 'var(--border-color)',
-                color: 'var(--brand-accent)',
-              }}
-            >
-              <Zap className="w-3 h-3 text-[var(--brand-accent)]" />
-              <span>Groq: {activeModel}</span>
-            </span>
-          ) : (
-            <span 
-              className="px-2.5 py-1 rounded-full text-[11px] font-semibold border flex items-center gap-1.5"
-              style={{
-                backgroundColor: 'var(--bg-surface-soft)',
-                borderColor: 'var(--border-color)',
-                color: 'var(--text-muted)',
-              }}
-            >
-              <ShieldCheck className="w-3 h-3 text-[var(--brand-accent)]" />
-              <span>9/9 layers</span>
-            </span>
-          )}
+          <button
+            type="button"
+            className="ag-control-btn h-8 px-3 text-[12px] font-medium hidden sm:inline-flex items-center gap-1.5 text-[var(--ag-text-primary)]"
+          >
+            Verify ZK Proof
+          </button>
 
           <button
             type="button"
             onClick={handleNewConversation}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold border flex items-center gap-1.5 cursor-pointer active:scale-95 transition"
-            style={{
-              backgroundColor: 'var(--accent)',
-              borderColor: 'var(--accent)',
-              color: 'var(--accent-fg)',
-            }}
+            className="ag-cta-primary h-8 px-3.5 text-[13px] font-medium inline-flex items-center gap-1.5 cursor-pointer active:scale-95 transition"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>New Query</span>
@@ -1182,13 +1156,13 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
         {/* Right density rail — Review + Audit snapshots (Dashboard 28:461); leaves remain deep links */}
         <aside className="hidden xl:flex w-[280px] shrink-0 flex-col gap-3 sticky top-2">
           <div
-            className="rounded-2xl border p-3.5 space-y-2.5"
-            style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-color)' }}
+            className="sonoma-card p-3.5 space-y-2.5"
+            style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
                 <AlertTriangle className="w-3.5 h-3.5 text-[var(--well-amber-fg)]" />
-                <h3 className="text-xs font-bold text-[var(--text-primary)]">Review Queue</h3>
+                <h3 className="sonoma-section text-[var(--ag-text-primary)]">Review Queue</h3>
               </div>
               <span
                 className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md"
@@ -1250,12 +1224,12 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
           </div>
 
           <div
-            className="rounded-2xl border p-3.5 space-y-2.5"
-            style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-color)' }}
+            className="sonoma-card p-3.5 space-y-2.5"
+            style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
           >
             <div className="flex items-center gap-1.5">
-              <Shield className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
-              <h3 className="text-xs font-bold text-[var(--text-primary)]">Immutable Audit Ledger</h3>
+              <Shield className="w-3.5 h-3.5 text-[var(--lavender-deep)]" />
+              <h3 className="sonoma-section text-[var(--ag-text-primary)]">Immutable Audit Ledger</h3>
             </div>
 
             {snapshotsLoading && auditSnapshot.length === 0 ? (

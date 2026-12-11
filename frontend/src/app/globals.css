@@ -6,10 +6,36 @@
    DESIGN.MD SYSTEM TOKENS (LAVENDER + SAGE DESIGN SYSTEM)
    ========================================================================= */
 
-/* LIGHT THEME */
+/* LIGHT THEME — Antigravity Universal + Dashboard (28:3) */
 :root,
 [data-theme="light"],
 html:not(.dark) {
+  /* Antigravity tokens */
+  --ag-bg-shell: #fafafa;
+  --ag-bg-surface: #ffffff;
+  --ag-bg-control: #eaeaeb;
+  --ag-bg-control-subtle: #f2f2f2;
+  --ag-bg-code: #f5f5f5;
+  --ag-bg-cta-primary: #0a0a0c;
+  --ag-border-subtle: #f2f2f2;
+  --ag-border-control: #dedede;
+  --ag-border-active: #dedede;
+  --ag-border-default: #e8e8e8;
+  --ag-border-canvas: #ececec;
+  --ag-text-primary: #0a0a0c;
+  --ag-text-secondary: #52525b;
+  --ag-text-muted: #71717a;
+  --ag-text-code: #5f52c4;
+  --ag-text-on-cta: #ffffff;
+  --ag-radius-xs: 4px;
+  --ag-radius-md: 8px;
+  --ag-radius-lg: 10px;
+  --ag-radius-xl: 12px;
+  --ag-radius-full: 9999px;
+  --ag-shadow-nav: 0 1px 1.5px rgba(0, 0, 0, 0.05);
+  --ag-shadow-card: 0 1px 1.5px rgba(0, 0, 0, 0.05);
+  --ag-highlight-bevel: inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
+
   /* Brand Accents */
   --lavender: #a59bf3;
   --lavender-deep: #7c6fd6;
@@ -18,29 +44,31 @@ html:not(.dark) {
   --sage-deep: #5f8f6a;
   --sage-soft: rgba(143, 188, 143, 0.28);
 
-  /* Surfaces & Canvas */
-  --bg-canvas: radial-gradient(circle at 8% 88%, rgba(165,155,243,0.42) 0%, transparent 42%), radial-gradient(circle at 94% 8%, rgba(143,188,143,0.28) 0%, transparent 44%), linear-gradient(135deg,#ececf2,#e6e8ef);
-  --bg-card: #ffffff;
-  --bg-muted: #f2f2f6;
-  --border: rgba(20, 22, 30, 0.08);
+  /* Surfaces & Canvas — shell #fafafa + soft sage/lavender atmosphere */
+  --bg-shell: var(--ag-bg-shell);
+  --bg-canvas: radial-gradient(circle at 92% 6%, rgba(165,155,243,0.22) 0%, transparent 42%), radial-gradient(circle at 6% 96%, rgba(143,188,143,0.22) 0%, transparent 46%), linear-gradient(180deg, #f7f7f8 0%, #f3f4f6 100%);
+  --bg-card: var(--ag-bg-surface);
+  --bg-muted: var(--ag-bg-control-subtle);
+  --border: var(--ag-border-default);
 
   /* Text Roles */
-  --text-primary: #18191d;
-  --text-secondary: #686b75;
-  --text-muted: #9295a0;
-  --text-overline: #9295a0;
+  --text-primary: var(--ag-text-primary);
+  --text-secondary: var(--ag-text-secondary);
+  --text-muted: var(--ag-text-muted);
+  --text-overline: var(--ag-text-muted);
 
   /* CTA & Interactive */
-  --accent: #1c1d21;
-  --accent-fg: #ffffff;
+  --accent: var(--ag-bg-cta-primary);
+  --accent-fg: var(--ag-text-on-cta);
   --accent-hover: #7c6fd6;
   --accent-tint: rgba(165, 155, 243, 0.12);
 
   /* Elevation */
-  --shadow-card: 0 10px 30px -10px rgba(20, 22, 30, 0.08), 0 2px 8px -2px rgba(20, 22, 30, 0.04);
+  --shadow-card: var(--ag-shadow-card);
 
-  /* Sidebar Gradient: Warm base peach -> lavender -> sage */
-  --sidebar-gradient: linear-gradient(180deg, rgba(255,176,140,0.35), rgba(165,155,243,0.30), rgba(143,188,143,0.22)), linear-gradient(180deg, #f7ede8 0%, #edeaf7 50%, #e8f0e9 100%);
+  /* Sidebar — flat Antigravity rail (not peach/lavender gradient) */
+  --sidebar-gradient: transparent;
+  --sidebar-bg: transparent;
 
   /* Icon Well Tokens (Tinted bg + colored glyph) */
   --well-sky-bg: rgba(125, 184, 220, 0.32);
@@ -124,7 +152,7 @@ html:not(.dark) {
   color-scheme: light;
 }
 
-/* DARK THEME */
+/* DARK THEME — Antigravity Dashboard (28:461) */
 :root.dark,
 :root[data-theme="dark"],
 html.dark,
@@ -132,6 +160,32 @@ html[data-theme="dark"],
 body.dark,
 body[data-theme="dark"],
 .dark {
+  /* Antigravity tokens (dark) */
+  --ag-bg-shell: #0c0d10;
+  --ag-bg-surface: #16171c;
+  --ag-bg-control: #1e1f26;
+  --ag-bg-control-subtle: #1a1b21;
+  --ag-bg-code: #1a1b21;
+  --ag-bg-cta-primary: #f3f4f8;
+  --ag-border-subtle: rgba(255, 255, 255, 0.06);
+  --ag-border-control: rgba(255, 255, 255, 0.12);
+  --ag-border-active: rgba(255, 255, 255, 0.14);
+  --ag-border-default: rgba(255, 255, 255, 0.10);
+  --ag-border-canvas: rgba(255, 255, 255, 0.08);
+  --ag-text-primary: #f3f4f8;
+  --ag-text-secondary: #a1a5b4;
+  --ag-text-muted: #727788;
+  --ag-text-code: #b4aaf7;
+  --ag-text-on-cta: #0a0a0c;
+  --ag-radius-xs: 4px;
+  --ag-radius-md: 8px;
+  --ag-radius-lg: 10px;
+  --ag-radius-xl: 12px;
+  --ag-radius-full: 9999px;
+  --ag-shadow-nav: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --ag-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --ag-highlight-bevel: inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
+
   /* Brand Accents */
   --lavender: #b4aaf7;
   --lavender-deep: #8b7fe0;
@@ -141,28 +195,30 @@ body[data-theme="dark"],
   --sage-soft: rgba(143, 188, 143, 0.22);
 
   /* Surfaces & Canvas */
-  --bg-canvas: radial-gradient(circle at 8% 88%, rgba(124,108,210,0.28) 0%, transparent 45%), radial-gradient(circle at 94% 8%, rgba(95,143,106,0.18) 0%, transparent 44%), linear-gradient(135deg,#121319,#181a22);
-  --bg-card: #1d1f28;
-  --bg-muted: #252834;
-  --border: rgba(255, 255, 255, 0.08);
+  --bg-shell: var(--ag-bg-shell);
+  --bg-canvas: radial-gradient(circle at 90% 8%, rgba(124,108,210,0.18) 0%, transparent 40%), radial-gradient(circle at 8% 92%, rgba(95,143,106,0.12) 0%, transparent 42%), linear-gradient(180deg, #101116 0%, #0c0d10 100%);
+  --bg-card: var(--ag-bg-surface);
+  --bg-muted: var(--ag-bg-control);
+  --border: var(--ag-border-default);
 
   /* Text Roles */
-  --text-primary: #f3f4f8;
-  --text-secondary: #a1a5b4;
-  --text-muted: #727788;
-  --text-overline: #727788;
+  --text-primary: var(--ag-text-primary);
+  --text-secondary: var(--ag-text-secondary);
+  --text-muted: var(--ag-text-muted);
+  --text-overline: var(--ag-text-muted);
 
   /* CTA & Interactive */
-  --accent: #f3f4f8;
-  --accent-fg: #14151a;
+  --accent: var(--ag-bg-cta-primary);
+  --accent-fg: var(--ag-text-on-cta);
   --accent-hover: #8b7fe0;
   --accent-tint: rgba(180, 170, 247, 0.15);
 
   /* Elevation */
-  --shadow-card: 0 14px 36px -12px rgba(0, 0, 0, 0.45), 0 2px 10px -2px rgba(0, 0, 0, 0.30);
+  --shadow-card: var(--ag-shadow-card);
 
-  /* Sidebar Gradient: Muted plum -> violet -> forest charcoal */
-  --sidebar-gradient: linear-gradient(180deg, #241d2b 0%, #221f34 50%, #1b2420 100%);
+  /* Sidebar — flat dark rail */
+  --sidebar-gradient: transparent;
+  --sidebar-bg: transparent;
 
   /* Icon Well Tokens (Tinted bg + lightened glyph) */
   --well-sky-bg: rgba(125, 184, 220, 0.22);
@@ -254,14 +310,14 @@ body[data-theme="dark"],
 }
 
 html {
-  background-color: var(--bg-card);
+  background-color: var(--bg-shell, var(--ag-bg-shell, #fafafa));
   color: var(--text-primary);
   transition: background-color 200ms ease, color 200ms ease;
   overflow-x: hidden;
 }
 
 body {
-  background-color: var(--bg-card);
+  background-color: var(--bg-shell, var(--ag-bg-shell, #fafafa));
   color: var(--text-primary);
   font-family: var(--font-sans), var(--font-inter), -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   line-height: 1.45;
@@ -294,10 +350,10 @@ kbd,
   font-variant-numeric: tabular-nums;
 }
 
-/* Design System Typography Utilities */
+/* Design System Typography Utilities — Antigravity density */
 .sonoma-kpi,
 .lore-kpi {
-  font-size: 34px;
+  font-size: 28px;
   line-height: 1.1;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -306,15 +362,15 @@ kbd,
 
 .sonoma-title,
 .lore-title {
-  font-size: 30px;
-  line-height: 1.25;
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  font-size: 18px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .sonoma-section,
 .lore-card-title {
-  font-size: 15px;
+  font-size: 13px;
   line-height: 1.35;
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -357,20 +413,57 @@ kbd,
   font-weight: 590;
 }
 
-/* Cards & Inset Surfaces */
+/* Cards & Inset Surfaces — Antigravity 12px surfaces */
 .sonoma-card,
 .lore-card {
   background-color: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  box-shadow: var(--shadow-card);
+  border: 1px solid var(--ag-border-default, var(--border));
+  border-radius: var(--ag-radius-xl, 12px);
+  box-shadow: var(--ag-shadow-card, var(--shadow-card));
 }
 
 .sonoma-inset-card,
 .lore-inset-card {
   background-color: var(--bg-muted);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  border: 1px solid var(--ag-border-default, var(--border));
+  border-radius: var(--ag-radius-lg, 10px);
+}
+
+/* Antigravity shell helpers */
+.ag-shell {
+  background-color: var(--ag-bg-shell, #fafafa);
+}
+
+.ag-main-canvas {
+  background: var(--bg-canvas);
+  border: 1px solid var(--ag-border-canvas, #ececec);
+  border-radius: var(--ag-radius-xl, 12px);
+}
+
+.ag-nav-item {
+  height: 36px;
+  min-height: 36px;
+  border-radius: var(--ag-radius-md, 8px);
+  padding-inline: 10px;
+}
+
+.ag-nav-item-active {
+  background-color: var(--ag-bg-control, #eaeaeb);
+  border: 1px solid var(--ag-border-active, #dedede);
+  box-shadow: var(--ag-shadow-nav), var(--ag-highlight-bevel);
+}
+
+.ag-control-btn {
+  background-color: var(--ag-bg-control, #eaeaeb);
+  border: 1px solid var(--ag-border-control, #dedede);
+  border-radius: var(--ag-radius-lg, 10px);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08), var(--ag-highlight-bevel);
+}
+
+.ag-cta-primary {
+  background-color: var(--ag-bg-cta-primary, #0a0a0c);
+  color: var(--ag-text-on-cta, #ffffff);
+  border-radius: var(--ag-radius-lg, 10px);
 }
 
 /* Elevation on sheets, popovers, menus, toasts */

@@ -380,7 +380,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 setCopiedWsId(true);
                 setTimeout(() => setCopiedWsId(false), 1500);
               }}
-              className="flex items-center gap-1 px-1.5 py-0.5 rounded font-mono text-[10px] text-[var(--text-muted)] hover:text-[var(--text-primary)] bg-black/5 dark:bg-white/10 transition-colors cursor-pointer border border-[var(--border)]"
+              className="flex items-center gap-1 px-2 py-0.5 rounded font-mono text-[12px] transition-colors cursor-pointer border"
+              style={{
+                backgroundColor: 'var(--ag-bg-code)',
+                borderColor: 'var(--ag-border-subtle)',
+                color: 'var(--ag-text-code)',
+              }}
               title={`Full Workspace UUID: ${currentWorkspace.id}\nClick to copy`}
             >
               <span>UUID: {shortWorkspaceId}</span>
@@ -392,11 +397,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </span>
           <button
             onClick={() => onOpenUpload('files')}
-            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer shadow-xs transition-all hover:opacity-90 active:scale-95 inline-flex items-center gap-1"
-            style={{ 
-              backgroundColor: 'var(--accent)', 
-              color: 'var(--accent-fg)' 
-            }}
+            className="ag-cta-primary h-8 px-3.5 text-[13px] font-medium cursor-pointer transition-opacity hover:opacity-90 active:scale-95 inline-flex items-center gap-1.5"
           >
             <span aria-hidden>+</span> Upload Document
           </button>
@@ -415,10 +416,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         {/* Card 1: Documents */}
         <div 
           onClick={() => onNavigate('documents')}
-          className="sonoma-card rounded-[20px] p-5 cursor-pointer transition-all hover:border-[var(--lavender-deep)]/40 flex flex-col"
-          style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+          className="sonoma-card p-4 cursor-pointer transition-all hover:border-[var(--ag-border-control)] flex flex-col"
+          style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
         >
-          <div className="sonoma-overline text-[var(--text-muted)] mb-2 flex items-center justify-between">
+          <div className="sonoma-overline text-[var(--ag-text-muted)] mb-2 flex items-center justify-between">
             <span>Documents</span>
             <span
               className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md"
@@ -441,10 +442,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         {/* Card 2: Jobs */}
         <div 
           onClick={() => onNavigate('activity')}
-          className="sonoma-card rounded-[20px] p-5 cursor-pointer transition-all hover:border-[var(--lavender-deep)]/40 flex flex-col"
-          style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+          className="sonoma-card p-4 cursor-pointer transition-all hover:border-[var(--ag-border-control)] flex flex-col"
+          style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
         >
-          <div className="sonoma-overline text-[var(--text-muted)] mb-2 flex items-center justify-between">
+          <div className="sonoma-overline text-[var(--ag-text-muted)] mb-2 flex items-center justify-between">
             <span>Processing Jobs</span>
             <span
               className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md"
@@ -472,10 +473,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         {/* Card 3: Review Queue */}
         <div 
           onClick={() => onNavigate('review')}
-          className="sonoma-card rounded-[20px] p-5 cursor-pointer transition-all hover:border-[var(--lavender-deep)]/40 flex flex-col"
-          style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+          className="sonoma-card p-4 cursor-pointer transition-all hover:border-[var(--ag-border-control)] flex flex-col"
+          style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
         >
-          <div className="sonoma-overline text-[var(--text-muted)] mb-2 flex items-center justify-between">
+          <div className="sonoma-overline text-[var(--ag-text-muted)] mb-2 flex items-center justify-between">
             <span>Review Queue</span>
             <span
               className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md"
@@ -501,10 +502,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         {/* Card 4: Governance Gate */}
         <div 
           onClick={() => onNavigate('governance_layers')}
-          className="sonoma-card rounded-[20px] p-5 cursor-pointer transition-all hover:border-[var(--lavender-deep)]/40 flex flex-col"
-          style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+          className="sonoma-card p-4 cursor-pointer transition-all hover:border-[var(--ag-border-control)] flex flex-col"
+          style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
         >
-          <div className="sonoma-overline text-[var(--text-muted)] mb-2 flex items-center justify-between">
+          <div className="sonoma-overline text-[var(--ag-text-muted)] mb-2 flex items-center justify-between">
             <span>Governance Pipeline</span>
             <span
               className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md"
@@ -530,8 +531,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-[14px]">
         {/* Governance Pipeline (7 cols) */}
         <div 
-          className="lg:col-span-7 sonoma-card rounded-[20px] p-5 relative overflow-hidden"
-          style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+          className="lg:col-span-7 sonoma-card p-4 relative overflow-hidden"
+          style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
         >
           {/* Highlight sweep on refresh */}
           {sweepActive && (
@@ -672,8 +673,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
         {/* Live Ingestion Panel (5 cols) */}
         <div 
-          className="lg:col-span-5 sonoma-card rounded-[20px] p-5 flex flex-col justify-between"
-          style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+          className="lg:col-span-5 sonoma-card p-4 flex flex-col justify-between"
+          style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
         >
           <div>
             <div className="flex items-center justify-between pb-3 border-b" style={{ borderColor: 'var(--border)' }}>
@@ -773,7 +774,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
       {/* ── RECENT DOCUMENTS — denser table toward Dashboard 28:3 ───────── */}
       <div 
-        className="sonoma-card rounded-[20px] p-5 space-y-3"
+        className="sonoma-card p-4 space-y-3"
         style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--border)' }}>
@@ -889,7 +890,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
       {/* ── GRID HEALTH (radius 24px, padding 20-22px) ───────────────── */}
       <div 
-        className="sonoma-card rounded-[24px] p-[22px] space-y-4"
+        className="sonoma-card p-4 space-y-4"
         style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b" style={{ borderColor: 'var(--border)' }}>
@@ -1039,7 +1040,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
       {/* ── VITALS STRIP (radius 24px, padding 20-22px) ─────────────────── */}
       <div 
-        className="sonoma-card rounded-[24px] p-[22px] flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs font-mono"
+        className="sonoma-card p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs font-mono"
         style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
       >
         {/* Readiness Probe Dots */}

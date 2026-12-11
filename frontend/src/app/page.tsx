@@ -220,15 +220,15 @@ export default function Home() {
   const activeJobsCount = jobs.filter(j => j.status !== 'ready' && j.status !== 'failed').length;
 
   return (
-    <div 
-      className="flex h-screen overflow-hidden transition-colors duration-200 select-none relative"
+    <div
+      className="ag-shell flex h-screen overflow-hidden transition-colors duration-200 select-none relative md:pr-2.5 md:py-2.5 gap-0"
       style={{
-        backgroundColor: 'var(--bg-card)',
+        backgroundColor: 'var(--ag-bg-shell)',
         color: 'var(--text-primary)',
       }}
     >
-      <a 
-        href="#main-content" 
+      <a
+        href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:px-3 focus:py-2 focus:bg-[var(--bg-card)] focus:text-[var(--text-primary)] focus:border focus:border-[var(--border)] focus:rounded-lg focus:shadow-md text-xs font-semibold"
       >
         Skip to main content
@@ -245,6 +245,7 @@ export default function Home() {
         }}
         reviewCount={reviewDocs.length}
         activeJobsCount={activeJobsCount}
+        connectorCount={5}
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
         currentOrg={currentOrg}
@@ -259,9 +260,8 @@ export default function Home() {
         onOpenUpload={() => handleOpenUploadWithMode('files')}
       />
 
-      {/* 2 · Main Workspace Frame */}
-      <div className="flex-1 flex flex-col h-screen overflow-hidden">
-        {/* 52px Sonoma Frosted Toolbar */}
+      {/* 2 · Main Workspace Frame — rounded Antigravity canvas */}
+      <div className="flex-1 flex flex-col min-w-0 h-full md:h-auto overflow-hidden ag-main-canvas">
         <Header
           currentUser={currentUser}
           currentOrg={currentOrg}
@@ -282,13 +282,10 @@ export default function Home() {
           onOpenWorkspaceSwitcher={() => setIsWorkspaceSwitcherOpen(true)}
         />
 
-        {/* 3 · Canvas Content Viewport with design.md atmosphere */}
-        <main 
+        {/* 3 · Canvas content — Antigravity atmosphere inside rounded frame */}
+        <main
           id="main-content"
-          className="flex-1 overflow-y-auto p-6 md:p-8 transition-colors duration-200"
-          style={{
-            background: 'var(--bg-canvas)',
-          }}
+          className="flex-1 overflow-y-auto px-[18px] py-4 md:px-[26px] md:py-5 transition-colors duration-200"
         >
           {isLoading ? (
             <div className="flex flex-col items-center justify-center h-full space-y-3">
