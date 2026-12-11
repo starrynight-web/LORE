@@ -285,7 +285,7 @@ export default function Home() {
         {/* 3 · Canvas content — Antigravity atmosphere inside rounded frame */}
         <main
           id="main-content"
-          className="flex-1 overflow-y-auto px-[18px] py-4 md:px-[26px] md:py-5 transition-colors duration-200"
+          className="flex-1 overflow-y-auto px-5 py-6 md:px-8 md:py-8 transition-colors duration-200"
         >
           {isLoading ? (
             <div className="flex flex-col items-center justify-center h-full space-y-3">

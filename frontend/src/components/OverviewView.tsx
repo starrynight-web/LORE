@@ -359,524 +359,162 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   };
 
   return (
-    <div className="space-y-[14px] max-w-7xl mx-auto select-none">
-      {/* ── HERO ROW: 30px title, short subtitle, primary CTA in --accent/--accent-fg pill ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1">
-        <div>
-          <h1 className="sonoma-title text-[var(--text-primary)]">
+    <div className="space-y-10 max-w-5xl mx-auto select-none pb-6">
+      {/* ── FIRST VIEWPORT: title · one CTA · quiet KPI strip · recent docs ── */}
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-5">
+        <div className="space-y-1.5 min-w-0">
+          <h1 className="sonoma-title text-[var(--ag-text-primary)]">
             Workspace Overview
           </h1>
-          <p className="sonoma-row-secondary text-[var(--text-secondary)] mt-1">
+          <p className="text-[13px] text-[var(--ag-text-muted)]">
             {currentOrg?.name || 'Northstar Enterprise'} · {currentWorkspace?.name || 'Governance & Security Workspace'}
           </p>
         </div>
-
-        <div className="flex items-center gap-2.5 flex-wrap justify-end">
-          {currentWorkspace?.id && shortWorkspaceId && (
-            <button
-              type="button"
-              onClick={() => {
-                navigator.clipboard.writeText(currentWorkspace.id);
-                setCopiedWsId(true);
-                setTimeout(() => setCopiedWsId(false), 1500);
-              }}
-              className="flex items-center gap-1 px-2 py-0.5 rounded font-mono text-[12px] transition-colors cursor-pointer border"
-              style={{
-                backgroundColor: 'var(--ag-bg-code)',
-                borderColor: 'var(--ag-border-subtle)',
-                color: 'var(--ag-text-code)',
-              }}
-              title={`Full Workspace UUID: ${currentWorkspace.id}\nClick to copy`}
-            >
-              <span>UUID: {shortWorkspaceId}</span>
-              {copiedWsId ? <Check className="w-3 h-3 text-[var(--sage-deep)]" /> : <Copy className="w-2.5 h-2.5" />}
-            </button>
-          )}
-          <span className="text-[11px] font-mono text-[var(--text-muted)] tabular-nums">
-            Synced {lastSyncedTime}
-          </span>
-          <button
-            onClick={() => onOpenUpload('files')}
-            className="ag-cta-primary h-8 px-3.5 text-[13px] font-medium cursor-pointer transition-opacity hover:opacity-90 active:scale-95 inline-flex items-center gap-1.5"
-          >
-            <span aria-hidden>+</span> Upload Document
-          </button>
-          <button
-            onClick={handleManualRefresh}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-black/5 dark:hover:bg-white/10 active:bg-black/10 transition-colors cursor-pointer border border-[var(--border)]"
-            title="Refresh dashboard metrics"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-[var(--lavender-deep)]' : ''}`} />
-          </button>
-        </div>
-      </div>
-
-      {/* ── BENTO TOP ROW — 4 KPI cards denser toward Dashboard 28:3 ───── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[14px]">
-        {/* Card 1: Documents */}
-        <div 
-          onClick={() => onNavigate('documents')}
-          className="sonoma-card p-4 cursor-pointer transition-all hover:border-[var(--ag-border-control)] flex flex-col"
-          style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
+        <button
+          type="button"
+          onClick={() => onOpenUpload('files')}
+          className="ag-cta-primary h-9 px-4 text-[13px] font-medium cursor-pointer transition-opacity hover:opacity-90 active:scale-[0.99] inline-flex items-center gap-1.5 shrink-0"
         >
-          <div className="sonoma-overline text-[var(--ag-text-muted)] mb-2 flex items-center justify-between">
-            <span>Documents</span>
-            <span
-              className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md"
-              style={{ backgroundColor: 'var(--well-sage-bg)', color: 'var(--well-sage-fg)' }}
-            >
-              {readyDocs} Ready
-            </span>
+          <Upload className="w-3.5 h-3.5" aria-hidden />
+          Upload Document
+        </button>
+      </header>
+
+      {/* Quiet KPI strip — one surface, three metrics, no sparklines */}
+      <div
+        className="sonoma-card grid grid-cols-1 sm:grid-cols-3 overflow-hidden"
+        style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
+      >
+        <button
+          type="button"
+          onClick={() => onNavigate('documents')}
+          className="text-left px-6 py-5 cursor-pointer transition-colors hover:bg-[var(--ag-bg-control-subtle)] border-b sm:border-b-0 sm:border-r"
+          style={{ borderColor: 'var(--ag-border-default)' }}
+        >
+          <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--ag-text-muted)] mb-2">
+            Documents
           </div>
-          <div className="sonoma-kpi text-[var(--text-primary)]">
+          <div className="text-[28px] font-semibold tabular-nums leading-none tracking-tight text-[var(--ag-text-primary)]">
             <CountUp to={documents.length} />
           </div>
-          <div className="sonoma-row-secondary text-[var(--text-secondary)] mt-1 text-[11px]">
-            {readyDocs} Ready & Searchable
-          </div>
-          <div className="mt-auto pt-3 flex justify-end">
-            <TelemetrySparkline points={docsSpark} tone="sage" />
-          </div>
-        </div>
-
-        {/* Card 2: Jobs */}
-        <div 
-          onClick={() => onNavigate('activity')}
-          className="sonoma-card p-4 cursor-pointer transition-all hover:border-[var(--ag-border-control)] flex flex-col"
-          style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
-        >
-          <div className="sonoma-overline text-[var(--ag-text-muted)] mb-2 flex items-center justify-between">
-            <span>Processing Jobs</span>
-            <span
-              className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md"
-              style={{
-                backgroundColor: activeJobs > 0 ? 'var(--well-sky-bg)' : 'var(--well-muted-bg)',
-                color: activeJobs > 0 ? 'var(--well-sky-fg)' : 'var(--well-muted-fg)',
-              }}
-            >
-              {activeJobs > 0 ? `${activeJobs} active` : 'Idle'}
-            </span>
-          </div>
-          <div className="sonoma-kpi text-[var(--text-primary)]">
-            <CountUp to={jobs.length} />
-          </div>
-          <div className="sonoma-row-secondary text-[var(--text-secondary)] mt-1 text-[11px]">
-            {activeJobs > 0
-              ? `${activeJobs} active Celery worker${activeJobs === 1 ? '' : 's'}`
-              : 'Pipeline idle'}
-          </div>
-          <div className="mt-auto pt-3 flex justify-end">
-            <TelemetrySparkline points={jobsSpark} tone="sky" />
-          </div>
-        </div>
-
-        {/* Card 3: Review Queue */}
-        <div 
+          <div className="mt-2 text-[12px] text-[var(--ag-text-secondary)]">{readyDocs} ready</div>
+        </button>
+        <button
+          type="button"
           onClick={() => onNavigate('review')}
-          className="sonoma-card p-4 cursor-pointer transition-all hover:border-[var(--ag-border-control)] flex flex-col"
-          style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
+          className="text-left px-6 py-5 cursor-pointer transition-colors hover:bg-[var(--ag-bg-control-subtle)] border-b sm:border-b-0 sm:border-r"
+          style={{ borderColor: 'var(--ag-border-default)' }}
         >
-          <div className="sonoma-overline text-[var(--ag-text-muted)] mb-2 flex items-center justify-between">
-            <span>Review Queue</span>
-            <span
-              className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md"
-              style={{
-                backgroundColor: reviewDocs > 0 ? 'var(--well-amber-bg)' : 'var(--well-sage-bg)',
-                color: reviewDocs > 0 ? 'var(--well-amber-fg)' : 'var(--well-sage-fg)',
-              }}
-            >
-              {reviewDocs > 0 ? `${reviewDocs} flagged` : 'Clear'}
-            </span>
+          <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--ag-text-muted)] mb-2">
+            Review
           </div>
-          <div className="sonoma-kpi text-[var(--text-primary)]">
+          <div
+            className="text-[28px] font-semibold tabular-nums leading-none tracking-tight"
+            style={{ color: reviewDocs > 0 ? 'var(--well-amber-fg)' : 'var(--ag-text-primary)' }}
+          >
             <CountUp to={reviewDocs} />
           </div>
-          <div className="sonoma-row-secondary text-[var(--text-secondary)] mt-1 text-[11px]">
-            {reviewDocs > 0 ? 'Flagged for verification' : 'All sources verified'}
+          <div className="mt-2 text-[12px] text-[var(--ag-text-secondary)]">
+            {reviewDocs > 0 ? 'needs attention' : 'clear'}
           </div>
-          <div className="mt-auto pt-3 flex justify-end">
-            <TelemetrySparkline points={reviewSpark} tone="amber" />
-          </div>
-        </div>
-
-        {/* Card 4: Governance Gate */}
-        <div 
+        </button>
+        <button
+          type="button"
           onClick={() => onNavigate('governance_layers')}
-          className="sonoma-card p-4 cursor-pointer transition-all hover:border-[var(--ag-border-control)] flex flex-col"
-          style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
+          className="text-left px-6 py-5 cursor-pointer transition-colors hover:bg-[var(--ag-bg-control-subtle)]"
         >
-          <div className="sonoma-overline text-[var(--ag-text-muted)] mb-2 flex items-center justify-between">
-            <span>Governance Pipeline</span>
-            <span
-              className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md"
-              style={{ backgroundColor: 'var(--well-lavender-bg)', color: 'var(--well-lavender-fg)' }}
-            >
-              Active
-            </span>
+          <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--ag-text-muted)] mb-2">
+            Governance
           </div>
-          <div className="sonoma-kpi text-[var(--lavender-deep)]">
+          <div className="text-[28px] font-semibold tabular-nums leading-none tracking-tight text-[var(--ag-text-primary)]">
             {layersCount}/9
           </div>
-          <NineTickMeter activeTicks={Math.min(9, layersCount)} />
-          <div className="sonoma-row-secondary text-[var(--text-secondary)] mt-1 text-[11px] truncate">
-            Fail-closed · Evidence Gated
-          </div>
-          <div className="mt-auto pt-2 flex justify-end">
-            <TelemetrySparkline points={govSpark} tone="lavender" />
-          </div>
-        </div>
+          <div className="mt-2 text-[12px] text-[var(--ag-text-secondary)]">layers active</div>
+        </button>
       </div>
 
-      {/* ── BENTO BOTTOM ROW — GOVERNANCE PIPELINE + LIVE INGESTION ─── */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-[14px]">
-        {/* Governance Pipeline (7 cols) */}
-        <div 
-          className="lg:col-span-7 sonoma-card p-4 relative overflow-hidden"
-          style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
-        >
-          {/* Highlight sweep on refresh */}
-          {sweepActive && (
-            <div 
-              className="absolute inset-0 pointer-events-none bg-gradient-to-r from-transparent via-[var(--lavender)]/15 to-transparent animate-pulse"
-              style={{ transition: 'opacity 900ms ease' }}
-            />
-          )}
-
-          {/* Header */}
-          <div className="flex items-center justify-between pb-3 border-b" style={{ borderColor: 'var(--border)' }}>
-            <div className="flex items-center gap-2">
-              <Layers className="w-4 h-4 text-[var(--well-sky-fg)]" />
-              <h3 className="sonoma-section text-[var(--text-primary)]">Governance Pipeline</h3>
-            </div>
-            <span 
-              className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded"
-              style={{
-                backgroundColor: 'var(--well-sage-bg)',
-                color: 'var(--well-sage-fg)',
-              }}
-            >
-              {layersCount}/9 OPERATIONAL
-            </span>
-          </div>
-
-          {/* Layers List in Execution Order: L7→L1→L5→L4→L6→L3→L2→L0 */}
-          <div className="divide-y divide-[var(--border)]">
-            {pipelineOrder.map((layerCode) => {
-              const meta = layerMeta[layerCode];
-              const apiLayer = layersData?.layers?.find(l => l.layer === layerCode);
-              const name = apiLayer?.name || meta.defaultName;
-              const question = apiLayer?.decides || meta.question;
-              const isL2 = layerCode === 'L2';
-
-              return (
-                <div key={layerCode} className="py-2.5">
-                  <div 
-                    onClick={() => isL2 && setIsL2Open(!isL2Open)}
-                    className={`flex items-center justify-between text-left ${isL2 ? 'cursor-pointer hover:bg-[var(--bg-muted)] p-1 rounded-lg transition-colors' : ''}`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0 pr-2">
-                      {/* Icon Well for layer */}
-                      <div 
-                        className="w-6 h-6 rounded-md flex items-center justify-center text-[10px] font-bold font-mono shrink-0 shadow-2xs"
-                        style={{ 
-                          backgroundColor: getToneBg(meta.tone),
-                          color: getToneFg(meta.tone),
-                        }}
-                      >
-                        {layerCode}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="sonoma-row-primary text-[var(--text-primary)] truncate">
-                            {name}
-                          </span>
-                          {/* Live count badges */}
-                          {layerCode === 'L4' && (
-                            <span className="text-[10px] font-mono font-medium px-1.5 py-0.2 rounded bg-[var(--bg-muted)] text-[var(--text-secondary)]">
-                              {apiLayer?.active_exceptions_count ?? 0} active exceptions
-                            </span>
-                          )}
-                          {layerCode === 'L3' && (
-                            <span className="text-[10px] font-mono font-medium px-1.5 py-0.2 rounded bg-[var(--bg-muted)] text-[var(--text-secondary)]">
-                              {apiLayer?.configured_rules_count ?? 0} configured rules
-                            </span>
-                          )}
-                        </div>
-                        <div className="sonoma-row-secondary text-[var(--text-secondary)] truncate text-[11px]">
-                          {question}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span 
-                        className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
-                        style={{
-                          backgroundColor: 'var(--well-sage-bg)',
-                          color: 'var(--well-sage-fg)',
-                        }}
-                      >
-                        Active
-                      </span>
-                      {isL2 && (
-                        <ChevronDown 
-                          className={`w-3.5 h-3.5 text-[var(--text-muted)] transition-transform duration-200 ${
-                            isL2Open ? 'rotate-180' : ''
-                          }`} 
-                        />
-                      )}
-                    </div>
-                  </div>
-
-                  {/* L2 Disclosure: 9-State Machine Precedence Chips */}
-                  {isL2 && isL2Open && (
-                    <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      exit={{ opacity: 0, height: 0 }}
-                      transition={{ duration: 0.2 }}
-                      className="mt-2.5 p-3 rounded-xl bg-[var(--bg-muted)] border border-[var(--border)] space-y-2"
-                    >
-                      <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                        <span>Deterministic Precedence Order</span>
-                        <span>Directive</span>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                        {statesPrecedence.map((item) => (
-                          <div 
-                            key={item.state} 
-                            className="p-1.5 rounded-md bg-[var(--bg-card)] border border-[var(--border)] flex items-center justify-between text-[11px]"
-                          >
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-mono text-[9px] text-[var(--text-muted)] w-3">{item.prec}</span>
-                              <span 
-                                className="w-2 h-2 rounded-full" 
-                                style={{ backgroundColor: item.color }} 
-                              />
-                              <span className="font-mono font-semibold text-[var(--text-primary)]">
-                                {item.state}
-                              </span>
-                            </div>
-                            <span className="font-mono text-[10px] text-[var(--text-secondary)]">
-                              {item.directive}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </motion.div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Live Ingestion Panel (5 cols) */}
-        <div 
-          className="lg:col-span-5 sonoma-card p-4 flex flex-col justify-between"
-          style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
-        >
-          <div>
-            <div className="flex items-center justify-between pb-3 border-b" style={{ borderColor: 'var(--border)' }}>
-              <div className="flex items-center gap-2">
-                <Cpu className="w-4 h-4 text-[var(--well-sky-fg)]" />
-                <h3 className="sonoma-section text-[var(--text-primary)]">Live Ingestion</h3>
-              </div>
-              <span className="text-[11px] font-mono text-[var(--text-muted)]">
-                {activeJobs} active
-              </span>
-            </div>
-
-            {/* Dashed Dropstrip */}
-            <div
-              onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
-              onDragLeave={() => setIsDragOver(false)}
-              onDrop={handleDrop}
-              onClick={() => onOpenUpload('files')}
-              className="mt-3.5 p-4 rounded-xl border border-dashed text-center cursor-pointer transition-all duration-150 select-none"
-              style={{
-                borderColor: isDragOver ? 'var(--lavender-deep)' : 'var(--border)',
-                backgroundColor: isDragOver ? 'var(--well-lavender-bg)' : 'var(--bg-muted)',
-                transform: isDragOver ? 'scale(1.01)' : 'scale(1)',
-              }}
-            >
-              <Upload className={`w-5 h-5 mx-auto mb-1.5 transition-colors ${isDragOver ? 'text-[var(--lavender-deep)]' : 'text-[var(--text-muted)]'}`} />
-              <div className="sonoma-row-primary text-[12px] text-[var(--text-primary)]">
-                Drop files to ingest · or browse
-              </div>
-              <div className="text-[10px] text-[var(--text-muted)] mt-0.5">
-                PDF, Word, Excel, Images, Scans (Auto OCR)
-              </div>
-            </div>
-
-            {/* ≤ 3 Active Jobs */}
-            <div className="mt-4 space-y-3">
-              {activeJobsList.length === 0 ? (
-                <div className="py-6 text-center text-xs text-[var(--text-muted)] space-y-1">
-                  <CheckCircle2 className="w-5 h-5 text-[var(--sage-deep)] mx-auto opacity-70" />
-                  <div className="font-semibold text-[var(--text-primary)]">Pipeline Idle</div>
-                  <div className="text-[11px]">All workers waiting for new documents</div>
-                </div>
-              ) : (
-                activeJobsList.slice(0, 3).map((job) => {
-                  const stage = job.current_stage || 'processing';
-                  const completedStages = Object.keys(job.stage_timings || {}).length;
-                  const percent = Math.min(100, Math.max(15, Math.round((completedStages / 6) * 100)));
-                  const filename = job.document_title || 'Document Task';
-                  return (
-                    <div 
-                      key={job.id} 
-                      className="p-3 rounded-xl border bg-[var(--bg-muted)] space-y-2"
-                      style={{ borderColor: 'var(--border)' }}
-                    >
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-[var(--text-primary)] truncate max-w-[180px]">
-                          {filename}
-                        </span>
-                        <span className="text-[var(--lavender-deep)] text-[11px] font-mono capitalize">
-                          {stage}
-                        </span>
-                      </div>
-
-                      {/* 4px Spring Progress Bar */}
-                      <div className="w-full h-1 bg-[var(--bg-card)] rounded-full overflow-hidden border border-black/5 dark:border-white/5">
-                        <motion.div 
-                          className="h-full rounded-full"
-                          style={{ backgroundColor: 'var(--lavender-deep)' }}
-                          initial={{ width: 0 }}
-                          animate={{ width: `${percent}%` }}
-                          transition={{ type: 'spring', stiffness: 200, damping: 25 }}
-                        />
-                      </div>
-
-                      <div className="flex items-center justify-between text-[10px] font-mono text-[var(--text-muted)]">
-                        <span>Stage {completedStages || 1}/6</span>
-                        <span>{percent}%</span>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-
-          <div className="pt-4 border-t mt-4" style={{ borderColor: 'var(--border)' }}>
-            <button
-              onClick={() => onNavigate('activity')}
-              className="text-xs font-semibold text-[var(--lavender-deep)] hover:underline flex items-center justify-between w-full cursor-pointer"
-            >
-              <span>Open Ingestion Activity</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* ── RECENT DOCUMENTS — denser table toward Dashboard 28:3 ───────── */}
-      <div 
-        className="sonoma-card p-4 space-y-3"
-        style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+      {/* ── PRIMARY CONTENT: Recent Documents (first viewport) ───────── */}
+      <section
+        className="sonoma-card p-6 space-y-4"
+        style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
       >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--border)' }}>
-          <div className="flex items-center gap-2">
-            <FileText className="w-4 h-4 text-[var(--well-sky-fg)]" />
-            <h3 className="sonoma-section text-[var(--text-primary)]">Recent Documents</h3>
-            <span className="text-[11px] font-mono text-[var(--text-muted)] tabular-nums">
-              {documents.length} docs
-            </span>
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-[15px] font-semibold text-[var(--ag-text-primary)] tracking-tight">
+              Recent Documents
+            </h2>
+            <p className="text-[12px] text-[var(--ag-text-muted)] mt-0.5">
+              {documents.length} in this workspace
+            </p>
           </div>
           <button
+            type="button"
             onClick={() => onNavigate('documents')}
-            className="text-xs font-semibold text-[var(--lavender-deep)] hover:underline flex items-center gap-1 cursor-pointer"
+            className="text-[13px] font-medium text-[var(--ag-text-secondary)] hover:text-[var(--ag-text-primary)] inline-flex items-center gap-1 cursor-pointer"
           >
-            <span>View All</span>
+            View all
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
         {documents.length === 0 ? (
-          <div className="py-8 text-center text-xs text-[var(--text-muted)]">
-            No documents in this workspace yet. Drop or upload a document to begin.
+          <div className="py-12 text-center space-y-3">
+            <p className="text-[13px] text-[var(--ag-text-muted)]">
+              No documents yet. Upload to start governing knowledge.
+            </p>
+            <button
+              type="button"
+              onClick={() => onOpenUpload('files')}
+              className="ag-control-btn h-9 px-4 text-[13px] font-medium inline-flex items-center gap-2 cursor-pointer"
+              style={{ color: 'var(--ag-text-primary)' }}
+            >
+              <Upload className="w-3.5 h-3.5" />
+              Upload Document
+            </button>
           </div>
         ) : (
-          <div className="overflow-x-auto -mx-1">
-            <table className="w-full min-w-[640px] text-left border-collapse">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="text-[10px] uppercase tracking-wide text-[var(--text-muted)] font-semibold">
-                  <th className="pb-2 pr-3 font-semibold">Document</th>
-                  <th className="pb-2 pr-3 font-semibold">Type</th>
-                  <th className="pb-2 pr-3 font-semibold">Authority</th>
-                  <th className="pb-2 pr-3 font-semibold">Status</th>
-                  <th className="pb-2 pr-3 font-semibold text-right">Chunks</th>
-                  <th className="pb-2 font-semibold text-right">Updated</th>
+                <tr className="text-[11px] text-[var(--ag-text-muted)]">
+                  <th className="pb-3 pr-4 font-medium">Document</th>
+                  <th className="pb-3 pr-4 font-medium hidden sm:table-cell">Status</th>
+                  <th className="pb-3 font-medium text-right">Updated</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--border)]">
-                {documents.slice(0, 6).map((doc) => {
-                  const tile = getDocTypeTile(doc);
-                  const rankBadge = getRankBadgeStyle(doc.authority_level || 3);
+              <tbody className="divide-y" style={{ borderColor: 'var(--ag-border-subtle)' }}>
+                {documents.slice(0, 5).map((doc) => {
                   const isReady = doc.status === 'ready';
                   const needsReview = doc.status === 'needs_review' || doc.status === 'quarantine';
-                  const chunks = (doc as any).chunk_count ?? (doc as any).chunks_count ?? doc.page_count ?? '—';
-
                   return (
                     <tr
                       key={doc.id}
                       onClick={() => onNavigate('documents')}
-                      className="hover:bg-[var(--hover)] cursor-pointer transition-colors"
+                      className="cursor-pointer transition-colors hover:bg-[var(--ag-bg-control-subtle)]"
                     >
-                      <td className="py-2.5 pr-3 max-w-[240px]">
-                        <div className="sonoma-row-primary text-[var(--text-primary)] truncate text-[13px]">
+                      <td className="py-3.5 pr-4 max-w-[280px]">
+                        <div className="text-[13px] font-medium text-[var(--ag-text-primary)] truncate">
                           {doc.title || doc.original_filename}
                         </div>
+                        <div className="text-[11px] text-[var(--ag-text-muted)] mt-0.5 sm:hidden">
+                          {isReady ? 'Ready' : needsReview ? 'Needs review' : doc.status}
+                        </div>
                       </td>
-                      <td className="py-2.5 pr-3">
+                      <td className="py-3.5 pr-4 hidden sm:table-cell">
                         <span
-                          className="inline-flex px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wide"
-                          style={{
-                            backgroundColor: getToneBg(tile.tone),
-                            color: getToneFg(tile.tone),
-                          }}
-                        >
-                          {tile.label}
-                        </span>
-                      </td>
-                      <td className="py-2.5 pr-3">
-                        <span
-                          className="inline-flex px-1.5 py-0.5 rounded text-[10px] font-semibold"
-                          style={{ backgroundColor: rankBadge.bg, color: rankBadge.text }}
-                        >
-                          Rank {doc.authority_level || 3}
-                        </span>
-                      </td>
-                      <td className="py-2.5 pr-3">
-                        <span
-                          className="inline-flex items-center gap-1 text-[11px] capitalize"
+                          className="text-[12px]"
                           style={{
                             color: isReady
                               ? 'var(--sage-deep)'
                               : needsReview
                                 ? 'var(--well-amber-fg)'
-                                : 'var(--text-secondary)',
+                                : 'var(--ag-text-secondary)',
                           }}
                         >
-                          <span
-                            className="w-1.5 h-1.5 rounded-full"
-                            style={{
-                              backgroundColor: isReady
-                                ? 'var(--sage-deep)'
-                                : needsReview
-                                  ? 'var(--well-amber-fg)'
-                                  : 'var(--well-muted-fg)',
-                            }}
-                          />
-                          {isReady ? 'Ready' : needsReview ? 'Needs Review' : doc.status}
+                          {isReady ? 'Ready' : needsReview ? 'Needs review' : doc.status}
                         </span>
                       </td>
-                      <td className="py-2.5 pr-3 text-right text-[11px] font-mono text-[var(--text-muted)] tabular-nums">
-                        {chunks}
-                      </td>
-                      <td className="py-2.5 text-right text-[11px] font-mono text-[var(--text-muted)] tabular-nums">
+                      <td className="py-3.5 text-right text-[12px] text-[var(--ag-text-muted)] tabular-nums whitespace-nowrap">
                         {getRelativeTime(doc.updated_at || doc.created_at)}
                       </td>
                     </tr>
@@ -886,236 +524,163 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             </table>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* ── GRID HEALTH (radius 24px, padding 20-22px) ───────────────── */}
-      <div 
-        className="sonoma-card p-4 space-y-4"
-        style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
-      >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b" style={{ borderColor: 'var(--border)' }}>
-          <div className="flex items-center gap-2.5">
-            <div 
-              className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-              style={{
-                backgroundColor: 'var(--well-lavender-bg)',
-                color: 'var(--well-lavender-fg)',
-              }}
-            >
-              <Network className="w-4 h-4 stroke-[2]" />
-            </div>
+      {/* ── BELOW THE FOLD: compact governance + ingestion ─────────────── */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-2">
+        <section
+          className="sonoma-card p-6 space-y-4"
+          style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
+        >
+          <div className="flex items-center justify-between gap-3">
             <div>
-              <h3 className="sonoma-section text-[var(--text-primary)]">
-                Knowledge Grid & RAPTOR Health
-              </h3>
-              <p className="sonoma-row-secondary text-[var(--text-secondary)] text-[12px]">
-                Deterministic knowledge graph, canonical deduplication, and community hierarchy.
+              <h2 className="text-[15px] font-semibold text-[var(--ag-text-primary)]">
+                Governance Pipeline
+              </h2>
+              <p className="text-[12px] text-[var(--ag-text-muted)] mt-0.5">
+                {layersCount}/9 layers operational
               </p>
             </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('governance_layers')}
+              className="text-[13px] font-medium text-[var(--ag-text-secondary)] hover:text-[var(--ag-text-primary)] inline-flex items-center gap-1 cursor-pointer"
+            >
+              Open
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <ul className="space-y-0">
+            {pipelineOrder.slice(0, 4).map((layerCode) => {
+              const meta = layerMeta[layerCode];
+              const apiLayer = layersData?.layers?.find((l) => l.layer === layerCode);
+              const name = apiLayer?.name || meta.defaultName;
+              return (
+                <li
+                  key={layerCode}
+                  className="flex items-center justify-between gap-3 py-2.5 border-t first:border-t-0"
+                  style={{ borderColor: 'var(--ag-border-subtle)' }}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className="text-[10px] font-mono font-semibold w-7 shrink-0"
+                      style={{ color: getToneFg(meta.tone) }}
+                    >
+                      {layerCode}
+                    </span>
+                    <span className="text-[13px] text-[var(--ag-text-primary)] truncate">
+                      {name}
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-[var(--sage-deep)] shrink-0">Active</span>
+                </li>
+              );
+            })}
+          </ul>
+          {pipelineOrder.length > 4 && (
+            <button
+              type="button"
+              onClick={() => onNavigate('governance_layers')}
+              className="text-[12px] text-[var(--ag-text-muted)] hover:text-[var(--ag-text-primary)] cursor-pointer"
+            >
+              +{pipelineOrder.length - 4} more layers
+            </button>
+          )}
+        </section>
+
+        <section
+          className="sonoma-card p-6 flex flex-col"
+          style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
+        >
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 className="text-[15px] font-semibold text-[var(--ag-text-primary)]">
+                Ingestion
+              </h2>
+              <p className="text-[12px] text-[var(--ag-text-muted)] mt-0.5">
+                {activeJobs > 0 ? `${activeJobs} active job${activeJobs === 1 ? '' : 's'}` : 'Pipeline idle'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('activity')}
+              className="text-[13px] font-medium text-[var(--ag-text-secondary)] hover:text-[var(--ag-text-primary)] inline-flex items-center gap-1 cursor-pointer"
+            >
+              Activity
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
           </div>
 
-          <button
-            onClick={() => onNavigate('knowledge_grid')}
-            className="sonoma-card px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-muted)] flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragOver(true);
+            }}
+            onDragLeave={() => setIsDragOver(false)}
+            onDrop={handleDrop}
+            onClick={() => onOpenUpload('files')}
+            className="flex-1 min-h-[140px] rounded-[var(--ag-radius-lg)] border border-dashed flex flex-col items-center justify-center text-center px-4 cursor-pointer transition-colors"
+            style={{
+              borderColor: isDragOver ? 'var(--lavender-deep)' : 'var(--ag-border-control)',
+              backgroundColor: isDragOver ? 'var(--well-lavender-bg)' : 'var(--ag-bg-control-subtle)',
+            }}
           >
-            <span>Open Knowledge Grid Visualizer</span>
-            <ArrowUpRight className="w-3.5 h-3.5 text-[var(--lavender-deep)]" />
-          </button>
-        </div>
-
-        {/* 4 Metric Columns */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="p-3 rounded-xl border bg-[var(--bg-muted)]" style={{ borderColor: 'var(--border)' }}>
-            <span className="sonoma-overline text-[var(--text-muted)] block mb-1">
-              Canonical Entities
-            </span>
-            <div className="text-base font-bold text-[var(--text-primary)] tabular-nums">
-              {entitiesCount} Resolved
-            </div>
-          </div>
-
-          <div className="p-3 rounded-xl border bg-[var(--bg-muted)]" style={{ borderColor: 'var(--border)' }}>
-            <span className="sonoma-overline text-[var(--text-muted)] block mb-1">
-              RAPTOR Communities
-            </span>
-            <div className="text-base font-bold text-[var(--sage-deep)] tabular-nums">
-              {communitiesCount} Bound (≤800t)
-            </div>
-          </div>
-
-          <div className="p-3 rounded-xl border bg-[var(--bg-muted)]" style={{ borderColor: 'var(--border)' }}>
-            <span className="sonoma-overline text-[var(--text-muted)] block mb-1">
-              Contradictions
-            </span>
-            <div className="text-base font-bold text-[var(--well-amber-fg)] tabular-nums">
-              {(edgeTypes.CONFLICTS_WITH || 0) + conflictsCount} Monitored
-            </div>
-          </div>
-
-          <div className="p-3 rounded-xl border bg-[var(--bg-muted)]" style={{ borderColor: 'var(--border)' }}>
-            <span className="sonoma-overline text-[var(--text-muted)] block mb-1">
-              Engine
-            </span>
-            <div className="text-xs font-mono font-bold text-[var(--text-primary)] mt-1 truncate">
-              Kùzu/SQLite ⇄ Neo4j/pgvector
-            </div>
-          </div>
-        </div>
-
-        {/* 6px Edge Distribution Bar (alternating sage & lavender accents) */}
-        <div className="space-y-2 pt-1">
-          <div className="flex items-center justify-between text-[11px] font-mono text-[var(--text-muted)]">
-            <span>Edge Distribution</span>
-            <span>{totalEdges} Total Relations</span>
-          </div>
-
-          <div className="h-1.5 w-full bg-[var(--bg-muted)] rounded-full overflow-hidden flex">
-            <div 
-              style={{ 
-                width: `${((edgeTypes.GOVERNED_BY || 18) / totalEdges) * 100}%`,
-                backgroundColor: 'var(--well-muted-fg)'
-              }} 
-              className="h-full" 
-              title="GOVERNED_BY"
+            <Upload
+              className="w-5 h-5 mb-2"
+              style={{ color: isDragOver ? 'var(--lavender-deep)' : 'var(--ag-text-muted)' }}
             />
-            <div 
-              style={{ 
-                width: `${((edgeTypes.CONFLICTS_WITH || 4) / totalEdges) * 100}%`,
-                backgroundColor: 'var(--red)'
-              }} 
-              className="h-full" 
-              title="CONFLICTS_WITH"
-            />
-            <div 
-              style={{ 
-                width: `${((edgeTypes.SUPERSEDES || 6) / totalEdges) * 100}%`,
-                backgroundColor: 'var(--well-amber-fg)'
-              }} 
-              className="h-full" 
-              title="SUPERSEDES"
-            />
-            <div 
-              style={{ 
-                width: `${((edgeTypes.APPLIES_TO || 24) / totalEdges) * 100}%`,
-                backgroundColor: 'var(--lavender-deep)'
-              }} 
-              className="h-full" 
-              title="APPLIES_TO"
-            />
-            <div 
-              style={{ 
-                width: `${((edgeTypes.REQUIRES || 12) / totalEdges) * 100}%`,
-                backgroundColor: 'var(--sage-deep)'
-              }} 
-              className="h-full" 
-              title="REQUIRES"
-            />
+            <div className="text-[13px] font-medium text-[var(--ag-text-primary)]">
+              Drop files to ingest
+            </div>
+            <div className="text-[12px] text-[var(--ag-text-muted)] mt-1">or browse</div>
           </div>
 
-          {/* 11px Mono Legend */}
-          <div className="flex flex-wrap items-center gap-4 text-[11px] font-mono text-[var(--text-secondary)] pt-1">
-            <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--well-muted-fg)' }} />
-              <span>GOVERNED_BY ({edgeTypes.GOVERNED_BY || 18})</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--red)' }} />
-              <span>CONFLICTS_WITH ({edgeTypes.CONFLICTS_WITH || 4})</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--well-amber-fg)' }} />
-              <span>SUPERSEDES ({edgeTypes.SUPERSEDES || 6})</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--lavender-deep)' }} />
-              <span>APPLIES_TO ({edgeTypes.APPLIES_TO || 24})</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--sage-deep)' }} />
-              <span>REQUIRES ({edgeTypes.REQUIRES || 12})</span>
-            </div>
-          </div>
-        </div>
+          {activeJobsList.length > 0 && (
+            <ul className="mt-4 space-y-2">
+              {activeJobsList.slice(0, 2).map((job) => {
+                const completedStages = Object.keys(job.stage_timings || {}).length;
+                const percent = Math.min(100, Math.max(15, Math.round((completedStages / 6) * 100)));
+                return (
+                  <li key={job.id} className="space-y-1.5">
+                    <div className="flex justify-between gap-2 text-[12px]">
+                      <span className="truncate text-[var(--ag-text-primary)]">
+                        {job.document_title || 'Document'}
+                      </span>
+                      <span className="tabular-nums text-[var(--ag-text-muted)] shrink-0">
+                        {percent}%
+                      </span>
+                    </div>
+                    <div className="h-1 rounded-full bg-[var(--ag-bg-control)] overflow-hidden">
+                      <div
+                        className="h-full rounded-full"
+                        style={{ width: `${percent}%`, backgroundColor: 'var(--lavender-deep)' }}
+                      />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
       </div>
 
-      {/* ── VITALS STRIP (radius 24px, padding 20-22px) ─────────────────── */}
-      <div 
-        className="sonoma-card p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs font-mono"
-        style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+      {/* Tertiary: Knowledge Grid deep link only */}
+      <button
+        type="button"
+        onClick={() => onNavigate('knowledge_grid')}
+        className="sonoma-card w-full p-5 flex items-center justify-between gap-4 text-left cursor-pointer transition-colors hover:bg-[var(--ag-bg-control-subtle)]"
+        style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
       >
-        {/* Readiness Probe Dots */}
-        <div className="flex items-center gap-4">
-          <span className="sonoma-overline text-[var(--text-muted)]">Service Vitals:</span>
-          <div className="flex items-center gap-1.5 text-[var(--text-primary)]">
-            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--sage-deep)' }} />
-            <span>PostgreSQL</span>
+        <div className="min-w-0">
+          <div className="text-[15px] font-semibold text-[var(--ag-text-primary)]">
+            Knowledge Grid
           </div>
-          <div className="flex items-center gap-1.5 text-[var(--text-primary)]">
-            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--sage-deep)' }} />
-            <span>Qdrant</span>
-          </div>
-          <div className="flex items-center gap-1.5 text-[var(--text-primary)]" title={telemetry?.embedding_health?.degradation_reason || 'Embedding Service'}>
-            <span
-              className="w-2 h-2 rounded-full"
-              style={{
-                backgroundColor:
-                  telemetry?.embedding_health && telemetry.embedding_health.is_healthy === false
-                    ? '#dc2626'
-                    : 'var(--sage-deep)',
-              }}
-            />
-            <span>
-              Embeddings{telemetry?.embedding_health?.status && telemetry.embedding_health.is_healthy === false ? ` (${telemetry.embedding_health.status})` : ''}
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5 text-[var(--text-primary)]">
-            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--sage-deep)' }} />
-            <span>Tesseract</span>
+          <div className="text-[12px] text-[var(--ag-text-muted)] mt-0.5 truncate">
+            {entitiesCount} entities · {communitiesCount} communities · {totalEdges} relations
           </div>
         </div>
-
-        {/* Telemetry & Sparkline */}
-        <div className="flex items-center gap-4">
-          <div className="text-[var(--text-secondary)]">
-            <span>Latency: </span>
-            <strong className="text-[var(--text-primary)]">p95 {telemetry?.latency_percentiles_ms?.p95 || 47.2}ms</strong>
-            <span className="text-[var(--text-muted)]"> · </span>
-            <strong className="text-[var(--text-primary)]">p99 {telemetry?.latency_percentiles_ms?.p99 || 49.4}ms</strong>
-          </div>
-          <TelemetrySparkline points={sparklineData} />
-        </div>
-
-        {/* Verdict Distribution Pills (Sage + Lavender) */}
-        <div className="flex items-center gap-1.5">
-          <span 
-            className="px-2 py-0.5 rounded text-[10px]"
-            style={{
-              backgroundColor: 'var(--well-sage-bg)',
-              color: 'var(--well-sage-fg)',
-            }}
-          >
-            {telemetry?.state_distribution?.supported || 149} supported
-          </span>
-          <span 
-            className="px-2 py-0.5 rounded text-[10px]"
-            style={{
-              backgroundColor: 'var(--well-lavender-bg)',
-              color: 'var(--well-lavender-fg)',
-            }}
-          >
-            {telemetry?.state_distribution?.qualified || 214} qualified
-          </span>
-          <span 
-            className="px-2 py-0.5 rounded text-[10px]"
-            style={{
-              backgroundColor: 'var(--well-amber-bg)',
-              color: 'var(--well-amber-fg)',
-            }}
-          >
-            {(telemetry?.state_distribution?.conflicting || 2) + (telemetry?.state_distribution?.insufficient || 18)} review
-          </span>
-        </div>
-      </div>
+        <ArrowUpRight className="w-4 h-4 text-[var(--ag-text-muted)] shrink-0" />
+      </button>
     </div>
   );
 };

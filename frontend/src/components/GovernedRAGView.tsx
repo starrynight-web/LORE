@@ -92,7 +92,7 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
   const [activeConversation, setActiveConversation] = useState<ConversationDetail | null>(null);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [historySearch, setHistorySearch] = useState('');
-  const [isHistoryOpen, setIsHistoryOpen] = useState(true);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isMobileHistoryOpen, setIsMobileHistoryOpen] = useState(false);
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editingTitleText, setEditingTitleText] = useState('');
@@ -614,55 +614,58 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
   };
 
   return (
-    <div className="space-y-3 max-w-[1400px] mx-auto">
-      {/* Top Header Bar — Antigravity Dashboard 28:461 */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
+    <div className="space-y-8 max-w-4xl mx-auto pb-6">
+      {/* Header — one primary action; secondary meta under title */}
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-5">
+        <div className="space-y-1.5 min-w-0">
           <h2 className="sonoma-title text-[var(--ag-text-primary)]">
-            {t('rag.title', 'Governed Search, Review & Audit')}
+            {t('rag.title', 'Governed Search')}
           </h2>
-          <p className="text-[13px] text-[var(--ag-text-muted)] mt-1 leading-relaxed max-w-2xl">
-            Fail-closed lore.result/2 answers with 7-rank authority citations and ZK attestation proofs.
+          <p className="text-[13px] text-[var(--ag-text-muted)]">
+            Fail-closed answers with authority citations · lore.result/2
           </p>
         </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          <button
-            onClick={() => setIsMobileHistoryOpen(true)}
-            className="sm:hidden ag-control-btn h-8 px-3 text-[12px] font-medium flex items-center gap-1.5 text-[var(--ag-text-primary)]"
-          >
-            <Clock className="w-3.5 h-3.5" />
-            <span>History ({conversations.length})</span>
-          </button>
-
-          <span
-            className="h-8 px-2.5 rounded-[var(--ag-radius-md)] text-[12px] font-mono flex items-center border"
-            style={{
-              backgroundColor: 'var(--ag-bg-code)',
-              borderColor: 'var(--ag-border-subtle)',
-              color: 'var(--ag-text-code)',
-            }}
-          >
-            lore.result/2
-          </span>
-
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            className="ag-control-btn h-8 px-3 text-[12px] font-medium hidden sm:inline-flex items-center gap-1.5 text-[var(--ag-text-primary)]"
+            onClick={() => setIsMobileHistoryOpen(true)}
+            className="sm:hidden ag-control-btn h-9 px-3 text-[13px] font-medium inline-flex items-center gap-1.5 text-[var(--ag-text-primary)]"
           >
-            Verify ZK Proof
+            <Clock className="w-3.5 h-3.5" />
+            History
           </button>
-
+          <button
+            type="button"
+            onClick={() => setIsHistoryOpen((v) => !v)}
+            className="hidden sm:inline-flex ag-control-btn h-9 px-3 text-[13px] font-medium items-center gap-1.5 text-[var(--ag-text-primary)]"
+          >
+            {isHistoryOpen ? <PanelLeftClose className="w-3.5 h-3.5" /> : <PanelLeftOpen className="w-3.5 h-3.5" />}
+            History
+          </button>
           <button
             type="button"
             onClick={handleNewConversation}
-            className="ag-cta-primary h-8 px-3.5 text-[13px] font-medium inline-flex items-center gap-1.5 cursor-pointer active:scale-95 transition"
+            className="ag-cta-primary h-9 px-4 text-[13px] font-medium inline-flex items-center gap-1.5 cursor-pointer active:scale-[0.99]"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>New Query</span>
+            New Query
           </button>
         </div>
-      </div>
+      </header>
+
+      {reviewCount > 0 && onNavigate && (
+        <button
+          type="button"
+          onClick={() => onNavigate('review')}
+          className="w-full sonoma-card px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[var(--ag-bg-control-subtle)]"
+          style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
+        >
+          <span className="text-[13px] text-[var(--ag-text-primary)]">
+            <span className="font-medium">{reviewCount}</span> items in Review Queue
+          </span>
+          <span className="text-[12px] text-[var(--ag-text-muted)]">Open →</span>
+        </button>
+      )}
 
       {/* Main Grid: History | Chat | Review/Audit density rail */}
       <div className="flex items-start gap-3">
@@ -706,16 +709,9 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
 
         {/* Main Conversation Stream & Input Area */}
         <div className="flex-1 min-w-0 space-y-4">
-          {/* Active Conversation Top Banner */}
-          <div 
-            className="p-3.5 rounded-2xl border shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all"
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-color)',
-            }}
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <MessageSquare className="w-4 h-4 text-[var(--brand-accent)] shrink-0" />
+          {/* Conversation title row — minimal chrome */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 min-h-[36px]">
+            <div className="flex items-center gap-2 min-w-0">
               {activeConversation ? (
                 isEditingTitle ? (
                   <div className="flex items-center gap-1.5">
@@ -728,20 +724,19 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
                         if (e.key === 'Enter') handleSaveActiveTitle();
                         if (e.key === 'Escape') setIsEditingTitle(false);
                       }}
-                      className="px-2.5 py-1 rounded-lg border text-xs sm:text-sm font-bold bg-[var(--bg-surface-soft)] text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-accent)]"
-                      style={{ borderColor: 'var(--border-color)' }}
+                      className="px-2.5 py-1 rounded-[var(--ag-radius-md)] border text-[13px] font-medium bg-[var(--ag-bg-surface)] text-[var(--ag-text-primary)] focus:outline-none"
+                      style={{ borderColor: 'var(--ag-border-default)' }}
                     />
                     <button
                       onClick={handleSaveActiveTitle}
-                      className="p-1.5 rounded-lg bg-[var(--brand-accent)] text-[var(--cta-text)]"
+                      className="p-1.5 rounded-[var(--ag-radius-md)] bg-[var(--ag-bg-cta-primary)] text-[var(--ag-text-on-cta)]"
                       title="Save"
                     >
                       <Check className="w-3.5 h-3.5" />
                     </button>
                     <button
                       onClick={() => setIsEditingTitle(false)}
-                      className="p-1.5 rounded-lg border bg-[var(--bg-surface-soft)] text-[var(--text-muted)]"
-                      style={{ borderColor: 'var(--border-color)' }}
+                      className="p-1.5 rounded-[var(--ag-radius-md)] text-[var(--ag-text-muted)]"
                       title="Cancel"
                     >
                       <X className="w-3.5 h-3.5" />
@@ -749,7 +744,7 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
                   </div>
                 ) : (
                   <div className="flex items-center gap-2 truncate">
-                    <span className="font-extrabold text-sm sm:text-base text-[var(--text-primary)] truncate">
+                    <span className="text-[14px] font-semibold text-[var(--ag-text-primary)] truncate">
                       {activeConversation.title}
                     </span>
                     <button
@@ -757,7 +752,7 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
                         setEditingTitleText(activeConversation.title);
                         setIsEditingTitle(true);
                       }}
-                      className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] transition"
+                      className="p-1 rounded text-[var(--ag-text-muted)] hover:text-[var(--ag-text-primary)] transition"
                       title="Rename conversation"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
@@ -765,14 +760,9 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
                   </div>
                 )
               ) : (
-                <div className="flex items-center gap-2">
-                  <span className="font-extrabold text-sm sm:text-base text-[var(--text-primary)]">
-                    New Governed Inquiry
-                  </span>
-                  <span className="text-[11px] font-mono text-[var(--text-muted)] hidden sm:inline">
-                    (Auto-persists with citations)
-                  </span>
-                </div>
+                <span className="text-[14px] font-medium text-[var(--ag-text-muted)]">
+                  New inquiry
+                </span>
               )}
             </div>
 
@@ -908,109 +898,54 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
             </div>
           )}
 
-          {/* Document Context Scope Selector */}
-          <div 
-            className="rounded-2xl p-3.5 sm:p-4 border shadow-xs space-y-3 transition-all duration-200"
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-color)',
-            }}
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2">
-                <Filter className="w-4 h-4 text-[var(--brand-accent)]" />
-                <span className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider">
-                  {language === 'bn' ? 'নথির প্রাসঙ্গিক পরিধি (Context Scope)' : 'Document Context Scope'}
-                </span>
-              </div>
-
-              <span 
-                className="text-[11px] font-semibold px-2.5 py-1 rounded-full border flex items-center gap-1.5"
-                style={{
-                  backgroundColor: selectedDocId !== 'all' ? 'var(--accent-light)' : 'var(--bg-surface-soft)',
-                  borderColor: 'var(--border-color)',
-                  color: selectedDocId !== 'all' ? 'var(--brand-accent)' : 'var(--text-secondary)',
-                }}
-              >
-                <ShieldCheck className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
-                <span>
-                  {selectedDocId !== 'all' 
-                    ? (language === 'bn' ? 'শুধুমাত্র এই পিডিএফ-এর ভিত্তিতে উত্তর দেবে • জিরো হ্যালুসিনেশন' : `Strictly Scoped to PDF: ${selectedDocObj?.title || 'Selected Document'} • Zero Hallucination`)
-                    : (language === 'bn' ? 'হাইব্রিড সার্চ ও রি-র‍্যাঙ্কিং (সমস্ত জ্ঞানভাণ্ডার)' : 'Hybrid Search & Reranking across Entire Knowledge Base')}
-                </span>
-              </span>
-            </div>
-
-            <div className="flex flex-col sm:flex-row items-center gap-2.5">
-              <div className="relative w-full">
-                <select
-                  value={selectedDocId}
-                  onChange={(e) => setSelectedDocId(e.target.value)}
-                  className="w-full border rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold focus:outline-none cursor-pointer"
-                  style={{
-                    backgroundColor: 'var(--input-bg)',
-                    borderColor: 'var(--input-border)',
-                    color: 'var(--text-primary)',
-                  }}
-                >
-                  <option value="all">
-                    🌐 {language === 'bn' ? `সকল জ্ঞানের উৎস (${documents?.length || 0}টি নথি)` : `All Knowledge Sources (${documents?.length || 0} documents)`}
-                  </option>
-                  {documents && documents.map((doc: any) => (
-                    <option key={doc.id} value={doc.id}>
-                      📄 [PDF] {doc.title} ({doc.page_count || 1} pg • Auth Rank {doc.authority_level || 3} • Status: {doc.status})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {selectedDocId !== 'all' && (
-                <button
-                  onClick={() => setSelectedDocId('all')}
-                  className="px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer flex-shrink-0 active:scale-95 whitespace-nowrap"
-                  style={{
-                    backgroundColor: 'var(--bg-surface-soft)',
-                    borderColor: 'var(--border-color)',
-                    color: 'var(--text-secondary)',
-                  }}
-                >
-                  {language === 'bn' ? 'সকল নথিতে রিসেট' : 'Reset to All Docs'}
-                </button>
-              )}
-            </div>
+          {/* Scope — single quiet control, not a competing card */}
+          <div className="flex items-center gap-2">
+            <label className="text-[12px] text-[var(--ag-text-muted)] shrink-0" htmlFor="rag-scope">
+              Scope
+            </label>
+            <select
+              id="rag-scope"
+              value={selectedDocId}
+              onChange={(e) => setSelectedDocId(e.target.value)}
+              className="flex-1 min-w-0 h-9 border rounded-[var(--ag-radius-md)] px-3 text-[13px] focus:outline-none cursor-pointer"
+              style={{
+                backgroundColor: 'var(--ag-bg-surface)',
+                borderColor: 'var(--ag-border-default)',
+                color: 'var(--ag-text-primary)',
+              }}
+            >
+              <option value="all">
+                All sources ({documents?.length || 0})
+              </option>
+              {documents && documents.map((doc: any) => (
+                <option key={doc.id} value={doc.id}>
+                  {doc.title || doc.original_filename}
+                </option>
+              ))}
+            </select>
           </div>
 
           {/* Chat Messages Stream or Welcome Hero */}
           <div className="min-h-[280px] space-y-4">
             {(!activeConversation || activeConversation.messages.length === 0) ? (
               /* Welcome Hero State when starting a fresh inquiry */
-              <div 
-                className="p-6 sm:p-8 rounded-2xl border text-center space-y-6 shadow-xs"
+              <div
+                className="sonoma-card p-8 sm:p-10 space-y-8"
                 style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-color)',
+                  backgroundColor: 'var(--ag-bg-surface)',
+                  borderColor: 'var(--ag-border-default)',
                 }}
               >
-                <div 
-                  className="w-12 h-12 rounded-2xl border flex items-center justify-center mx-auto shadow-xs"
-                  style={{
-                    backgroundColor: 'var(--accent-light)',
-                    borderColor: 'var(--border-color)',
-                  }}
-                >
-                  <ShieldCheck className="w-6 h-6 text-[var(--brand-accent)]" />
-                </div>
-                <div className="space-y-1.5 max-w-lg mx-auto">
-                  <h3 className="font-extrabold text-base sm:text-lg text-[var(--text-primary)]">
-                    Ask Governed Questions with Proof
+                <div className="space-y-2 max-w-lg">
+                  <h3 className="text-[15px] font-semibold text-[var(--ag-text-primary)]">
+                    Ask a governed question
                   </h3>
-                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-                    Submit any compliance question, policy inquiry, or legal deed verification. LORE arbitrates contradictory sources, verifies authority dominance, and provides immutable citations.
+                  <p className="text-[13px] text-[var(--ag-text-muted)] leading-relaxed">
+                    Answers cite authority-ranked sources and run through the governance pipeline.
                   </p>
                 </div>
 
-                {/* Integrated Query Box right in the center */}
-                <div className="max-w-2xl mx-auto text-left">
+                <div className="text-left">
                   {renderQueryInput(false)}
                 </div>
 
@@ -1059,30 +994,25 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
                   </div>
                 )}
 
-                {/* Suggested Queries */}
-                <div className="pt-1 max-w-2xl mx-auto space-y-2.5">
-                  <div className="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider">
-                    {t('rag.sample_questions', 'Recommended Inquiries')}
-                  </div>
-                  <div className="flex flex-wrap items-center justify-center gap-2">
-                    {sampleQueries.map((sq, idx) => (
-                      <button
-                        key={idx}
-                        onClick={() => {
-                          setQuery(sq);
-                          handleExecute(sq);
-                        }}
-                        className="text-xs px-3 py-1.5 rounded-xl border transition cursor-pointer active:scale-95 text-left hover:border-[var(--brand-accent)] hover:text-[var(--text-primary)]"
-                        style={{
-                          backgroundColor: 'var(--bg-surface-soft)',
-                          borderColor: 'var(--border-color)',
-                          color: 'var(--text-secondary)',
-                        }}
-                      >
-                        {sq}
-                      </button>
+                {/* Three quiet starters — not a pill cloud */}
+                <div className="space-y-2 pt-2">
+                  <div className="text-[12px] text-[var(--ag-text-muted)]">Try asking</div>
+                  <ul className="space-y-1">
+                    {sampleQueries.slice(0, 3).map((sq, idx) => (
+                      <li key={idx}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setQuery(sq);
+                            handleExecute(sq);
+                          }}
+                          className="w-full text-left text-[13px] px-3 py-2.5 rounded-[var(--ag-radius-md)] text-[var(--ag-text-secondary)] hover:text-[var(--ag-text-primary)] hover:bg-[var(--ag-bg-control-subtle)] cursor-pointer transition-colors"
+                        >
+                          {sq}
+                        </button>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 </div>
               </div>
             ) : (
@@ -1153,145 +1083,6 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
           </div>
         </div>
 
-        {/* Right density rail — Review + Audit snapshots (Dashboard 28:461); leaves remain deep links */}
-        <aside className="hidden xl:flex w-[280px] shrink-0 flex-col gap-3 sticky top-2">
-          <div
-            className="sonoma-card p-3.5 space-y-2.5"
-            style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5 text-[var(--well-amber-fg)]" />
-                <h3 className="sonoma-section text-[var(--ag-text-primary)]">Review Queue</h3>
-              </div>
-              <span
-                className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md"
-                style={{
-                  backgroundColor: reviewCount > 0 ? 'var(--well-amber-bg)' : 'var(--well-sage-bg)',
-                  color: reviewCount > 0 ? 'var(--well-amber-fg)' : 'var(--well-sage-fg)',
-                }}
-              >
-                {reviewCount > 0 ? `${reviewCount} needs review` : 'Clear'}
-              </span>
-            </div>
-
-            {snapshotsLoading && reviewSnapshot.length === 0 ? (
-              <div className="text-[11px] text-[var(--text-muted)] py-3 text-center">Loading…</div>
-            ) : reviewSnapshot.length === 0 ? (
-              <div className="text-[11px] text-[var(--text-muted)] py-3 text-center">
-                No items awaiting verification.
-              </div>
-            ) : (
-              <ul className="space-y-1.5">
-                {reviewSnapshot.map((doc: any) => {
-                  const status = (doc.status || 'needs_review').toLowerCase();
-                  const tag =
-                    status.includes('quarantine') ? 'Quarantine' :
-                    status.includes('conflict') ? 'Conflict' :
-                    'Review';
-                  const tagTone = tag === 'Conflict' ? 'amber' : tag === 'Quarantine' ? 'amber' : 'lavender';
-                  const styles = toneStyles(tagTone);
-                  return (
-                    <li
-                      key={doc.id}
-                      className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg border text-[11px]"
-                      style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-surface-soft)' }}
-                    >
-                      <span className="truncate font-medium text-[var(--text-primary)] min-w-0">
-                        {doc.title || doc.original_filename || doc.id}
-                      </span>
-                      <span
-                        className="shrink-0 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide"
-                        style={{ backgroundColor: styles.bg, color: styles.fg }}
-                      >
-                        {tag}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-
-            {onNavigate && (
-              <button
-                type="button"
-                onClick={() => onNavigate('review')}
-                className="w-full text-[11px] font-semibold text-[var(--brand-accent)] hover:underline text-left cursor-pointer pt-1"
-              >
-                Open full Review Queue →
-              </button>
-            )}
-          </div>
-
-          <div
-            className="sonoma-card p-3.5 space-y-2.5"
-            style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
-          >
-            <div className="flex items-center gap-1.5">
-              <Shield className="w-3.5 h-3.5 text-[var(--lavender-deep)]" />
-              <h3 className="sonoma-section text-[var(--ag-text-primary)]">Immutable Audit Ledger</h3>
-            </div>
-
-            {snapshotsLoading && auditSnapshot.length === 0 ? (
-              <div className="text-[11px] text-[var(--text-muted)] py-3 text-center">Loading…</div>
-            ) : auditSnapshot.length === 0 ? (
-              <div className="text-[11px] text-[var(--text-muted)] py-3 text-center">
-                No recent audit events.
-              </div>
-            ) : (
-              <ul className="space-y-1.5">
-                {auditSnapshot.map((ev) => {
-                  const badge = auditBadge(ev.event_type);
-                  const styles = toneStyles(badge.tone);
-                  const when = (() => {
-                    try {
-                      const mins = Math.floor((Date.now() - new Date(ev.created_at).getTime()) / 60000);
-                      if (mins < 1) return 'just now';
-                      if (mins < 60) return `${mins}m`;
-                      const hrs = Math.floor(mins / 60);
-                      if (hrs < 24) return `${hrs}h`;
-                      return `${Math.floor(hrs / 24)}d`;
-                    } catch {
-                      return '';
-                    }
-                  })();
-                  return (
-                    <li
-                      key={ev.id}
-                      className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg border text-[11px]"
-                      style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-surface-soft)' }}
-                    >
-                      <div className="min-w-0">
-                        <div className="truncate font-medium text-[var(--text-primary)]">
-                          {ev.event_type || 'Event'}
-                        </div>
-                        <div className="text-[10px] text-[var(--text-muted)] font-mono truncate">
-                          {ev.username || 'system'}{when ? ` · ${when}` : ''}
-                        </div>
-                      </div>
-                      <span
-                        className="shrink-0 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide"
-                        style={{ backgroundColor: styles.bg, color: styles.fg }}
-                      >
-                        {badge.label}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-
-            {onNavigate && (
-              <button
-                type="button"
-                onClick={() => onNavigate('audit')}
-                className="w-full text-[11px] font-semibold text-[var(--brand-accent)] hover:underline text-left cursor-pointer pt-1"
-              >
-                Open full Audit Ledger →
-              </button>
-            )}
-          </div>
-        </aside>
       </div>
     </div>
   );
