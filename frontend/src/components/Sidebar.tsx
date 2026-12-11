@@ -18,11 +18,14 @@ import {
   ChevronRight,
   Settings,
   Upload,
+  Moon,
+  Sun,
   LucideIcon,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Organization, Workspace } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import { useTheme } from '@/lib/theme';
 
 interface NavItemDef {
   id: string;
@@ -55,6 +58,8 @@ interface SidebarProps {
   onOpenCommandPalette?: () => void;
   onOpenWorkspaceSwitcher?: () => void;
   onOpenUpload?: () => void;
+  /** When true, drawer starts under the mobile SiteHeader (solo pattern). */
+  mobileInsetTop?: boolean;
 }
 
 function findGroupIdForTab(groups: NavGroupDef[], tab: string): string {
@@ -75,8 +80,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
   currentWorkspace,
   onOpenWorkspaceSwitcher,
   onOpenUpload,
+  onOpenCommandPalette,
+  mobileInsetTop = true,
 }) => {
   const { t } = useI18n();
+  const { theme, setTheme } = useTheme();
+  const isDark = theme === 'dark';
 
   const navGroups: NavGroupDef[] = useMemo(() => {
     const connectorsLabel =
@@ -182,59 +191,62 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <button
           type="button"
           aria-label="Close navigation"
-          className="fixed inset-0 z-40 bg-black/40 md:hidden"
+          className="fixed inset-x-0 top-11 bottom-0 z-40 bg-black/20 backdrop-blur-[1px] md:hidden"
           onClick={onClose}
         />
       )}
 
       <aside
         className={[
-          'w-[268px] min-w-[268px] max-w-[268px] flex flex-col select-none shrink-0 transition-transform duration-200 ease-out',
-          'fixed inset-y-0 left-0 z-50 h-screen md:sticky md:top-0 md:z-20',
+          'w-[260px] min-w-[260px] max-w-[260px] flex flex-col select-none shrink-0 transition-transform duration-200 ease-out',
+          // Mobile drawer under SiteHeader; desktop always sticky (solo pattern)
+          'fixed left-0 z-50 md:static md:sticky md:top-0 md:bottom-auto md:z-20 md:h-auto md:self-stretch md:translate-x-0 md:pointer-events-auto',
+          mobileInsetTop ? 'top-11 bottom-0' : 'inset-y-0',
           isOpen
             ? 'translate-x-0 pointer-events-auto'
-            : '-translate-x-full pointer-events-none md:hidden md:translate-x-0',
+            : '-translate-x-full pointer-events-none md:translate-x-0 md:pointer-events-auto',
         ].join(' ')}
         style={{
-          backgroundColor: 'var(--sidebar-bg, transparent)',
+          backgroundColor: 'var(--ag-bg-shell)',
         }}
         aria-label="LORE Enterprise navigation"
-        aria-hidden={!isOpen}
       >
-        <div className="flex flex-col gap-2 h-full overflow-clip pt-1 pb-2 px-3">
-          {/* Org switcher — Antigravity Edition Switcher */}
-          <button
-            type="button"
-            onClick={onOpenWorkspaceSwitcher}
-            className="w-full h-9 px-1.5 rounded-lg flex items-center gap-2 cursor-pointer transition-colors hover:bg-[var(--ag-bg-control-subtle)]"
-            title="Switch organization / workspace"
-          >
-            <div
-              className="relative rounded-[6px] size-[22px] shrink-0 overflow-hidden flex items-center justify-center text-[10px] font-bold"
-              style={{
-                background: 'linear-gradient(135deg, #7c6fd6 0%, #5f52c4 100%)',
-                color: '#fff',
-              }}
-              aria-hidden="true"
+        <div className="flex flex-col gap-2 h-full overflow-clip pt-3 pb-3 px-3">
+          {/* Brand row — org switcher + search (solo pattern) */}
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={onOpenWorkspaceSwitcher}
+              className="min-w-0 flex-1 h-9 px-1.5 rounded-lg flex items-center gap-2 cursor-pointer transition-colors hover:bg-[var(--ag-bg-control-subtle)]"
+              title="Switch organization / workspace"
             >
-              L
-            </div>
-            <span className="text-[13px] font-semibold text-[var(--ag-text-primary)] truncate leading-tight">
-              {orgName}
-            </span>
-            <span
-              className="text-[12px] font-medium px-2 py-0.5 rounded-full shrink-0 tracking-[0.1px]"
-              style={{
-                backgroundColor: 'var(--ag-bg-control-subtle)',
-                border: '1px solid var(--ag-border-subtle)',
-                color: 'var(--ag-text-secondary)',
-              }}
-            >
-              Enterprise
-            </span>
-            <span className="flex-1 min-w-0" />
-            <ChevronDown className="w-3.5 h-3.5 text-[var(--ag-text-muted)] shrink-0" aria-hidden="true" />
-          </button>
+              <div
+                className="relative rounded-[6px] size-[22px] shrink-0 overflow-hidden flex items-center justify-center text-[10px] font-bold"
+                style={{
+                  background: 'linear-gradient(135deg, #7c6fd6 0%, #5f52c4 100%)',
+                  color: '#fff',
+                }}
+                aria-hidden="true"
+              >
+                L
+              </div>
+              <span className="text-[13px] font-semibold text-[var(--ag-text-primary)] truncate leading-tight">
+                {orgName}
+              </span>
+              <ChevronDown className="w-3.5 h-3.5 text-[var(--ag-text-muted)] shrink-0" aria-hidden="true" />
+            </button>
+            {onOpenCommandPalette && (
+              <button
+                type="button"
+                onClick={onOpenCommandPalette}
+                className="grid size-7 shrink-0 place-items-center rounded-md text-[var(--ag-text-muted)] transition-colors hover:bg-[var(--ag-bg-control-subtle)] hover:text-[var(--ag-text-primary)] cursor-pointer"
+                title="Search (⌘K)"
+                aria-label="Search and commands"
+              >
+                <Search className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
 
           {/* Upload Document CTA — control surface, not lavender tint */}
           <button
@@ -365,14 +377,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
             })}
           </nav>
 
-          {/* Footer — Organization Settings */}
-          <div className="pt-1 shrink-0 border-t" style={{ borderColor: 'var(--ag-border-subtle)' }}>
+          {/* Footer — Settings + theme (solo pattern) */}
+          <div
+            className="pt-2.5 shrink-0 border-t flex items-center justify-between gap-2"
+            style={{ borderColor: 'var(--ag-border-subtle)' }}
+          >
             <button
               type="button"
               onClick={() => selectLeaf('settings')}
               aria-current={activeTab === 'settings' || activeTab === 'api_connect' ? 'page' : undefined}
               className={[
-                'ag-nav-item w-full flex items-center gap-2.5 cursor-pointer transition-colors',
+                'ag-nav-item flex-1 flex items-center gap-2.5 cursor-pointer transition-colors min-w-0',
                 activeTab === 'settings' || activeTab === 'api_connect'
                   ? 'ag-nav-item-active'
                   : 'hover:bg-[var(--ag-bg-control-subtle)] border border-transparent',
@@ -380,10 +395,48 @@ export const Sidebar: React.FC<SidebarProps> = ({
               style={{ color: 'var(--ag-text-primary)' }}
             >
               <Settings className="w-4 h-4 shrink-0 stroke-[1.75]" aria-hidden="true" />
-              <span className="text-[13px] font-normal truncate">
-                Organization Settings
-              </span>
+              <span className="text-[13px] font-normal truncate">Settings</span>
             </button>
+            <div
+              className="inline-flex items-center rounded-lg border p-0.5 shrink-0"
+              style={{
+                borderColor: 'var(--ag-border-subtle)',
+                backgroundColor: 'var(--ag-bg-control-subtle)',
+              }}
+              role="group"
+              aria-label="Color theme"
+            >
+              <button
+                type="button"
+                onClick={() => setTheme('dark')}
+                title="Dark theme"
+                aria-label="Dark theme"
+                aria-pressed={isDark}
+                className={[
+                  'grid size-6 place-items-center rounded-md transition-colors cursor-pointer',
+                  isDark
+                    ? 'bg-[var(--ag-bg-surface)] text-[var(--ag-text-primary)] shadow-xs'
+                    : 'text-[var(--ag-text-muted)] hover:text-[var(--ag-text-primary)]',
+                ].join(' ')}
+              >
+                <Moon className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setTheme('light')}
+                title="Light theme"
+                aria-label="Light theme"
+                aria-pressed={!isDark}
+                className={[
+                  'grid size-6 place-items-center rounded-md transition-colors cursor-pointer',
+                  !isDark
+                    ? 'bg-[var(--ag-bg-surface)] text-[var(--ag-text-primary)] shadow-xs'
+                    : 'text-[var(--ag-text-muted)] hover:text-[var(--ag-text-primary)]',
+                ].join(' ')}
+              >
+                <Sun className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </div>
           </div>
         </div>
       </aside>

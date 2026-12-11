@@ -32,9 +32,8 @@ interface HeaderProps {
 }
 
 /**
- * Slim shell chrome — patterned after lore-solo SiteHeader:
- * icon controls only; primary CTA stays in sidebar / page hero;
- * language + theme live in the profile menu, not the always-visible bar.
+ * Mobile SiteHeader (solo pattern). Desktop chrome lives in the sidebar —
+ * no dense top bar. Icon-only: toggle · search | theme · avatar.
  */
 export const Header: React.FC<HeaderProps> = ({
   currentUser,
@@ -126,8 +125,19 @@ export const Header: React.FC<HeaderProps> = ({
         </button>
       </div>
 
-      {/* RIGHT — avatar only; secondary prefs in menu */}
-      <div className="relative shrink-0" ref={profileMenuRef}>
+      {/* RIGHT — theme icon + avatar (solo mobile: theme · settings) */}
+      <div className="flex items-center gap-1 shrink-0">
+        <button
+          type="button"
+          onClick={toggleTheme}
+          className={iconBtn}
+          title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+          aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+        >
+          {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+        </button>
+
+        <div className="relative" ref={profileMenuRef}>
         <button
           type="button"
           onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
@@ -255,6 +265,7 @@ export const Header: React.FC<HeaderProps> = ({
             )}
           </div>
         )}
+        </div>
       </div>
     </header>
   );

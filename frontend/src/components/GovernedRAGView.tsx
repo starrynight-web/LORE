@@ -614,15 +614,15 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
   };
 
   return (
-    <div className="space-y-8 max-w-4xl mx-auto pb-6">
-      {/* Header — one primary action; secondary meta under title */}
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-5">
-        <div className="space-y-1.5 min-w-0">
-          <h2 className="sonoma-title text-[var(--ag-text-primary)]">
+    <div className="space-y-6 max-w-[960px] mx-auto pb-8">
+      {/* PageHero — solo pattern */}
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-[18px] leading-tight font-semibold tracking-tight text-[var(--ag-text-primary)]">
             {t('rag.title', 'Governed Search')}
-          </h2>
-          <p className="text-[13px] text-[var(--ag-text-muted)]">
-            Fail-closed answers with authority citations · lore.result/2
+          </h1>
+          <p className="mt-0.5 text-[13px] text-[var(--ag-text-muted)]">
+            Fail-closed answers with authority citations.
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -928,56 +928,34 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
           {/* Chat Messages Stream or Welcome Hero */}
           <div className="min-h-[280px] space-y-4">
             {(!activeConversation || activeConversation.messages.length === 0) ? (
-              /* Welcome Hero State when starting a fresh inquiry */
+              /* Quiet empty / starter — solo library empty-state density */
               <div
-                className="sonoma-card p-8 sm:p-10 space-y-8"
+                className="sonoma-card p-6 sm:p-8 space-y-6"
                 style={{
                   backgroundColor: 'var(--ag-bg-surface)',
                   borderColor: 'var(--ag-border-default)',
                 }}
               >
-                <div className="space-y-2 max-w-lg">
+                <div className="space-y-1 max-w-lg">
                   <h3 className="text-[15px] font-semibold text-[var(--ag-text-primary)]">
                     Ask a governed question
                   </h3>
                   <p className="text-[13px] text-[var(--ag-text-muted)] leading-relaxed">
-                    Answers cite authority-ranked sources and run through the governance pipeline.
+                    Answers cite authority-ranked sources.
                   </p>
                 </div>
 
-                <div className="text-left">
-                  {renderQueryInput(false)}
-                </div>
+                <div className="text-left">{renderQueryInput(false)}</div>
 
-                {/* In-Flight Query Spinner for Turn 1 */}
                 {isLoading && (
-                  <div 
-                    className="p-6 rounded-2xl border text-center space-y-2 animate-in fade-in max-w-2xl mx-auto"
-                    style={{
-                      backgroundColor: 'var(--bg-surface-soft)',
-                      borderColor: 'var(--border-color)',
-                    }}
-                  >
-                    <div 
-                      className="w-6 h-6 border-2 border-t-transparent rounded-full animate-spin mx-auto"
-                      style={{
-                        borderColor: 'var(--brand-accent)',
-                        borderTopColor: 'transparent',
-                      }}
-                    />
-                    <div className="text-sm font-bold text-[var(--text-primary)]">
-                      {t('rag.searching', 'Evaluating Governed RAG Pipeline...')}
-                    </div>
-                    <div className="text-xs text-[var(--text-muted)] max-w-md mx-auto">
-                      Arbitrating 9-state precedence ladder, checking document authority dominance, and verifying citations...
-                    </div>
+                  <div className="ag-empty-state py-8">
+                    {t('rag.searching', 'Evaluating governed pipeline…')}
                   </div>
                 )}
 
-                {/* Error Banner for Turn 1 */}
                 {error && (
-                  <div 
-                    className="p-4 rounded-xl border text-xs sm:text-sm flex items-center justify-between gap-3 max-w-2xl mx-auto text-left"
+                  <div
+                    className="p-3 rounded-[var(--ag-radius-lg)] border text-[13px] flex items-center justify-between gap-3 text-left"
                     style={{
                       backgroundColor: 'var(--error-bg)',
                       borderColor: 'var(--border-color)',
@@ -986,6 +964,7 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
                   >
                     <span>{error}</span>
                     <button
+                      type="button"
                       onClick={() => setError(null)}
                       className="p-1 rounded text-[var(--error)] hover:opacity-80"
                     >
@@ -994,10 +973,9 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
                   </div>
                 )}
 
-                {/* Three quiet starters — not a pill cloud */}
-                <div className="space-y-2 pt-2">
+                <div className="space-y-1.5 pt-1">
                   <div className="text-[12px] text-[var(--ag-text-muted)]">Try asking</div>
-                  <ul className="space-y-1">
+                  <ul className="space-y-0.5">
                     {sampleQueries.slice(0, 3).map((sq, idx) => (
                       <li key={idx}>
                         <button
@@ -1006,7 +984,7 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
                             setQuery(sq);
                             handleExecute(sq);
                           }}
-                          className="w-full text-left text-[13px] px-3 py-2.5 rounded-[var(--ag-radius-md)] text-[var(--ag-text-secondary)] hover:text-[var(--ag-text-primary)] hover:bg-[var(--ag-bg-control-subtle)] cursor-pointer transition-colors"
+                          className="w-full text-left text-[13px] px-3 py-2 rounded-[var(--ag-radius-md)] text-[var(--ag-text-secondary)] hover:text-[var(--ag-text-primary)] hover:bg-[var(--ag-bg-control-subtle)] cursor-pointer transition-colors"
                         >
                           {sq}
                         </button>

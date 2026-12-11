@@ -11,17 +11,17 @@
 [data-theme="light"],
 html:not(.dark) {
   /* Antigravity tokens */
-  --ag-bg-shell: #fafafa;
+  --ag-bg-shell: #f4f4f8;
   --ag-bg-surface: #ffffff;
   --ag-bg-control: #eaeaeb;
-  --ag-bg-control-subtle: #f2f2f2;
+  --ag-bg-control-subtle: #f2f2f6;
   --ag-bg-code: #f5f5f5;
   --ag-bg-cta-primary: #0a0a0c;
-  --ag-border-subtle: #f2f2f2;
+  --ag-border-subtle: #ececf0;
   --ag-border-control: #dedede;
   --ag-border-active: #dedede;
-  --ag-border-default: #e8e8e8;
-  --ag-border-canvas: #ececec;
+  --ag-border-default: #e4e4e8;
+  --ag-border-canvas: rgba(20, 22, 30, 0.08);
   --ag-text-primary: #0a0a0c;
   --ag-text-secondary: #52525b;
   --ag-text-muted: #71717a;
@@ -44,9 +44,9 @@ html:not(.dark) {
   --sage-deep: #5f8f6a;
   --sage-soft: rgba(143, 188, 143, 0.28);
 
-  /* Surfaces & Canvas — shell #fafafa + soft sage/lavender atmosphere */
+  /* Surfaces & Canvas — solo-like soft shell + lore-canvas atmosphere */
   --bg-shell: var(--ag-bg-shell);
-  --bg-canvas: radial-gradient(circle at 92% 6%, rgba(165,155,243,0.22) 0%, transparent 42%), radial-gradient(circle at 6% 96%, rgba(143,188,143,0.22) 0%, transparent 46%), linear-gradient(180deg, #f7f7f8 0%, #f3f4f6 100%);
+  --bg-canvas: radial-gradient(circle at 8% 88%, rgba(165, 155, 243, 0.36) 0%, transparent 42%), radial-gradient(circle at 92% 8%, rgba(143, 188, 143, 0.22) 0%, transparent 40%), linear-gradient(180deg, #f0f0f5 0%, #ececf2 100%);
   --bg-card: var(--ag-bg-surface);
   --bg-muted: var(--ag-bg-control-subtle);
   --border: var(--ag-border-default);
@@ -436,8 +436,25 @@ kbd,
 
 .ag-main-canvas {
   background: var(--bg-canvas);
-  border: 1px solid var(--ag-border-canvas, #ececec);
+  border: 1px solid var(--ag-border-canvas, rgba(20, 22, 30, 0.08));
+  border-radius: 12px;
+}
+
+@media (min-width: 768px) {
+  .ag-main-canvas {
+    border-radius: 14px;
+  }
+}
+
+/* Quiet empty-state surface (solo library pattern) */
+.ag-empty-state {
+  border: 1px solid var(--ag-border-default);
   border-radius: var(--ag-radius-xl, 12px);
+  background: var(--ag-bg-surface);
+  padding: 2.5rem 1.5rem;
+  text-align: center;
+  color: var(--ag-text-muted);
+  font-size: 13px;
 }
 
 .ag-nav-item {

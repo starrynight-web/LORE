@@ -61,14 +61,12 @@ export default function Home() {
     setLastSyncedDate(new Date());
   }, []);
 
-  // Narrow viewports: same accordion in a modal drawer (closed when entering <768)
+  // Narrow: drawer closed. Desktop: sidebar always open (solo pattern).
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const mq = window.matchMedia('(max-width: 767px)');
-    const onChange = () => {
-      if (mq.matches) setIsSidebarOpen(false);
-    };
-    if (mq.matches) setIsSidebarOpen(false);
+    const onChange = () => setIsSidebarOpen(!mq.matches);
+    onChange();
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
@@ -221,7 +219,7 @@ export default function Home() {
 
   return (
     <div
-      className="ag-shell flex h-screen overflow-hidden transition-colors duration-200 select-none relative md:pr-2.5 md:py-2.5 gap-0"
+      className="ag-shell flex h-screen flex-col overflow-hidden transition-colors duration-200 select-none relative"
       style={{
         backgroundColor: 'var(--ag-bg-shell)',
         color: 'var(--text-primary)',
@@ -234,34 +232,8 @@ export default function Home() {
         Skip to main content
       </a>
 
-      {/* 1 · Antigravity accordion sidebar (drawer under ~768px) */}
-      <Sidebar
-        activeTab={activeTab}
-        setActiveTab={(tab) => {
-          setActiveTab(tab);
-          if (typeof window !== 'undefined' && window.innerWidth < 768) {
-            setIsSidebarOpen(false);
-          }
-        }}
-        reviewCount={reviewDocs.length}
-        activeJobsCount={activeJobsCount}
-        connectorCount={5}
-        isOpen={isSidebarOpen}
-        onClose={() => setIsSidebarOpen(false)}
-        currentOrg={currentOrg}
-        currentWorkspace={currentWorkspace}
-        workspaces={workspaces}
-        onSelectWorkspace={(ws) => {
-          setCurrentWorkspace(ws);
-          loadWorkspaceData(ws.id);
-        }}
-        onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
-        onOpenWorkspaceSwitcher={() => setIsWorkspaceSwitcherOpen(true)}
-        onOpenUpload={() => handleOpenUploadWithMode('files')}
-      />
-
-      {/* 2 · Main Workspace Frame — rounded Antigravity canvas */}
-      <div className="flex-1 flex flex-col min-w-0 h-full md:h-auto overflow-hidden ag-main-canvas">
+      {/* Mobile-only SiteHeader (solo: desktop has no dense top bar) */}
+      <div className="md:hidden shrink-0">
         <Header
           currentUser={currentUser}
           currentOrg={currentOrg}
@@ -281,11 +253,42 @@ export default function Home() {
           onNavigateTab={setActiveTab}
           onOpenWorkspaceSwitcher={() => setIsWorkspaceSwitcherOpen(true)}
         />
+      </div>
 
-        {/* 3 · Canvas content — Antigravity atmosphere inside rounded frame */}
+      <div className="flex min-h-0 w-full flex-1 md:py-2.5 md:pr-2.5 md:pl-0">
+        {/* Accordion sidebar — drawer under mobile header */}
+        <Sidebar
+          activeTab={activeTab}
+          setActiveTab={(tab) => {
+            setActiveTab(tab);
+            if (typeof window !== 'undefined' && window.innerWidth < 768) {
+              setIsSidebarOpen(false);
+            }
+          }}
+          reviewCount={reviewDocs.length}
+          activeJobsCount={activeJobsCount}
+          connectorCount={5}
+          isOpen={isSidebarOpen}
+          onClose={() => setIsSidebarOpen(false)}
+          currentOrg={currentOrg}
+          currentWorkspace={currentWorkspace}
+          workspaces={workspaces}
+          onSelectWorkspace={(ws) => {
+            setCurrentWorkspace(ws);
+            loadWorkspaceData(ws.id);
+          }}
+          onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
+          onOpenWorkspaceSwitcher={() => setIsWorkspaceSwitcherOpen(true)}
+          onOpenUpload={() => handleOpenUploadWithMode('files')}
+          mobileInsetTop
+        />
+
+        {/* Floating rounded canvas (solo Shell pattern) */}
+        <div className="ag-main-canvas mx-2 mb-2 flex min-w-0 flex-1 flex-col overflow-hidden md:mx-0 md:mb-0 md:ml-0 md:mr-0">
+        {/* Canvas content */}
         <main
           id="main-content"
-          className="flex-1 overflow-y-auto px-5 py-6 md:px-8 md:py-8 transition-colors duration-200"
+          className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 md:px-8 md:py-6 transition-colors duration-200"
         >
           {isLoading ? (
             <div className="flex flex-col items-center justify-center h-full space-y-3">
@@ -406,13 +409,16 @@ export default function Home() {
           )}
         </main>
 
-        {/* 4 · 24px Sonoma Status Bar */}
-        <StatusBar
-          isSyncing={isSyncing}
-          lastSynced={lastSyncedDate}
-          layersCount={9}
-          totalLayers={9}
-        />
+        {/* Quiet status strip — desktop only (solo has none on mobile) */}
+        <div className="hidden md:block shrink-0">
+          <StatusBar
+            isSyncing={isSyncing}
+            lastSynced={lastSyncedDate}
+            layersCount={9}
+            totalLayers={9}
+          />
+        </div>
+        </div>
       </div>
 
       {/* 5 · ⌘K Command Palette (560px centered sheet) */}

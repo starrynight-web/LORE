@@ -359,15 +359,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   };
 
   return (
-    <div className="space-y-10 max-w-5xl mx-auto select-none pb-6">
-      {/* ── FIRST VIEWPORT: title · one CTA · quiet KPI strip · recent docs ── */}
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-5">
-        <div className="space-y-1.5 min-w-0">
-          <h1 className="sonoma-title text-[var(--ag-text-primary)]">
-            Workspace Overview
+    <div className="space-y-8 max-w-[1100px] mx-auto select-none pb-8">
+      {/* PageHero — solo title · subtitle · one CTA */}
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-[18px] leading-tight font-semibold tracking-tight text-[var(--ag-text-primary)]">
+            Overview
           </h1>
-          <p className="text-[13px] text-[var(--ag-text-muted)]">
-            {currentOrg?.name || 'Northstar Enterprise'} · {currentWorkspace?.name || 'Governance & Security Workspace'}
+          <p className="mt-0.5 text-[13px] text-[var(--ag-text-muted)]">
+            Documents, review, and governance for{' '}
+            {currentWorkspace?.name || 'this workspace'}.
           </p>
         </div>
         <button
@@ -380,33 +381,44 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </button>
       </header>
 
-      {/* Quiet KPI strip — one surface, three metrics, no sparklines */}
-      <div
-        className="sonoma-card grid grid-cols-1 sm:grid-cols-3 overflow-hidden"
-        style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
-      >
+      {/* Separate soft KPI cards — solo Overview breathing room */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <button
           type="button"
           onClick={() => onNavigate('documents')}
-          className="text-left px-6 py-5 cursor-pointer transition-colors hover:bg-[var(--ag-bg-control-subtle)] border-b sm:border-b-0 sm:border-r"
-          style={{ borderColor: 'var(--ag-border-default)' }}
+          className="sonoma-card text-left px-5 py-4 cursor-pointer transition-colors hover:bg-[var(--ag-bg-control-subtle)]"
+          style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
         >
-          <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--ag-text-muted)] mb-2">
-            Documents
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <span className="text-[12px] font-medium text-[var(--ag-text-secondary)]">Documents</span>
+            <span
+              className="text-[11px] font-medium px-1.5 py-0.5 rounded-md"
+              style={{ backgroundColor: 'var(--well-sage-bg)', color: 'var(--sage-deep)' }}
+            >
+              {readyDocs} ready
+            </span>
           </div>
           <div className="text-[28px] font-semibold tabular-nums leading-none tracking-tight text-[var(--ag-text-primary)]">
             <CountUp to={documents.length} />
           </div>
-          <div className="mt-2 text-[12px] text-[var(--ag-text-secondary)]">{readyDocs} ready</div>
         </button>
         <button
           type="button"
           onClick={() => onNavigate('review')}
-          className="text-left px-6 py-5 cursor-pointer transition-colors hover:bg-[var(--ag-bg-control-subtle)] border-b sm:border-b-0 sm:border-r"
-          style={{ borderColor: 'var(--ag-border-default)' }}
+          className="sonoma-card text-left px-5 py-4 cursor-pointer transition-colors hover:bg-[var(--ag-bg-control-subtle)]"
+          style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
         >
-          <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--ag-text-muted)] mb-2">
-            Review
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <span className="text-[12px] font-medium text-[var(--ag-text-secondary)]">Review</span>
+            <span
+              className="text-[11px] font-medium px-1.5 py-0.5 rounded-md"
+              style={{
+                backgroundColor: reviewDocs > 0 ? 'var(--well-amber-bg)' : 'var(--ag-bg-control-subtle)',
+                color: reviewDocs > 0 ? 'var(--well-amber-fg)' : 'var(--ag-text-muted)',
+              }}
+            >
+              {reviewDocs > 0 ? 'attention' : 'clear'}
+            </span>
           </div>
           <div
             className="text-[28px] font-semibold tabular-nums leading-none tracking-tight"
@@ -414,22 +426,28 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           >
             <CountUp to={reviewDocs} />
           </div>
-          <div className="mt-2 text-[12px] text-[var(--ag-text-secondary)]">
-            {reviewDocs > 0 ? 'needs attention' : 'clear'}
-          </div>
         </button>
         <button
           type="button"
           onClick={() => onNavigate('governance_layers')}
-          className="text-left px-6 py-5 cursor-pointer transition-colors hover:bg-[var(--ag-bg-control-subtle)]"
+          className="sonoma-card text-left px-5 py-4 cursor-pointer transition-colors hover:bg-[var(--ag-bg-control-subtle)]"
+          style={{
+            backgroundColor: 'color-mix(in srgb, var(--well-lavender-bg) 55%, var(--ag-bg-surface))',
+            borderColor: 'var(--ag-border-default)',
+          }}
         >
-          <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--ag-text-muted)] mb-2">
-            Governance
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <span className="text-[12px] font-medium text-[var(--ag-text-secondary)]">Governance</span>
+            <span
+              className="text-[11px] font-medium px-1.5 py-0.5 rounded-md"
+              style={{ backgroundColor: 'var(--well-lavender-bg)', color: 'var(--well-lavender-fg)' }}
+            >
+              layers
+            </span>
           </div>
           <div className="text-[28px] font-semibold tabular-nums leading-none tracking-tight text-[var(--ag-text-primary)]">
             {layersCount}/9
           </div>
-          <div className="mt-2 text-[12px] text-[var(--ag-text-secondary)]">layers active</div>
         </button>
       </div>
 
@@ -458,19 +476,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </div>
 
         {documents.length === 0 ? (
-          <div className="py-12 text-center space-y-3">
-            <p className="text-[13px] text-[var(--ag-text-muted)]">
-              No documents yet. Upload to start governing knowledge.
-            </p>
-            <button
-              type="button"
-              onClick={() => onOpenUpload('files')}
-              className="ag-control-btn h-9 px-4 text-[13px] font-medium inline-flex items-center gap-2 cursor-pointer"
-              style={{ color: 'var(--ag-text-primary)' }}
-            >
-              <Upload className="w-3.5 h-3.5" />
-              Upload Document
-            </button>
+          <div className="ag-empty-state">
+            No documents in this workspace yet.
           </div>
         ) : (
           <div className="overflow-x-auto">
