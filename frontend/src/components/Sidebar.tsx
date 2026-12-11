@@ -20,10 +20,12 @@ import {
   Upload,
   Moon,
   Sun,
+  LogOut,
+  LogIn,
   LucideIcon,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Organization, Workspace } from '@/lib/api';
+import { Organization, Workspace, User as UserType } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
 import { SidebarWorkspaceSwitcher } from '@/components/SidebarWorkspaceSwitcher';
@@ -61,6 +63,10 @@ interface SidebarProps {
   onWorkspaceMenuOpenChange?: (open: boolean) => void;
   onWorkspaceCreated?: (ws: Workspace) => void;
   onOpenUpload?: () => void;
+  currentUser?: UserType | null;
+  isGuestMode?: boolean;
+  onLogout?: () => void;
+  onOpenAuthModal?: () => void;
   /** When true, drawer starts under the mobile SiteHeader (solo pattern). */
   mobileInsetTop?: boolean;
 }
@@ -89,6 +95,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenUpload,
   onOpenCommandPalette,
   mobileInsetTop = true,
+  currentUser = null,
+  isGuestMode = false,
+  onLogout,
+  onOpenAuthModal,
 }) => {
   const { t, language, setLanguage } = useI18n();
   const { theme, setTheme } = useTheme();
@@ -456,9 +466,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           </div>
 
-          {/* Footer — Settings */}
+          {/* Footer — Settings + account */}
           <div
-            className="pt-2.5 shrink-0 border-t"
+            className="pt-2.5 shrink-0 border-t space-y-1"
             style={{ borderColor: 'var(--ag-border-subtle)' }}
           >
             <button
@@ -476,6 +486,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <Settings className="w-4 h-4 shrink-0 stroke-[1.75]" aria-hidden="true" />
               <span className="text-[13px] font-normal truncate">Settings</span>
             </button>
+            <AccountRow
+              user={currentUser}
+              isGuestMode={isGuestMode}
+              role={currentWorkspace?.role || currentOrg?.role}
+              onLogout={onLogout}
+              onOpenAuthModal={onOpenAuthModal}
+            />
           </div>
         </div>
       </aside>
@@ -533,6 +550,62 @@ function SegmentedControl({
           </button>
         );
       })}
+    </div>
+  );
+}
+
+function AccountRow({
+  user,
+  isGuestMode,
+  role,
+  onLogout,
+  onOpenAuthModal,
+}: {
+  user: UserType | null;
+  isGuestMode: boolean;
+  role?: string;
+  onLogout?: () => void;
+  onOpenAuthModal?: () => void;
+}) {
+  const fullName = user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : '';
+  const displayName = user ? fullName || user.username : isGuestMode ? 'Guest Admin' : 'Enterprise User';
+  const initials = user
+    ? user.first_name && user.last_name
+      ? `${user.first_name[0]}${user.last_name[0]}`.toUpperCase()
+      : user.username.slice(0, 2).toUpperCase()
+    : isGuestMode
+      ? 'GS'
+      : 'EU';
+  const roleLabel = (role || (isGuestMode ? 'Demo Admin' : 'Member')).replace(/_/g, ' ');
+  const showSignIn = isGuestMode && !user;
+  const action = showSignIn ? onOpenAuthModal : onLogout;
+  const ActionIcon = showSignIn ? LogIn : LogOut;
+  const actionLabel = showSignIn ? 'Sign in' : 'Sign out';
+
+  return (
+    <div className="flex items-center gap-2.5 h-11 px-2 rounded-lg" title={user?.email || displayName}>
+      <div
+        className="size-7 rounded-full grid place-items-center text-[11px] font-bold text-white shrink-0"
+        style={{ backgroundColor: isGuestMode ? 'var(--well-muted-fg)' : 'var(--lavender-deep)' }}
+        aria-hidden="true"
+      >
+        {initials}
+      </div>
+      <div className="min-w-0 flex-1 leading-tight">
+        <div className="text-[12.5px] font-medium text-[var(--ag-text-primary)] truncate">{displayName}</div>
+        <div className="text-[11px] text-[var(--ag-text-muted)] truncate capitalize">{roleLabel}</div>
+      </div>
+      {action && (
+        <button
+          type="button"
+          onClick={action}
+          title={actionLabel}
+          aria-label={actionLabel}
+          className="grid size-7 place-items-center rounded-md text-[var(--ag-text-muted)] hover:text-[var(--ag-text-primary)] hover:bg-[var(--ag-bg-control-subtle)] transition-colors cursor-pointer shrink-0"
+        >
+          <ActionIcon className="w-3.5 h-3.5" aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 }

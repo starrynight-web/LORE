@@ -295,6 +295,10 @@ export default function Home() {
           onWorkspaceMenuOpenChange={setIsWorkspaceSwitcherOpen}
           onWorkspaceCreated={handleWorkspaceCreated}
           onOpenUpload={() => handleOpenUploadWithMode('files')}
+          currentUser={currentUser}
+          isGuestMode={isGuestMode}
+          onLogout={handleLogout}
+          onOpenAuthModal={() => setIsAuthModalOpen(true)}
           mobileInsetTop
         />
 
