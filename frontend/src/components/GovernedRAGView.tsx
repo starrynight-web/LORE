@@ -1,40 +1,20 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { 
-  Search, 
-  Send, 
-  AlertTriangle, 
-  CheckCircle2, 
-  FileText, 
-  Sparkles, 
-  Quote, 
-  Scale,
-  Zap,
-  ShieldCheck, 
-  Cpu, 
-  Filter, 
-  Check, 
-  Layers, 
-  ShieldAlert, 
-  Clock, 
-  Key, 
-  FileCheck, 
-  Activity, 
-  ChevronDown, 
-  ChevronUp, 
-  Shield,
-  MessageSquare,
+import { createPortal } from 'react-dom';
+import {
+  Search,
+  Send,
+  AlertTriangle,
+  CheckCircle2,
+  FileText,
+  ChevronDown,
   Plus,
-  PanelLeftOpen,
-  PanelLeftClose,
-  Edit3,
-  RotateCcw,
   X,
   Paperclip,
   Download,
   Copy,
-  FileCode
+  FileCode,
 } from 'lucide-react';
 import { 
   GovernedResult, 
@@ -42,12 +22,14 @@ import {
   ConversationSummary, 
   ConversationDetail, 
   ChatMessage,
+  Citation,
   AuditEvent,
   SourceDocument,
 } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { ConversationHistoryPanel } from './chat/ConversationHistoryPanel';
 import { GovernedMessageCard } from './chat/GovernedMessageCard';
+import { SourcesPanel } from './chat/SourcesPanel';
 
 interface GovernedRAGViewProps {
   workspaceId: string;
@@ -92,10 +74,13 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
   const [activeConversation, setActiveConversation] = useState<ConversationDetail | null>(null);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [historySearch, setHistorySearch] = useState('');
-  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
-  const [isMobileHistoryOpen, setIsMobileHistoryOpen] = useState(false);
-  const [isEditingTitle, setIsEditingTitle] = useState(false);
-  const [editingTitleText, setEditingTitleText] = useState('');
+  const [historySlot, setHistorySlot] = useState<HTMLElement | null>(null);
+  const [sourcesView, setSourcesView] = useState<{ citations: Citation[]; focusIndex: number | null } | null>(null);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setHistorySlot(document.getElementById('ask-history-slot')));
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   // Export Conversation State
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
@@ -277,7 +262,6 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
 
   const handleSelectConversation = async (id: string) => {
     if (id === activeConversationId && activeConversation) {
-      setIsMobileHistoryOpen(false);
       return;
     }
     setIsLoadingHistory(true);
@@ -289,7 +273,6 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
       if (detail.document_id) {
         setSelectedDocId(detail.document_id);
       }
-      setIsMobileHistoryOpen(false);
     } catch (err: any) {
       setError(err.message || 'Failed to load conversation details.');
     } finally {
@@ -302,7 +285,6 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
     setActiveConversation(null);
     setError(null);
     setQuery('');
-    setIsMobileHistoryOpen(false);
   };
 
   const handleRenameConversation = async (id: string, newTitle: string) => {
@@ -312,7 +294,6 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
       if (activeConversation && activeConversation.id === id) {
         setActiveConversation(prev => prev ? { ...prev, title: newTitle } : null);
       }
-      setIsEditingTitle(false);
     } catch (err: any) {
       setError(err.message || 'Failed to rename conversation.');
     }
@@ -329,11 +310,6 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
     } catch (err: any) {
       setError(err.message || 'Failed to delete conversation.');
     }
-  };
-
-  const handleSaveActiveTitle = async () => {
-    if (!activeConversationId || !editingTitleText.trim()) return;
-    await handleRenameConversation(activeConversationId, editingTitleText.trim());
   };
 
   const selectedDocObj = documents.find((d: any) => d.id === selectedDocId);
@@ -481,16 +457,13 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
     }
   };
 
-  const renderQueryInput = (isSticky: boolean = false) => (
-    <div 
-      className={`rounded-2xl p-3.5 sm:p-4 border transition-all duration-200 focus-within:ring-2 focus-within:ring-[var(--brand-accent)] focus-within:border-[var(--brand-accent)] shadow-sm hover:shadow-md ${
-        isSticky 
-          ? 'sticky bottom-4 z-10 mt-4 backdrop-blur-md' 
-          : 'w-full shadow-xs'
-      }`}
+  const renderComposer = () => (
+    <div
+      className="rounded-2xl border transition-colors focus-within:border-[var(--brand-accent)]"
       style={{
-        backgroundColor: 'var(--bg-surface)',
-        borderColor: 'var(--border-color)',
+        backgroundColor: 'var(--ag-bg-surface)',
+        borderColor: 'var(--ag-border-default)',
+        boxShadow: '0 1px 2px rgba(0,0,0,0.04), 0 4px 16px rgba(0,0,0,0.04)',
       }}
     >
       <input
@@ -506,497 +479,284 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
         }}
       />
 
-      {/* Ephemeral Document Preview Chip */}
       {attachedFile && (
-        <div 
-          className="flex items-center justify-between gap-2 px-3 py-1.5 mb-2.5 rounded-xl border text-xs font-mono animate-in fade-in shadow-2xs"
-          style={{
-            backgroundColor: 'var(--bg-surface-soft)',
-            borderColor: 'var(--brand-accent)',
-          }}
-        >
-          <div className="flex items-center gap-2 truncate">
-            <Paperclip className="w-3.5 h-3.5 text-[var(--brand-accent)] shrink-0" />
-            <span className="font-semibold text-[var(--text-primary)] truncate">{attachedFile.name}</span>
-            <span className="text-[10px] text-[var(--text-muted)] shrink-0">({(attachedFile.size / 1024).toFixed(1)} KB)</span>
-            <span className="text-[9px] px-1.5 py-0.5 rounded bg-[var(--brand-accent)]/10 text-[var(--brand-accent)] font-bold uppercase shrink-0">
-              Ephemeral Audit Target
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setAttachedFile(null);
-              if (fileInputRef.current) fileInputRef.current.value = '';
-            }}
-            className="p-1 rounded hover:bg-[var(--border-color)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-            title="Remove attachment"
+        <div className="px-3 pt-3">
+          <div
+            className="inline-flex max-w-full items-center gap-2 rounded-lg border py-1.5 pl-2.5 pr-1 text-[12px]"
+            style={{ backgroundColor: 'var(--ag-bg-control-subtle)', borderColor: 'var(--ag-border-default)' }}
           >
-            <X className="w-3.5 h-3.5" />
-          </button>
+            <Paperclip className="h-3.5 w-3.5 shrink-0 text-[var(--brand-accent)]" />
+            <span className="truncate font-medium text-[var(--ag-text-primary)]">{attachedFile.name}</span>
+            <span className="shrink-0 text-[var(--ag-text-muted)]">{(attachedFile.size / 1024).toFixed(1)} KB · reviewed ephemerally</span>
+            <button
+              type="button"
+              onClick={() => {
+                setAttachedFile(null);
+                if (fileInputRef.current) fileInputRef.current.value = '';
+              }}
+              className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-[var(--ag-text-muted)] hover:bg-[var(--ag-bg-control)] hover:text-[var(--ag-text-primary)]"
+              aria-label="Remove attachment"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       )}
 
-      <div className="flex items-start gap-2.5 sm:gap-3">
+      <textarea
+        id="lore-chat-query-input"
+        ref={textareaRef}
+        rows={1}
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            if (!isLoading && (query.trim() || attachedFile)) {
+              handleExecute();
+            }
+          }
+        }}
+        aria-label="Ask a governed question"
+        placeholder={
+          attachedFile
+            ? (language === 'bn' ? `সংযুক্ত ফাইলের (${attachedFile.name}) জন্য প্রশ্ন বা পর্যালোচনার নির্দেশ লিখুন...` : `Ask about '${attachedFile.name}'...`)
+            : activeConversation
+              ? (language === 'bn' ? 'এই কথোপকথনে সম্পূরক প্রশ্ন করুন...' : 'Ask a follow-up...')
+              : (language === 'bn' ? 'নথি বা দলিলের ভিত্তিতে প্রশ্ন জিজ্ঞাসা করুন...' : t('rag.input_placeholder', 'Ask a question across your governed sources...'))
+        }
+        style={{ outline: 'none', border: 'none', boxShadow: 'none', resize: 'none' }}
+        className="block w-full bg-transparent px-4 pt-3.5 pb-1 text-sm leading-relaxed text-[var(--ag-text-primary)] placeholder-[var(--ag-text-muted)] focus:outline-none min-h-[38px] max-h-[240px] overflow-y-auto"
+      />
+
+      <div className="flex items-center gap-2 px-2.5 pb-2.5 pt-1">
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
           disabled={isLoading}
-          className="p-2 rounded-xl border transition cursor-pointer text-[var(--text-muted)] hover:text-[var(--brand-accent)] hover:border-[var(--brand-accent)] active:scale-95 flex-shrink-0 mt-0.5 self-start"
-          style={{
-            backgroundColor: 'var(--bg-surface-soft)',
-            borderColor: 'var(--border-color)',
-          }}
-          title="Attach document (PDF, Office, Sheet, Image) for policy review"
+          className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-lg text-[var(--ag-text-secondary)] transition-colors hover:bg-[var(--ag-bg-control-subtle)] hover:text-[var(--ag-text-primary)] disabled:opacity-40"
+          title="Attach a document for policy review"
+          aria-label="Attach document"
         >
-          <Paperclip className="w-4 h-4" />
+          <Paperclip className="h-4 w-4" />
         </button>
 
-        <textarea
-          id="lore-chat-query-input"
-          ref={textareaRef}
-          rows={1}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              if (!isLoading && (query.trim() || attachedFile)) {
-                handleExecute();
-              }
-            }
-          }}
-          placeholder={
-            attachedFile
-              ? (language === 'bn' ? `সংযুক্ত ফাইলের (${attachedFile.name}) জন্য প্রশ্ন বা পর্যালোচনার নির্দেশ লিখুন...` : `Ask questions or review instructions for '${attachedFile.name}'...`)
-              : activeConversation 
-                ? (language === 'bn' ? 'এই কথোপকথনে সম্পূরক প্রশ্ন করুন...' : 'Ask follow-up question in this conversation (context bounded)...')
-                : (language === 'bn' ? 'নথি বা দলিলের ভিত্তিতে প্রশ্ন জিজ্ঞাসা করুন...' : t('rag.input_placeholder', 'Ask a question across policy documents or scanned deeds...'))
-          }
-          style={{ outline: 'none', border: 'none', boxShadow: 'none', resize: 'none' }}
-          className="w-full bg-transparent border-0 outline-none ring-0 focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0 text-xs sm:text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] py-1.5 leading-relaxed break-words whitespace-pre-wrap overflow-y-auto min-h-[38px] max-h-[240px]"
-        />
+        <label className="relative flex h-8 min-w-0 items-center gap-1.5 rounded-lg pl-2.5 pr-1 text-[12px] text-[var(--ag-text-secondary)] transition-colors hover:bg-[var(--ag-bg-control-subtle)]">
+          <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span className="sr-only">Scope</span>
+          <select
+            id="rag-scope"
+            value={selectedDocId}
+            onChange={(e) => setSelectedDocId(e.target.value)}
+            className="min-w-0 max-w-[240px] cursor-pointer truncate [field-sizing:content] bg-transparent pr-1 text-[12px] font-medium text-[var(--ag-text-primary)] focus:outline-none"
+          >
+            <option value="all">All sources ({documents?.length || 0})</option>
+            {documents && documents.map((doc: any) => (
+              <option key={doc.id} value={doc.id}>
+                {doc.title || doc.original_filename}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <span className="ml-auto hidden text-[11px] text-[var(--ag-text-muted)] md:inline">
+          Enter to send · Shift+Enter for new line
+        </span>
+
         <button
           id="lore-chat-send-btn"
+          type="button"
           onClick={() => handleExecute()}
           disabled={isLoading || (!query.trim() && !attachedFile)}
-          className="p-2.5 rounded-xl font-semibold shadow-sm transition cursor-pointer flex-shrink-0 active:scale-95 disabled:opacity-40 self-end mb-0.5"
-          style={{
-            backgroundColor: 'var(--brand-accent)',
-            color: 'var(--cta-text)',
-          }}
-          title="Send inquiry"
+          className="ml-auto grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-lg transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 md:ml-0"
+          style={{ backgroundColor: 'var(--ag-bg-cta-primary)', color: 'var(--ag-text-on-cta)' }}
+          aria-label="Send"
+          title="Send"
         >
-          <Send className="w-4 h-4" />
+          <Send className="h-4 w-4" />
         </button>
-      </div>
-
-      {/* Keyboard Hint */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between text-[10px] text-[var(--text-muted)] font-mono mt-2 pt-2 border-t border-[var(--border-color)] gap-1">
-        <span>Press <strong className="text-[var(--text-primary)]">Enter ↵</strong> to submit · <strong className="text-[var(--text-primary)]">Shift+Enter</strong> for newline</span>
-        <span>All turns persisted with zero-extrapolation citations</span>
       </div>
     </div>
   );
 
   const reviewCount = reviewSnapshot.length;
-  const toneStyles = (tone: string) => {
-    switch (tone) {
-      case 'lavender':
-        return { bg: 'var(--well-lavender-bg)', fg: 'var(--well-lavender-fg)' };
-      case 'amber':
-        return { bg: 'var(--well-amber-bg)', fg: 'var(--well-amber-fg)' };
-      case 'muted':
-        return { bg: 'var(--well-muted-bg)', fg: 'var(--well-muted-fg)' };
-      default:
-        return { bg: 'var(--well-sage-bg)', fg: 'var(--well-sage-fg)' };
-    }
-  };
+  const hasMessages = !!activeConversation && activeConversation.messages.length > 0;
 
-  return (
-    <div className="space-y-6 max-w-[960px] mx-auto pb-8">
-      {/* PageHero — solo pattern */}
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-[18px] leading-tight font-semibold tracking-tight text-[var(--ag-text-primary)]">
-            {t('rag.title', 'Governed Search')}
-          </h1>
-          <p className="mt-0.5 text-[13px] text-[var(--ag-text-muted)]">
-            Fail-closed answers with authority citations.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setIsMobileHistoryOpen(true)}
-            className="sm:hidden ag-control-btn h-9 px-3 text-[13px] font-medium inline-flex items-center gap-1.5 text-[var(--ag-text-primary)]"
-          >
-            <Clock className="w-3.5 h-3.5" />
-            History
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsHistoryOpen((v) => !v)}
-            className="hidden sm:inline-flex ag-control-btn h-9 px-3 text-[13px] font-medium items-center gap-1.5 text-[var(--ag-text-primary)]"
-          >
-            {isHistoryOpen ? <PanelLeftClose className="w-3.5 h-3.5" /> : <PanelLeftOpen className="w-3.5 h-3.5" />}
-            History
-          </button>
-          <button
-            type="button"
-            onClick={handleNewConversation}
-            className="ag-cta-primary h-9 px-4 text-[13px] font-medium inline-flex items-center gap-1.5 cursor-pointer active:scale-[0.99]"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            New Query
-          </button>
-        </div>
-      </header>
+  const exportMenu = (
+    <div className="relative" ref={exportDropdownRef}>
+      <button
+        id="lore-export-conversation-btn"
+        type="button"
+        onClick={() => setIsExportMenuOpen(!isExportMenuOpen)}
+        disabled={isExporting}
+        aria-expanded={isExportMenuOpen}
+        className="ag-control-btn inline-flex h-8 items-center gap-1.5 px-2.5 text-[12px] font-medium text-[var(--ag-text-primary)]"
+        title="Export conversation audit (questions, answers, layers, sources, latency)"
+      >
+        <Download className="h-3.5 w-3.5" />
+        <span className="hidden sm:inline">{isExporting ? 'Exporting…' : 'Export'}</span>
+        <ChevronDown className={`h-3 w-3 text-[var(--ag-text-muted)] transition-transform ${isExportMenuOpen ? 'rotate-180' : ''}`} />
+      </button>
 
-      {reviewCount > 0 && onNavigate && (
-        <button
-          type="button"
-          onClick={() => onNavigate('review')}
-          className="w-full sonoma-card px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[var(--ag-bg-control-subtle)]"
+      {isExportMenuOpen && (
+        <div
+          className="absolute right-0 top-full z-30 mt-1.5 w-64 rounded-xl border p-1 shadow-xl animate-in fade-in zoom-in-95 duration-150"
           style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
         >
-          <span className="text-[13px] text-[var(--ag-text-primary)]">
-            <span className="font-medium">{reviewCount}</span> items in Review Queue
-          </span>
-          <span className="text-[12px] text-[var(--ag-text-muted)]">Open →</span>
-        </button>
+          <div className="px-2.5 pb-1.5 pt-2 text-[11px] text-[var(--ag-text-muted)]">
+            Includes answers, governance layers, sources and latency.
+          </div>
+          {[
+            { icon: FileCode, label: 'Download JSON', run: () => handleExport('json', true) },
+            { icon: FileText, label: 'Download Markdown', run: () => handleExport('markdown', true) },
+            { icon: Copy, label: 'Copy JSON', run: () => handleExport('json', false) },
+            { icon: Copy, label: 'Copy Markdown', run: () => handleExport('markdown', false) },
+          ].map(({ icon: Icon, label, run }) => (
+            <button
+              key={label}
+              type="button"
+              onClick={run}
+              className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] text-[var(--ag-text-primary)] transition-colors hover:bg-[var(--ag-bg-control-subtle)]"
+            >
+              <Icon className="h-3.5 w-3.5 text-[var(--ag-text-secondary)]" />
+              {label}
+            </button>
+          ))}
+        </div>
       )}
+    </div>
+  );
 
-      {/* Main Grid: History | Chat | Review/Audit density rail */}
-      <div className="flex items-start gap-3">
-        {/* Desktop History Panel */}
-        <div className="hidden sm:block">
-          <ConversationHistoryPanel
-            workspaceId={workspaceId}
-            conversations={conversations}
-            activeConversationId={activeConversationId}
-            isLoading={isLoadingHistory}
-            searchQuery={historySearch}
-            onSearchChange={handleSearchHistory}
-            onSelectConversation={handleSelectConversation}
-            onNewConversation={handleNewConversation}
-            onRenameConversation={handleRenameConversation}
-            onDeleteConversation={handleDeleteConversation}
-            onExportConversation={(id) => handleExport('json', true, id)}
-            isOpen={isHistoryOpen}
-            onToggleOpen={() => setIsHistoryOpen(!isHistoryOpen)}
-            isMobile={false}
-          />
+  const openSources = (citations: Citation[], focusIndex: number | null) => {
+    setSourcesView({ citations, focusIndex });
+  };
+
+  const historyList = (
+    <ConversationHistoryPanel
+      conversations={conversations}
+      activeConversationId={activeConversationId}
+      isLoading={isLoadingHistory}
+      searchQuery={historySearch}
+      onSearchChange={handleSearchHistory}
+      onSelectConversation={(id) => {
+        setSourcesView(null);
+        handleSelectConversation(id);
+      }}
+      onNewConversation={handleNewConversation}
+      onRenameConversation={handleRenameConversation}
+      onDeleteConversation={handleDeleteConversation}
+      onExportConversation={(id) => handleExport('json', true, id)}
+    />
+  );
+
+  const suggestions = (
+    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      {sampleQueries.slice(0, 4).map((sq) => (
+        <button
+          key={sq}
+          type="button"
+          onClick={() => {
+            setQuery(sq);
+            handleExecute(sq);
+          }}
+          className="group flex cursor-pointer items-start gap-2.5 rounded-xl border px-3.5 py-3 text-left text-[13px] leading-snug text-[var(--ag-text-secondary)] transition-colors hover:border-[var(--brand-accent)] hover:text-[var(--ag-text-primary)]"
+          style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
+        >
+          <Search className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--ag-text-muted)] group-hover:text-[var(--brand-accent)]" />
+          <span>{sq}</span>
+        </button>
+      ))}
+    </div>
+  );
+
+  const errorBanner = error && (
+    <div
+      className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-[12px]"
+      style={{ backgroundColor: 'var(--error-bg)', color: 'var(--error)' }}
+      role="alert"
+    >
+      <span>{error}</span>
+      <button type="button" onClick={() => setError(null)} className="p-0.5 hover:opacity-80" aria-label="Dismiss error">
+        <X className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+
+  return (
+    <div className="flex h-full min-h-[520px] gap-4">
+      {historySlot && createPortal(historyList, historySlot)}
+
+      <section className="flex min-w-0 flex-1 flex-col" aria-label="Governed search">
+        {/* Toolbar */}
+        <div className="mx-auto flex h-10 w-full max-w-[760px] shrink-0 items-center justify-end gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
+            {reviewCount > 0 && onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate('review')}
+                className="hidden h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium sm:inline-flex"
+                style={{ backgroundColor: 'var(--well-amber-bg)', color: 'var(--well-amber-fg)' }}
+                title="Open review queue"
+              >
+                <AlertTriangle className="h-3.5 w-3.5" />
+                {reviewCount} in review
+              </button>
+            )}
+            {hasMessages && exportMenu}
+            {(hasMessages || isLoading) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSourcesView(null);
+                  handleNewConversation();
+                }}
+                className="ag-control-btn inline-flex h-8 cursor-pointer items-center gap-1.5 px-2.5 text-[12px] font-medium text-[var(--ag-text-primary)]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                New
+              </button>
+            )}
+          </div>
         </div>
 
-        {/* Mobile History Panel Drawer */}
-        <ConversationHistoryPanel
-          workspaceId={workspaceId}
-          conversations={conversations}
-          activeConversationId={activeConversationId}
-          isLoading={isLoadingHistory}
-          searchQuery={historySearch}
-          onSearchChange={handleSearchHistory}
-          onSelectConversation={handleSelectConversation}
-          onNewConversation={handleNewConversation}
-          onRenameConversation={handleRenameConversation}
-          onDeleteConversation={handleDeleteConversation}
-          onExportConversation={(id) => handleExport('json', true, id)}
-          isOpen={isMobileHistoryOpen}
-          onToggleOpen={() => setIsMobileHistoryOpen(!isMobileHistoryOpen)}
-          isMobile={true}
-        />
+        {exportNotification && (
+          <div
+            className="mx-auto mt-2 flex w-full max-w-[760px] shrink-0 items-center justify-between gap-2 rounded-lg px-3 py-2 text-[12px] font-medium"
+            style={{ backgroundColor: 'var(--success-bg)', color: 'var(--success)' }}
+            role="status"
+          >
+            <span className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4" />
+              {exportNotification}
+            </span>
+            <button type="button" onClick={() => setExportNotification(null)} className="p-0.5 hover:opacity-75" aria-label="Dismiss">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
 
-        {/* Main Conversation Stream & Input Area */}
-        <div className="flex-1 min-w-0 space-y-4">
-          {/* Conversation title row — minimal chrome */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 min-h-[36px]">
-            <div className="flex items-center gap-2 min-w-0">
-              {activeConversation ? (
-                isEditingTitle ? (
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      type="text"
-                      autoFocus
-                      value={editingTitleText}
-                      onChange={(e) => setEditingTitleText(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') handleSaveActiveTitle();
-                        if (e.key === 'Escape') setIsEditingTitle(false);
-                      }}
-                      className="px-2.5 py-1 rounded-[var(--ag-radius-md)] border text-[13px] font-medium bg-[var(--ag-bg-surface)] text-[var(--ag-text-primary)] focus:outline-none"
-                      style={{ borderColor: 'var(--ag-border-default)' }}
-                    />
-                    <button
-                      onClick={handleSaveActiveTitle}
-                      className="p-1.5 rounded-[var(--ag-radius-md)] bg-[var(--ag-bg-cta-primary)] text-[var(--ag-text-on-cta)]"
-                      title="Save"
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => setIsEditingTitle(false)}
-                      className="p-1.5 rounded-[var(--ag-radius-md)] text-[var(--ag-text-muted)]"
-                      title="Cancel"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2 truncate">
-                    <span className="text-[14px] font-semibold text-[var(--ag-text-primary)] truncate">
-                      {activeConversation.title}
-                    </span>
-                    <button
-                      onClick={() => {
-                        setEditingTitleText(activeConversation.title);
-                        setIsEditingTitle(true);
-                      }}
-                      className="p-1 rounded text-[var(--ag-text-muted)] hover:text-[var(--ag-text-primary)] transition"
-                      title="Rename conversation"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                )
-              ) : (
-                <span className="text-[14px] font-medium text-[var(--ag-text-muted)]">
-                  New inquiry
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              {activeConversation && activeConversation.messages.length > 0 && (
-                <div className="relative" ref={exportDropdownRef}>
-                  <button
-                    id="lore-export-conversation-btn"
-                    onClick={() => setIsExportMenuOpen(!isExportMenuOpen)}
-                    disabled={isExporting}
-                    className="px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition active:scale-95 cursor-pointer shadow-xs"
-                    style={{
-                      backgroundColor: isExportMenuOpen ? 'var(--accent-light)' : 'var(--bg-surface-soft)',
-                      borderColor: isExportMenuOpen ? 'var(--brand-accent)' : 'var(--border-color)',
-                      color: isExportMenuOpen ? 'var(--brand-accent)' : 'var(--text-primary)',
-                    }}
-                    title="Export full conversation audit (Questions, Answers, Layers, Sources, Latency)"
-                  >
-                    <Download className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
-                    <span>{isExporting ? 'Exporting...' : 'Export'}</span>
-                    <ChevronDown className={`w-3 h-3 text-[var(--text-muted)] transition-transform ${isExportMenuOpen ? 'rotate-180' : ''}`} />
-                  </button>
-
-                  {isExportMenuOpen && (
-                    <div 
-                      className="absolute right-0 top-full mt-2 w-72 sm:w-80 rounded-2xl border p-2 shadow-xl z-30 space-y-1 animate-in fade-in zoom-in-95 duration-150"
-                      style={{
-                        backgroundColor: 'var(--bg-surface)',
-                        borderColor: 'var(--border-color)',
-                        color: 'var(--text-primary)'
-                      }}
-                    >
-                      <div className="px-3 py-2 border-b text-left" style={{ borderColor: 'var(--border-color)' }}>
-                        <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--brand-accent)] flex items-center gap-1.5">
-                          <Download className="w-3.5 h-3.5" />
-                          <span>Full Conversation Export</span>
-                        </div>
-                        <p className="text-[10px] text-[var(--text-muted)] mt-0.5 leading-tight">
-                          Includes questions, answers, 8 governance layers, cited sources & proof, and latency timings.
-                        </p>
-                      </div>
-
-                      <div className="p-1 space-y-1">
-                        <button
-                          onClick={() => handleExport('json', true)}
-                          className="w-full flex items-center justify-between p-2 rounded-xl text-xs hover:bg-[var(--accent-light)] transition text-left cursor-pointer group"
-                        >
-                          <div className="flex items-center gap-2">
-                            <FileCode className="w-4 h-4 text-[var(--brand-accent)]" />
-                            <div>
-                              <div className="font-bold text-[var(--text-primary)]">Download JSON</div>
-                              <div className="text-[10px] text-[var(--text-muted)]">Full structured audit ledger</div>
-                            </div>
-                          </div>
-                          <Download className="w-3.5 h-3.5 text-[var(--text-muted)] group-hover:text-[var(--brand-accent)]" />
-                        </button>
-
-                        <button
-                          onClick={() => handleExport('markdown', true)}
-                          className="w-full flex items-center justify-between p-2 rounded-xl text-xs hover:bg-[var(--accent-light)] transition text-left cursor-pointer group"
-                        >
-                          <div className="flex items-center gap-2">
-                            <FileText className="w-4 h-4 text-[var(--brand-accent)]" />
-                            <div>
-                              <div className="font-bold text-[var(--text-primary)]">Download Markdown (.md)</div>
-                              <div className="text-[10px] text-[var(--text-muted)]">Executive audit report with tables</div>
-                            </div>
-                          </div>
-                          <Download className="w-3.5 h-3.5 text-[var(--text-muted)] group-hover:text-[var(--brand-accent)]" />
-                        </button>
-
-                        <div className="border-t my-1" style={{ borderColor: 'var(--border-color)' }} />
-
-                        <button
-                          onClick={() => handleExport('json', false)}
-                          className="w-full flex items-center justify-between p-2 rounded-xl text-xs hover:bg-[var(--accent-light)] transition text-left cursor-pointer group"
-                        >
-                          <div className="flex items-center gap-2">
-                            <Copy className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[var(--brand-accent)]" />
-                            <span className="font-semibold text-[var(--text-primary)]">Copy JSON to Clipboard</span>
-                          </div>
-                        </button>
-
-                        <button
-                          onClick={() => handleExport('markdown', false)}
-                          className="w-full flex items-center justify-between p-2 rounded-xl text-xs hover:bg-[var(--accent-light)] transition text-left cursor-pointer group"
-                        >
-                          <div className="flex items-center gap-2">
-                            <Copy className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[var(--brand-accent)]" />
-                            <span className="font-semibold text-[var(--text-primary)]">Copy Markdown to Clipboard</span>
-                          </div>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {activeConversation && (
-                <button
-                  onClick={handleNewConversation}
-                  className="px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
-                  style={{
-                    backgroundColor: 'var(--bg-surface-soft)',
-                    borderColor: 'var(--border-color)',
-                    color: 'var(--text-primary)',
-                  }}
-                >
-                  <Plus className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
-                  <span>Start New</span>
-                </button>
-              )}
+        {!hasMessages && !isLoading ? (
+          /* Input-first start: heading, composer and suggestions centred together */
+          <div className="flex min-h-0 flex-1 overflow-y-auto">
+            <div className="m-auto w-full max-w-[720px] space-y-5 py-10">
+              <div className="space-y-1.5 text-center">
+                <h1 className="text-[26px] font-semibold tracking-tight text-[var(--ag-text-primary)]">
+                  {language === 'bn' ? 'আপনার নথি থেকে প্রশ্ন করুন' : 'What do you need to know?'}
+                </h1>
+                <p className="text-[13px] text-[var(--ag-text-muted)]">
+                  Answers are checked by every governance layer and cite authority-ranked sources.
+                </p>
+              </div>
+              {errorBanner}
+              {renderComposer()}
+              {suggestions}
             </div>
           </div>
-
-          {/* Export Toast Notification */}
-          {exportNotification && (
-            <div 
-              className="p-3 rounded-xl border text-xs font-semibold flex items-center justify-between gap-2 shadow-sm animate-in fade-in"
-              style={{
-                backgroundColor: 'var(--success-bg)',
-                borderColor: 'var(--border-color)',
-                color: 'var(--success)',
-              }}
-            >
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4" />
-                <span>{exportNotification}</span>
-              </div>
-              <button onClick={() => setExportNotification(null)} className="p-0.5 hover:opacity-75 cursor-pointer">
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
-
-          {/* Scope — single quiet control, not a competing card */}
-          <div className="flex items-center gap-2">
-            <label className="text-[12px] text-[var(--ag-text-muted)] shrink-0" htmlFor="rag-scope">
-              Scope
-            </label>
-            <select
-              id="rag-scope"
-              value={selectedDocId}
-              onChange={(e) => setSelectedDocId(e.target.value)}
-              className="flex-1 min-w-0 h-9 border rounded-[var(--ag-radius-md)] px-3 text-[13px] focus:outline-none cursor-pointer"
-              style={{
-                backgroundColor: 'var(--ag-bg-surface)',
-                borderColor: 'var(--ag-border-default)',
-                color: 'var(--ag-text-primary)',
-              }}
-            >
-              <option value="all">
-                All sources ({documents?.length || 0})
-              </option>
-              {documents && documents.map((doc: any) => (
-                <option key={doc.id} value={doc.id}>
-                  {doc.title || doc.original_filename}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Chat Messages Stream or Welcome Hero */}
-          <div className="min-h-[280px] space-y-4">
-            {(!activeConversation || activeConversation.messages.length === 0) ? (
-              /* Quiet empty / starter — solo library empty-state density */
-              <div
-                className="sonoma-card p-6 sm:p-8 space-y-6"
-                style={{
-                  backgroundColor: 'var(--ag-bg-surface)',
-                  borderColor: 'var(--ag-border-default)',
-                }}
-              >
-                <div className="space-y-1 max-w-lg">
-                  <h3 className="text-[15px] font-semibold text-[var(--ag-text-primary)]">
-                    Ask a governed question
-                  </h3>
-                  <p className="text-[13px] text-[var(--ag-text-muted)] leading-relaxed">
-                    Answers cite authority-ranked sources.
-                  </p>
-                </div>
-
-                <div className="text-left">{renderQueryInput(false)}</div>
-
-                {isLoading && (
-                  <div className="ag-empty-state py-8">
-                    {t('rag.searching', 'Evaluating governed pipeline…')}
-                  </div>
-                )}
-
-                {error && (
-                  <div
-                    className="p-3 rounded-[var(--ag-radius-lg)] border text-[13px] flex items-center justify-between gap-3 text-left"
-                    style={{
-                      backgroundColor: 'var(--error-bg)',
-                      borderColor: 'var(--border-color)',
-                      color: 'var(--error)',
-                    }}
-                  >
-                    <span>{error}</span>
-                    <button
-                      type="button"
-                      onClick={() => setError(null)}
-                      className="p-1 rounded text-[var(--error)] hover:opacity-80"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                )}
-
-                <div className="space-y-1.5 pt-1">
-                  <div className="text-[12px] text-[var(--ag-text-muted)]">Try asking</div>
-                  <ul className="space-y-0.5">
-                    {sampleQueries.slice(0, 3).map((sq, idx) => (
-                      <li key={idx}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setQuery(sq);
-                            handleExecute(sq);
-                          }}
-                          className="w-full text-left text-[13px] px-3 py-2 rounded-[var(--ag-radius-md)] text-[var(--ag-text-secondary)] hover:text-[var(--ag-text-primary)] hover:bg-[var(--ag-bg-control-subtle)] cursor-pointer transition-colors"
-                        >
-                          {sq}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            ) : (
-              /* Chat Messages Stream */
-              <div className="space-y-4 pb-2">
-                {activeConversation.messages.map((msg, idx) => (
+        ) : (
+          <>
+            <div className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
+              <div className="mx-auto w-full max-w-[760px] space-y-6 pb-8 pt-4">
+                {activeConversation?.messages.map((msg, idx) => (
                   <GovernedMessageCard
                     key={msg.id || idx}
                     message={msg}
@@ -1004,64 +764,41 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
                     language={language}
                     activeScopeTitle={selectedDocId !== 'all' ? selectedDocObj?.title : undefined}
                     totalSourcesCount={documents?.length || 0}
+                    onOpenSources={openSources}
                   />
                 ))}
 
-                {/* In-Flight Query Spinner for follow-up turns */}
                 {isLoading && (
-                  <div 
-                    className="p-6 rounded-2xl border text-center space-y-2 animate-in fade-in"
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      borderColor: 'var(--border-color)',
-                    }}
-                  >
-                    <div 
-                      className="w-6 h-6 border-2 border-t-transparent rounded-full animate-spin mx-auto"
-                      style={{
-                        borderColor: 'var(--brand-accent)',
-                        borderTopColor: 'transparent',
-                      }}
+                  <div className="flex items-center gap-3 py-2" role="status">
+                    <span
+                      className="h-4 w-4 shrink-0 animate-spin rounded-full border-2"
+                      style={{ borderColor: 'var(--brand-accent)', borderTopColor: 'transparent' }}
                     />
-                    <div className="text-sm font-bold text-[var(--text-primary)]">
-                      {t('rag.searching', 'Evaluating Governed RAG Pipeline...')}
-                    </div>
-                    <div className="text-xs text-[var(--text-muted)] max-w-md mx-auto">
-                      Arbitrating 9-state precedence ladder, checking document authority dominance, and verifying citations...
-                    </div>
+                    <span className="text-[13px] text-[var(--ag-text-secondary)]">
+                      Checking permissions, source authority and evidence…
+                    </span>
                   </div>
                 )}
-
-                {/* Error Banner for follow-up turns */}
-                {error && (
-                  <div 
-                    className="p-4 rounded-xl border text-xs sm:text-sm flex items-center justify-between gap-3"
-                    style={{
-                      backgroundColor: 'var(--error-bg)',
-                      borderColor: 'var(--border-color)',
-                      color: 'var(--error)',
-                    }}
-                  >
-                    <span>{error}</span>
-                    <button
-                      onClick={() => setError(null)}
-                      className="p-1 rounded text-[var(--error)] hover:opacity-80"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                )}
-
                 <div ref={messagesEndRef} />
-
-                {/* Sticky Query Input for follow-up turns */}
-                {renderQueryInput(true)}
               </div>
-            )}
-          </div>
-        </div>
+            </div>
 
-      </div>
+            <div className="mx-auto w-full max-w-[760px] shrink-0 space-y-2 pt-2">
+              {errorBanner}
+              {renderComposer()}
+            </div>
+          </>
+        )}
+      </section>
+
+      {sourcesView && (
+        <SourcesPanel
+          citations={sourcesView.citations}
+          focusIndex={sourcesView.focusIndex}
+          onFocus={(i) => setSourcesView((v) => (v ? { ...v, focusIndex: i } : v))}
+          onClose={() => setSourcesView(null)}
+        />
+      )}
     </div>
   );
 };

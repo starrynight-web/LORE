@@ -55,7 +55,6 @@ const SETTINGS_SECTIONS: { id: string; label: string; icon: LucideIcon; danger?:
   { id: 'api', label: 'AI Connect', icon: Zap },
   { id: 'mcp', label: 'MCP Server Hub', icon: Server },
   { id: 'compliance_packs', label: 'Compliance & Sovereignty', icon: ShieldCheck },
-  { id: 'layers', label: '9 Governance Layers', icon: Shield },
   { id: 'team', label: 'Plans, Usage & Team', icon: Users },
   { id: 'maintenance', label: 'Database & Maintenance', icon: Trash2, danger: true },
 ];
@@ -78,6 +77,8 @@ interface OrgSettingsProps {
   userRole?: string;
   onRefreshOrg?: () => void;
   initialSection?: string;
+  /** `layers` renders only the governance engine section (used under Governance). */
+  mode?: 'settings' | 'layers';
 }
 
 export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
@@ -85,7 +86,8 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
   currentWorkspace,
   userRole = 'member',
   onRefreshOrg,
-  initialSection = 'all'
+  initialSection = 'all',
+  mode = 'settings',
 }) => {
   const { t } = useI18n();
   const [activeSection, setActiveSection] = useState<string>(
@@ -588,6 +590,7 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
   return (
     <div className="max-w-6xl mx-auto space-y-6">
       {/* Top Header */}
+      {mode === 'settings' && (
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-extrabold text-[var(--text-primary)] tracking-tight flex items-center gap-3">
@@ -613,6 +616,7 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
           </span>
         </div>
       </div>
+      )}
 
       {message && (
         <div 
@@ -643,6 +647,7 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
       )}
 
       <div className="flex flex-col md:flex-row gap-6 items-start">
+        {mode === 'settings' && (
         <nav
           aria-label="Settings sections"
           className="w-full md:w-60 shrink-0 md:sticky md:top-4 flex md:flex-col gap-0.5 overflow-x-auto md:overflow-visible p-1.5 rounded-xl border"
@@ -674,12 +679,13 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
             );
           })}
         </nav>
+        )}
 
         <div className="flex-1 min-w-0 w-full space-y-6">
       {/* =====================================================================
           AI Inference & Custom API Connect (Master Prompt: Groq & gpt-oss-120B)
           ===================================================================== */}
-      {(
+      {mode === 'settings' && (
         <div id="settings-api" data-settings-section="api" 
           className="p-6 rounded-2xl border shadow-sm space-y-5"
           style={{
@@ -1134,7 +1140,7 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
       {/* =====================================================================
           LORE MCP Server Hub & Generator (Master Prompt: Claude/Cursor/Windsurf)
           ===================================================================== */}
-      {(
+      {mode === 'settings' && (
         <div id="settings-mcp" data-settings-section="mcp" 
           className="p-6 rounded-2xl border shadow-sm space-y-5"
           style={{
@@ -1307,7 +1313,7 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
       {/* =====================================================================
           GOVERNANCE COMPLIANCE PACKS & SOVEREIGNTY (docs/enterprise/fix/knowledge.md §1 & §4)
           ===================================================================== */}
-      {(
+      {mode === 'settings' && (
         <div id="settings-compliance_packs" data-settings-section="compliance_packs" 
           className="p-6 rounded-2xl border shadow-sm space-y-6"
           style={{
@@ -1528,7 +1534,7 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
       {/* =====================================================================
           9-LAYER ENTERPRISE GOVERNANCE ENGINE & POLICY STUDIO (lore.md §3, §4, §10)
           ===================================================================== */}
-      {(
+      {mode === 'layers' && (
         <div id="settings-layers" data-settings-section="layers" 
           className="p-6 rounded-2xl border shadow-sm space-y-6"
           style={{
@@ -1871,7 +1877,7 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
       )}
 
       {/* Quota Usage Meters & Team Management */}
-      {(
+      {mode === 'settings' && (
         <div id="settings-team" data-settings-section="team" className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div 
@@ -2235,7 +2241,7 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
       )}
 
       {/* Workspace Database & Storage Maintenance (Danger Zone) */}
-      {(
+      {mode === 'settings' && (
         <div id="settings-maintenance" data-settings-section="maintenance" 
           className="p-6 sonoma-card border space-y-5"
           style={{

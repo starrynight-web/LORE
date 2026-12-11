@@ -19,6 +19,7 @@ import { KnowledgeGridView } from '@/components/KnowledgeGridView';
 import { EnterpriseConnectorsView } from '@/components/EnterpriseConnectorsView';
 import { CommandPalette } from '@/components/CommandPalette';
 import { StatusBar } from '@/components/StatusBar';
+import { DestinationTabs } from '@/components/DestinationTabs';
 import { 
   api, 
   Workspace, 
@@ -280,7 +281,6 @@ export default function Home() {
           }}
           reviewCount={reviewDocs.length}
           activeJobsCount={activeJobsCount}
-          connectorCount={5}
           isOpen={isSidebarOpen}
           onClose={() => setIsSidebarOpen(false)}
           currentOrg={currentOrg}
@@ -322,6 +322,15 @@ export default function Home() {
             </div>
           ) : (
             <>
+              <DestinationTabs
+                activeTab={activeTab}
+                onSelect={setActiveTab}
+                counts={{
+                  review: { value: reviewDocs.length, warning: true },
+                  activity: { value: activeJobsCount },
+                }}
+              />
+
               {activeTab === 'overview' && (
                 <OverviewView
                   documents={documents}
@@ -415,13 +424,23 @@ export default function Home() {
                 />
               )}
 
-              {(activeTab === 'settings' || activeTab === 'api_connect' || activeTab === 'mcp_server' || activeTab === 'governance_layers') && (
+              {(activeTab === 'settings' || activeTab === 'api_connect' || activeTab === 'mcp_server') && (
                 <OrganizationSettingsView
                   currentOrg={currentOrg}
                   currentWorkspace={currentWorkspace}
                   userRole={currentOrg?.role}
                   onRefreshOrg={handleRefreshCurrentWorkspace}
-                  initialSection={activeTab === 'api_connect' ? 'api' : activeTab === 'mcp_server' ? 'mcp' : activeTab === 'governance_layers' ? 'layers' : 'all'}
+                  initialSection={activeTab === 'api_connect' ? 'api' : activeTab === 'mcp_server' ? 'mcp' : 'all'}
+                />
+              )}
+
+              {activeTab === 'governance_layers' && (
+                <OrganizationSettingsView
+                  mode="layers"
+                  currentOrg={currentOrg}
+                  currentWorkspace={currentWorkspace}
+                  userRole={currentOrg?.role}
+                  onRefreshOrg={handleRefreshCurrentWorkspace}
                 />
               )}
             </>

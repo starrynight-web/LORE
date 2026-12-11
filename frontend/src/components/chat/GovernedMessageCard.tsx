@@ -1,34 +1,21 @@
 'use client';
 
-import React, { useState } from 'react';
-import { 
-  User, 
-  Sparkles, 
-  ShieldCheck, 
-  CheckCircle2, 
-  Scale, 
-  AlertTriangle, 
-  Clock, 
-  FileText, 
-  ShieldAlert, 
-  Cpu, 
-  ChevronDown, 
-  ChevronUp, 
-  Quote, 
-  Shield, 
-  Layers, 
-  RotateCcw,
+import React, { useMemo, useState } from 'react';
+import {
   AlertCircle,
-  FileCheck,
-  Activity,
+  AlertTriangle,
+  Check,
+  ChevronDown,
+  Copy,
   Key,
   Paperclip,
-  Lock,
-  Copy,
-  Check,
-  X
+  RotateCcw,
+  ShieldCheck,
+  X,
 } from 'lucide-react';
 import { ChatMessage, Citation, api, ZkAttestationEnvelope } from '@/lib/api';
+import { LayerCheckList, LayerDots, VerdictLine, summarizeLayers } from './GovernanceVisuals';
+import { RichText } from './RichText';
 
 interface GovernedMessageCardProps {
   message: ChatMessage;
@@ -36,23 +23,74 @@ interface GovernedMessageCardProps {
   language?: 'en' | 'bn';
   activeScopeTitle?: string;
   totalSourcesCount?: number;
+  /** Opens the shared sources panel for this answer, focused on one citation. */
+  onOpenSources?: (citations: Citation[], focusIndex: number | null) => void;
 }
+
+interface SourceGroup {
+  key: string;
+  title: string;
+  rank: number;
+  firstIndex: number;
+  count: number;
+  direct: boolean;
+}
+
+function groupSources(citations: Citation[]): SourceGroup[] {
+  const groups = new Map<string, SourceGroup>();
+  citations.forEach((cit, index) => {
+    const key = cit.document_id || cit.document_title || String(index);
+    const existing = groups.get(key);
+    if (existing) {
+      existing.count += 1;
+      existing.direct ||= cit.evidence_type === 'direct';
+      existing.rank = Math.max(existing.rank, cit.authority_level || 0);
+    } else {
+      groups.set(key, {
+        key,
+        title: cit.document_title,
+        rank: cit.authority_level || 0,
+        firstIndex: index,
+        count: 1,
+        direct: cit.evidence_type === 'direct',
+      });
+    }
+  });
+  return [...groups.values()].sort((a, b) => b.rank - a.rank);
+}
+
+const formatTime = (isoString?: string) => {
+  if (!isoString) return '';
+  try {
+    return new Date(isoString).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  } catch {
+    return '';
+  }
+};
+
+const formatLatency = (ms: number) => (ms < 1000 ? `${ms.toFixed(0)} ms` : `${(ms / 1000).toFixed(1)} s`);
 
 export const GovernedMessageCard: React.FC<GovernedMessageCardProps> = ({
   message,
   onRetry,
-  language = 'en',
   activeScopeTitle,
-  totalSourcesCount
+  totalSourcesCount,
+  onOpenSources,
 }) => {
-  const [showEvidenceDetails, setShowEvidenceDetails] = useState(false);
-  const [showLayersInspector, setShowLayersInspector] = useState(false);
+  const [showLayers, setShowLayers] = useState(false);
   const [zkEnvelope, setZkEnvelope] = useState<ZkAttestationEnvelope | null>(
-    (message as any).zk_attestation || null
+    (message as ChatMessage & { zk_attestation?: ZkAttestationEnvelope }).zk_attestation || null
   );
   const [isGeneratingZk, setIsGeneratingZk] = useState(false);
   const [showZkModal, setShowZkModal] = useState(false);
   const [zkCopied, setZkCopied] = useState(false);
+  const [answerCopied, setAnswerCopied] = useState(false);
+
+  const effectiveCitations: Citation[] = useMemo(
+    () => message.revalidated_citations || message.citations || [],
+    [message.revalidated_citations, message.citations]
+  );
+  const sourceGroups = useMemo(() => groupSources(effectiveCitations), [effectiveCitations]);
 
   const handleExportZkProof = async () => {
     if (zkEnvelope) {
@@ -61,9 +99,9 @@ export const GovernedMessageCard: React.FC<GovernedMessageCardProps> = ({
     }
     try {
       setIsGeneratingZk(true);
-      const wsId = (message as any).workspace_id || (message as any).workspace || 'default-workspace';
+      const raw = message as ChatMessage & { workspace_id?: string; workspace?: string };
       const envelope = await api.generateZkAttestation({
-        workspace_id: wsId,
+        workspace_id: raw.workspace_id || raw.workspace || 'default-workspace',
         decision_type: message.decision_type || 'general_inquiry',
         required_authority_floor: 4,
         evidence_status: (message.governance_state === 'supported' || message.governance_state === 'qualified') ? 'satisfied' : 'unsatisfied'
@@ -77,729 +115,200 @@ export const GovernedMessageCard: React.FC<GovernedMessageCardProps> = ({
     }
   };
 
-  // Helper for Status Badge
-  const getStateBadge = (state?: string, directive?: string) => {
-    const s = (state || 'unknown').toLowerCase();
-    const d = (directive || 'proceed').toUpperCase();
-
-    switch (s) {
-      case 'supported':
-        return (
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span 
-              className="px-2.5 py-0.8 rounded-full text-[11px] font-bold uppercase tracking-wider border flex items-center gap-1.5"
-              style={{
-                backgroundColor: 'var(--success-bg)',
-                borderColor: 'var(--border-color)',
-                color: 'var(--success)',
-              }}
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>SUPPORTED</span>
-            </span>
-            <span 
-              className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded border"
-              style={{
-                backgroundColor: 'var(--accent-light)',
-                borderColor: 'var(--border-color)',
-                color: 'var(--brand-accent)',
-              }}
-            >
-              DIRECTIVE: {d}
-            </span>
-          </div>
-        );
-      case 'qualified':
-        return (
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span 
-              className="px-2.5 py-0.8 rounded-full text-[11px] font-bold uppercase tracking-wider border flex items-center gap-1.5"
-              style={{
-                backgroundColor: 'var(--warning-bg)',
-                borderColor: 'var(--border-color)',
-                color: 'var(--warning)',
-              }}
-            >
-              <Scale className="w-3.5 h-3.5" />
-              <span>QUALIFIED BY GOVERNANCE</span>
-            </span>
-            <span 
-              className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded border"
-              style={{
-                backgroundColor: 'var(--warning-bg)',
-                borderColor: 'var(--border-color)',
-                color: 'var(--warning)',
-              }}
-            >
-              DIRECTIVE: {d}
-            </span>
-          </div>
-        );
-      case 'insufficient':
-        return (
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span 
-              className="px-2.5 py-0.8 rounded-full text-[11px] font-bold uppercase tracking-wider border flex items-center gap-1.5"
-              style={{
-                backgroundColor: 'var(--error-bg)',
-                borderColor: 'var(--border-color)',
-                color: 'var(--error)',
-              }}
-            >
-              <AlertTriangle className="w-3.5 h-3.5" />
-              <span>INSUFFICIENT EVIDENCE</span>
-            </span>
-            <span 
-              className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded border"
-              style={{
-                backgroundColor: 'var(--error-bg)',
-                borderColor: 'var(--border-color)',
-                color: 'var(--error)',
-              }}
-            >
-              DIRECTIVE: {d}
-            </span>
-          </div>
-        );
-      case 'conflicting':
-        return (
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span 
-              className="px-2.5 py-0.8 rounded-full text-[11px] font-bold uppercase tracking-wider border flex items-center gap-1.5"
-              style={{
-                backgroundColor: 'var(--warning-bg)',
-                borderColor: 'var(--border-color)',
-                color: 'var(--warning)',
-              }}
-            >
-              <Scale className="w-3.5 h-3.5" />
-              <span>CONFLICT DETECTED</span>
-            </span>
-            <span 
-              className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded border"
-              style={{
-                backgroundColor: 'var(--warning-bg)',
-                borderColor: 'var(--border-color)',
-                color: 'var(--warning)',
-              }}
-            >
-              DIRECTIVE: {d}
-            </span>
-          </div>
-        );
-      case 'denied':
-        return (
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span 
-              className="px-2.5 py-0.8 rounded-full text-[11px] font-bold uppercase tracking-wider border flex items-center gap-1.5"
-              style={{
-                backgroundColor: 'var(--error-bg)',
-                borderColor: 'var(--border-color)',
-                color: 'var(--error)',
-              }}
-            >
-              <ShieldAlert className="w-3.5 h-3.5" />
-              <span>ACCESS DENIED</span>
-            </span>
-            <span 
-              className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded border"
-              style={{
-                backgroundColor: 'var(--error-bg)',
-                borderColor: 'var(--border-color)',
-                color: 'var(--error)',
-              }}
-            >
-              DIRECTIVE: {d}
-            </span>
-          </div>
-        );
-      default:
-        return (
-          <span 
-            className="px-2.5 py-0.8 rounded-full text-[11px] font-mono uppercase tracking-wider border"
-            style={{
-              backgroundColor: 'var(--bg-surface-soft)',
-              borderColor: 'var(--border-color)',
-              color: 'var(--text-secondary)',
-            }}
-          >
-            {s} • {d}
-          </span>
-        );
-    }
-  };
-
-  const getDocumentStatusBadge = (status?: string) => {
-    const norm = (status || 'unknown').toLowerCase();
-    switch (norm) {
-      case 'approved':
-        return (
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border flex items-center gap-1 bg-[var(--success-bg)] border-[var(--border-color)] text-[var(--success)]">
-            <CheckCircle2 className="w-3 h-3" />
-            <span>Approved</span>
-          </span>
-        );
-      case 'draft':
-        return (
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border flex items-center gap-1 bg-[var(--warning-bg)] border-[var(--border-color)] text-[var(--warning)]">
-            <AlertTriangle className="w-3 h-3" />
-            <span>Draft</span>
-          </span>
-        );
-      case 'future-effective':
-        return (
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border flex items-center gap-1 bg-[var(--accent-light)] border-[var(--border-color)] text-[var(--brand-accent)]">
-            <Clock className="w-3 h-3" />
-            <span>Future-Effective</span>
-          </span>
-        );
-      case 'superseded':
-        return (
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border flex items-center gap-1 bg-[var(--error-bg)] border-[var(--border-color)] text-[var(--error)]">
-            <Scale className="w-3 h-3" />
-            <span>Superseded</span>
-          </span>
-        );
-      default:
-        return (
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border flex items-center gap-1 bg-[var(--bg-surface-soft)] border-[var(--border-color)] text-[var(--text-secondary)]">
-            <span>{norm}</span>
-          </span>
-        );
-    }
-  };
-
-  const getEvidenceTypeBadge = (evidenceType?: string) => {
-    if (evidenceType === 'direct') {
-      return (
-        <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase border flex items-center gap-1 bg-[var(--accent-light)] border-[var(--border-color)] text-[var(--brand-accent)]">
-          <ShieldCheck className="w-3 h-3" />
-          <span>Direct Evidence</span>
-        </span>
-      );
-    }
-    return (
-      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase border flex items-center gap-1 bg-[var(--bg-surface-soft)] border-[var(--border-color)] text-[var(--text-secondary)]">
-        <Scale className="w-3 h-3" />
-        <span>Inference</span>
-      </span>
-    );
-  };
-
-  // Safe formatting for timestamp
-  const formatTime = (isoString?: string) => {
-    if (!isoString) return '';
-    try {
-      return new Date(isoString).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    } catch (e) {
-      return '';
-    }
-  };
-
-  // Render User Message
+  // The question reads as the heading of its answer (answer-engine layout).
   if (message.role === 'user') {
     const attachedDoc = message.retrieval_config?.attached_document;
-
     return (
-      <div className="flex justify-end my-3">
-        <div 
-          className="max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-tr-sm p-4 border shadow-xs space-y-2 transition-all"
-          style={{
-            backgroundColor: 'var(--accent-light)',
-            borderColor: 'var(--brand-accent)',
-          }}
-        >
-          <div className="flex items-center justify-between gap-3 text-[11px] font-mono pb-1 border-b border-[var(--brand-accent)]/20">
-            <span className="font-bold text-[var(--brand-accent)] flex items-center gap-1.5">
-              <User className="w-3.5 h-3.5" />
-              You
-            </span>
-            <span className="text-[var(--text-muted)] text-[10px]">
-              {formatTime(message.created_at)}
+      <div className="space-y-2.5 border-t pt-8 first:border-t-0 first:pt-0" style={{ borderColor: 'var(--ag-border-default)' }}>
+        <h2 className="text-[22px] font-semibold leading-snug tracking-tight text-[var(--ag-text-primary)] whitespace-pre-wrap">
+          {message.content}
+        </h2>
+        {attachedDoc && (
+          <div
+            className="inline-flex max-w-full items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[12px]"
+            style={{ borderColor: 'var(--ag-border-default)', backgroundColor: 'var(--ag-bg-surface)' }}
+          >
+            <Paperclip className="h-3.5 w-3.5 shrink-0 text-[var(--brand-accent)]" />
+            <span className="truncate font-medium text-[var(--ag-text-primary)]">{attachedDoc.filename}</span>
+            <span className="shrink-0 text-[var(--ag-text-muted)]">
+              {[attachedDoc.doc_type, attachedDoc.pages_count > 0 && `${attachedDoc.pages_count} pp`, 'reviewed ephemerally']
+                .filter(Boolean)
+                .join(' · ')}
             </span>
           </div>
-
-          {attachedDoc && (
-            <div 
-              className="flex items-center gap-2.5 p-2 rounded-xl border text-xs font-mono shadow-2xs"
-              style={{
-                backgroundColor: 'var(--bg-card)',
-                borderColor: 'var(--border-color)',
-              }}
-            >
-              <div className="p-1.5 rounded-lg bg-[var(--brand-accent)]/10 text-[var(--brand-accent)] shrink-0">
-                <Paperclip className="w-4 h-4" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="font-semibold text-[var(--text-primary)] truncate">
-                  {attachedDoc.filename}
-                </div>
-                <div className="text-[10px] text-[var(--text-muted)] flex items-center gap-1.5 mt-0.5">
-                  <span className="uppercase px-1 py-0.2 rounded bg-[var(--border-color)]/30 font-bold">
-                    {attachedDoc.doc_type || 'DOC'}
-                  </span>
-                  {attachedDoc.pages_count > 0 && (
-                    <span>• {attachedDoc.pages_count} {attachedDoc.pages_count === 1 ? 'page' : 'pages'}</span>
-                  )}
-                  {attachedDoc.file_size > 0 && (
-                    <span>• {(attachedDoc.file_size / 1024).toFixed(1)} KB</span>
-                  )}
-                  <span>• Ephemeral Audit Target</span>
-                </div>
-              </div>
-            </div>
-          )}
-
-          <p className="text-xs sm:text-sm font-medium text-[var(--text-primary)] leading-relaxed whitespace-pre-wrap">
-            {message.content}
-          </p>
-        </div>
+        )}
       </div>
     );
   }
 
-  // Render Failed Turn
   if (message.status === 'failed') {
     return (
-      <div className="flex justify-start my-3">
-        <div 
-          className="w-full max-w-3xl rounded-2xl p-4 border space-y-2 shadow-xs"
-          style={{
-            backgroundColor: 'var(--error-bg)',
-            borderColor: 'var(--border-color)',
-            color: 'var(--error)',
-          }}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
-              <AlertCircle className="w-4 h-4" />
-              Governed Query Failed
-            </span>
-            <span className="text-[10px] font-mono">{formatTime(message.created_at)}</span>
-          </div>
-          <p className="text-xs leading-relaxed font-mono">
+      <div className="flex items-start gap-3 rounded-xl px-4 py-3" style={{ backgroundColor: 'var(--error-bg)', color: 'var(--error)' }} role="alert">
+        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+        <div className="min-w-0 flex-1 space-y-1">
+          <p className="text-[13px] font-semibold">The governed query failed</p>
+          <p className="text-[12px] leading-relaxed opacity-90">
             {message.error_message || 'The model or retrieval service encountered an unrecoverable failure.'}
           </p>
-          {onRetry && (
-            <div className="pt-1">
-              <button
-                onClick={() => onRetry(message.content)}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold border flex items-center gap-1.5 transition cursor-pointer active:scale-95 bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--border-color)]"
-              >
-                <RotateCcw className="w-3 h-3 text-[var(--brand-accent)]" />
-                <span>Retry Turn</span>
-              </button>
-            </div>
-          )}
         </div>
+        {onRetry && (
+          <button
+            type="button"
+            onClick={() => onRetry(message.content)}
+            className="ag-control-btn inline-flex h-8 shrink-0 items-center gap-1.5 px-2.5 text-[12px] font-medium text-[var(--ag-text-primary)]"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Retry
+          </button>
+        )}
       </div>
     );
   }
 
-  // Render Assistant Message with full LORE Governed fidelity
-  const effectiveCitations: Citation[] = message.revalidated_citations || message.citations || [];
   const layersBreakdown = message.layers_breakdown;
+  const layerSummary = layersBreakdown ? summarizeLayers(layersBreakdown, message.governance_state) : null;
+  const canAttest = message.governance_state === 'supported' || message.governance_state === 'qualified' || !!zkEnvelope;
 
   return (
-    <div className="flex justify-start my-4">
-      <div 
-        className="w-full rounded-2xl p-4 sm:p-5 border shadow-sm space-y-4 transition-all duration-200"
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          borderColor: 'var(--border-color)',
-        }}
-      >
-        {/* Top Header: LORE Governance State & Metadata */}
-        <div 
-          className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b pb-3"
-          style={{ borderColor: 'var(--border-color)' }}
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <VerdictLine state={message.governance_state} directive={message.governance_directive} />
+        <span
+          className="text-[11px] text-[var(--ag-text-muted)]"
+          title={[message.trace_id && `Trace ${message.trace_id}`, message.latency_ms != null && `${message.latency_ms.toFixed(1)} ms`]
+            .filter(Boolean)
+            .join(' · ')}
         >
-          <div className="flex items-center gap-2 flex-wrap">
-            {getStateBadge(message.governance_state, message.governance_directive)}
-            <span 
-              className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold border flex items-center gap-1"
-              style={{
-                backgroundColor: 'var(--bg-surface-soft)',
-                borderColor: 'var(--border-color)',
-                color: 'var(--brand-accent)',
-              }}
-            >
-              <Cpu className="w-3 h-3 text-[var(--brand-accent)]" />
-              LORE Governed Engine
-            </span>
+          {activeScopeTitle ? `Scoped to ${activeScopeTitle}` : `${totalSourcesCount ?? 'All'} sources searched`}
+          {message.latency_ms != null && ` · ${formatLatency(message.latency_ms)}`}
+        </span>
+      </div>
 
-            {/* Active Scope Badge (Phase 4) */}
-            <span 
-              className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold border flex items-center gap-1"
-              style={{
-                backgroundColor: 'var(--bg-surface-soft)',
-                borderColor: 'var(--border-color)',
-                color: activeScopeTitle ? 'var(--brand-accent)' : 'var(--text-secondary)',
-              }}
-            >
-              <FileText className="w-3 h-3 text-[var(--brand-accent)]" />
-              <span>{activeScopeTitle ? `Scoped to: ${activeScopeTitle}` : `Searched: All ${totalSourcesCount || 'Knowledge'} Sources`}</span>
-            </span>
+      <RichText text={message.content} className="text-[15px] leading-7 text-[var(--ag-text-primary)]" />
 
-            {/* Answer Latency */}
-            {message.latency_ms != null && (
-              <span 
-                className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold border flex items-center gap-1"
+      {message.evidence_missing && message.evidence_missing.length > 0 && (
+        <div className="space-y-1.5 rounded-xl px-4 py-3" style={{ backgroundColor: 'var(--warning-bg)' }}>
+          <p className="flex items-center gap-1.5 text-[12px] font-semibold" style={{ color: 'var(--warning)' }}>
+            <AlertTriangle className="h-3.5 w-3.5" />
+            Missing mandatory evidence
+          </p>
+          <ul className="space-y-1 text-[13px] text-[var(--ag-text-primary)]">
+            {message.evidence_missing.map((me, idx) => (
+              <li key={idx}>
+                <span className="font-medium">{me.requirement}</span>
+                <span className="text-[var(--ag-text-secondary)]">
+                  {' '}— {me.explanation || (me as typeof me & { description?: string }).description || 'Required by the policy checklist'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {sourceGroups.length > 0 && (
+        <div className="flex flex-wrap gap-1.5" aria-label="Sources used">
+          {sourceGroups.map((g) => (
+            <button
+              key={g.key}
+              type="button"
+              onClick={() => onOpenSources?.(effectiveCitations, g.firstIndex)}
+              title={`${g.title} · authority rank ${g.rank}${g.direct ? ' · direct evidence' : ''}`}
+              className="inline-flex h-7 max-w-[260px] cursor-pointer items-center gap-1.5 rounded-full border pl-1 pr-2.5 text-[12px] text-[var(--ag-text-secondary)] transition-colors hover:border-[var(--brand-accent)] hover:text-[var(--ag-text-primary)]"
+              style={{ borderColor: 'var(--ag-border-default)', backgroundColor: 'var(--ag-bg-surface)' }}
+            >
+              <span
+                className="rounded-full px-1.5 py-px text-[10px] font-semibold tabular-nums"
                 style={{
-                  backgroundColor: 'var(--bg-surface-soft)',
-                  borderColor: 'var(--border-color)',
-                  color: 'var(--brand-accent)',
+                  backgroundColor: g.direct ? 'var(--brand-accent)' : 'var(--ag-bg-control)',
+                  color: g.direct ? '#fff' : 'var(--ag-text-secondary)',
                 }}
-                title={`Answer Latency: ${message.latency_ms.toFixed(1)} ms`}
               >
-                <Clock className="w-3 h-3 text-[var(--brand-accent)]" />
-                <span>{message.latency_ms < 1000 ? `${message.latency_ms.toFixed(0)}ms` : `${(message.latency_ms / 1000).toFixed(2)}s`}</span>
+                R{g.rank}
               </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 text-xs font-mono text-[var(--text-muted)]">
-            {message.trace_id && (
-              <span className="hidden sm:inline text-[10px]">
-                Trace: {message.trace_id.slice(0, 12)}...
-              </span>
-            )}
-            <span 
-              className="px-2 py-0.5 rounded-full text-[10px] font-semibold border flex items-center gap-1"
-              style={{
-                backgroundColor: 'var(--accent-light)',
-                borderColor: 'var(--border-color)',
-                color: 'var(--brand-accent)',
-              }}
-            >
-              <ShieldCheck className="w-3 h-3" />
-              Anti-Hallucination Verified
-            </span>
-            <span className="text-[10px]">{formatTime(message.created_at)}</span>
-          </div>
+              <span className="truncate">{g.title}</span>
+              {g.count > 1 && <span className="shrink-0 tabular-nums text-[var(--ag-text-muted)]">×{g.count}</span>}
+            </button>
+          ))}
         </div>
+      )}
 
-        {/* Answer Narrative */}
-        <div 
-          className="p-4 rounded-xl border leading-relaxed text-xs sm:text-sm whitespace-pre-line shadow-xs"
-          style={{
-            backgroundColor: 'var(--bg-surface-soft)',
-            borderColor: 'var(--border-color)',
-            color: 'var(--text-primary)',
-          }}
-        >
-          <div className="font-bold text-xs uppercase tracking-wider text-[var(--brand-accent)] mb-1.5 flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-[var(--brand-accent)]" />
-            <span>Governed Decision & Answer</span>
-          </div>
-          <div className="text-sm font-medium leading-relaxed">
-            {message.content}
-          </div>
-        </div>
-
-        {/* Proof Details Toggle */}
-        <div className="flex items-center justify-between pt-1">
+      {layersBreakdown && layerSummary && (
+        <div>
           <button
             type="button"
-            onClick={() => setShowEvidenceDetails(!showEvidenceDetails)}
-            className="px-3.5 py-2 rounded-xl text-xs font-bold border flex items-center gap-2 transition cursor-pointer active:scale-95"
-            style={{
-              backgroundColor: showEvidenceDetails ? 'var(--accent-light)' : 'var(--bg-surface-soft)',
-              borderColor: showEvidenceDetails ? 'var(--brand-accent)' : 'var(--border-color)',
-              color: showEvidenceDetails ? 'var(--brand-accent)' : 'var(--text-primary)',
-            }}
+            onClick={() => setShowLayers(!showLayers)}
+            aria-expanded={showLayers}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-lg py-1 text-[12px] text-[var(--ag-text-secondary)] hover:text-[var(--ag-text-primary)]"
           >
-            <ShieldCheck className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
-            <span>{showEvidenceDetails ? 'Hide details & proof' : 'Show details & proof'}</span>
-            <span 
-              className="text-[10px] font-mono px-1.5 py-0.2 rounded border"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-color)',
-                color: 'var(--text-muted)',
-              }}
-            >
-              {effectiveCitations.length} {effectiveCitations.length === 1 ? 'source' : 'sources'}
-            </span>
-            {showEvidenceDetails ? (
-              <ChevronUp className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
-            ) : (
-              <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-            )}
-          </button>
-
-          {layersBreakdown && (
-            <button
-              type="button"
-              onClick={() => setShowLayersInspector(!showLayersInspector)}
-              className="text-xs font-semibold px-2.5 py-1.5 rounded-lg border flex items-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--brand-accent)] transition cursor-pointer"
-              style={{
-                backgroundColor: showLayersInspector ? 'var(--accent-light)' : 'transparent',
-                borderColor: showLayersInspector ? 'var(--brand-accent)' : 'var(--border-color)',
-              }}
-            >
-              <Layers className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
-              <span>Layers</span>
-              {showLayersInspector ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-            </button>
-          )}
-
-          {/* Export ZK Proof Button / Badge */}
-          {(message.governance_state === 'supported' || message.governance_state === 'qualified' || zkEnvelope) && (
-            <button
-              type="button"
-              onClick={handleExportZkProof}
-              disabled={isGeneratingZk}
-              className="text-xs font-semibold px-2.5 py-1.5 rounded-lg border flex items-center gap-1.5 transition cursor-pointer hover:opacity-90 active:scale-95"
-              style={{
-                backgroundColor: zkEnvelope ? 'var(--accent-light)' : 'transparent',
-                borderColor: zkEnvelope ? 'var(--brand-accent)' : 'var(--border-color)',
-                color: zkEnvelope ? 'var(--brand-accent)' : 'var(--text-primary)',
-              }}
-            >
-              <Key className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
-              <span>
-                {isGeneratingZk
-                  ? 'Generating ZK Proof...'
-                  : zkEnvelope
-                  ? zkEnvelope.proof_system.includes('noir')
-                    ? 'ZK-SNARK Verified'
-                    : 'ZKP-Lite Merkle'
-                  : 'Export ZK Proof'}
+            <ShieldCheck className="h-3.5 w-3.5" />
+            <span>
+              Checked by {layerSummary.total} governance layers
+              <span style={{ color: layerSummary.flagged ? 'var(--warning)' : 'var(--success)' }}>
+                {' '}· {layerSummary.flagged ? `${layerSummary.flagged} flagged` : 'all clear'}
               </span>
-            </button>
+            </span>
+            <LayerDots breakdown={layersBreakdown} state={message.governance_state} />
+            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showLayers ? 'rotate-180' : ''}`} />
+          </button>
+          {showLayers && (
+            <div className="mt-2 rounded-xl border px-3.5 py-3" style={{ borderColor: 'var(--ag-border-default)' }}>
+              <LayerCheckList breakdown={layersBreakdown} state={message.governance_state} />
+            </div>
           )}
         </div>
+      )}
 
-        {/* Citations and Evidence Breakdown */}
-        {showEvidenceDetails && (
-          <div 
-            className="space-y-4 pt-3 border-t transition-all duration-200"
-            style={{ borderColor: 'var(--border-color)' }}
-          >
-            <div className="flex items-center justify-between">
-              <div className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider flex items-center gap-1.5">
-                <Quote className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
-                <span>Authoritative Proof Citations ({effectiveCitations.length})</span>
-              </div>
-              <span className="text-[10px] font-mono text-[var(--text-muted)]">
-                Audit Lineage Verified
+      <div className="flex flex-wrap items-center gap-1 border-t pt-2" style={{ borderColor: 'var(--ag-border-default)' }}>
+        <button
+          type="button"
+          onClick={() => onOpenSources?.(effectiveCitations, null)}
+          className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-lg px-2 text-[12px] font-medium text-[var(--ag-text-primary)] hover:bg-[var(--ag-bg-control-subtle)]"
+        >
+          <span className="flex -space-x-1" aria-hidden>
+            {sourceGroups.slice(0, 3).map((g) => (
+              <span
+                key={g.key}
+                className="grid h-5 w-5 place-items-center rounded-full border-2 text-[8px] font-bold"
+                style={{ borderColor: 'var(--ag-bg-canvas, var(--ag-bg-surface))', backgroundColor: 'var(--ag-bg-control)', color: 'var(--ag-text-secondary)' }}
+              >
+                {g.rank}
               </span>
-            </div>
+            ))}
+          </span>
+          {effectiveCitations.length} {effectiveCitations.length === 1 ? 'source' : 'sources'}
+        </button>
 
-            {effectiveCitations.length === 0 ? (
-              <div 
-                className="p-3.5 rounded-xl border text-xs text-center space-y-1"
-                style={{
-                  backgroundColor: 'var(--bg-surface-soft)',
-                  borderColor: 'var(--border-color)',
-                  color: 'var(--text-muted)',
-                }}
-              >
-                <Shield className="w-4 h-4 mx-auto text-[var(--brand-accent)] mb-1" />
-                <div className="font-semibold text-[var(--text-secondary)]">No Evidence Disclosed</div>
-                <div>Access restrictions prohibit source exposure or no authoritative records were cited.</div>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-2.5">
-                {effectiveCitations.map((cit, idx) => {
-                  const isInaccessible = (cit as any).is_inaccessible || false;
+        <button
+          type="button"
+          onClick={() => {
+            navigator.clipboard.writeText(message.content);
+            setAnswerCopied(true);
+            setTimeout(() => setAnswerCopied(false), 1500);
+          }}
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-[12px] text-[var(--ag-text-secondary)] hover:bg-[var(--ag-bg-control-subtle)] hover:text-[var(--ag-text-primary)]"
+        >
+          {answerCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+          {answerCopied ? 'Copied' : 'Copy'}
+        </button>
 
-                  return (
-                    <div 
-                      key={cit.citation_id || idx}
-                      className="p-3.5 rounded-xl border space-y-2.5 text-xs shadow-xs"
-                      style={{
-                        backgroundColor: 'var(--bg-surface-soft)',
-                        borderColor: 'var(--border-color)',
-                      }}
-                    >
-                      {/* Document Title & Status */}
-                      <div 
-                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-2"
-                        style={{ borderColor: 'var(--border-color)' }}
-                      >
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <FileText className="w-3.5 h-3.5 text-[var(--brand-accent)] shrink-0" />
-                          <span className="font-bold text-xs sm:text-sm text-[var(--text-primary)]">
-                            {cit.document_title}
-                          </span>
-                          <span 
-                            className="text-[10px] font-mono px-1.5 py-0.2 rounded border"
-                            style={{
-                              backgroundColor: 'var(--bg-surface)',
-                              borderColor: 'var(--border-color)',
-                              color: 'var(--text-muted)',
-                            }}
-                          >
-                            ID: {cit.document_id?.slice(0, 8)}...
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          {getDocumentStatusBadge(cit.document_status)}
-                          {getEvidenceTypeBadge(cit.evidence_type)}
-                        </div>
-                      </div>
-
-                      {/* Redacted Inaccessible Warning if Document subsequently Deleted */}
-                      {isInaccessible && (
-                        <div 
-                          className="p-2 rounded-lg border text-xs flex items-center gap-2"
-                          style={{
-                            backgroundColor: 'var(--warning-bg)',
-                            borderColor: 'var(--border-color)',
-                            color: 'var(--warning)',
-                          }}
-                        >
-                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                          <span className="font-semibold">
-                            Source document has been archived or removed from workspace. Quoted text is protected/redacted.
-                          </span>
-                        </div>
-                      )}
-
-                      {/* Passage proof */}
-                      <div className="space-y-1">
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1">
-                          <CheckCircle2 className="w-3 h-3 text-[var(--success)]" />
-                          <span>Source Proof Passage:</span>
-                        </div>
-                        <blockquote 
-                          className="text-xs italic font-medium pl-3 py-1.5 border-l-2 leading-relaxed text-[var(--text-primary)] rounded-r-lg"
-                          style={{
-                            borderColor: 'var(--brand-accent)',
-                            backgroundColor: 'var(--bg-surface)',
-                          }}
-                        >
-                          &quot;{cit.shortest_passage || cit.passage}&quot;
-                        </blockquote>
-                      </div>
-
-                      {/* Rank & Section */}
-                      <div className="flex items-center gap-2 flex-wrap text-[10px] font-mono text-[var(--text-muted)]">
-                        {cit.page_number != null && <span>Page {cit.page_number}</span>}
-                        {cit.section && <span>• Section: {cit.section}</span>}
-                        <span>• Authority Rank {cit.authority_level}</span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Mandatory Evidence Deficit (L3) */}
-            {message.evidence_missing && message.evidence_missing.length > 0 && (
-              <div 
-                className="p-3.5 rounded-xl border space-y-1.5"
-                style={{
-                  backgroundColor: 'var(--error-bg)',
-                  borderColor: 'var(--border-color)',
-                }}
-              >
-                <div className="text-xs font-bold text-[var(--error)] uppercase tracking-wider flex items-center gap-1.5">
-                  <AlertTriangle className="w-3.5 h-3.5" />
-                  <span>Mandatory Evidence Deficit (LORE L3)</span>
-                </div>
-                {message.evidence_missing.map((me, idx) => (
-                  <div key={idx} className="text-xs flex items-start gap-1.5 text-[var(--text-primary)]">
-                    <span className="font-mono font-bold text-[var(--error)]">• [{me.requirement}]:</span>
-                    <span>{me.explanation || (me as any).description || 'Required by policy checklist'}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+        {canAttest && (
+          <button
+            type="button"
+            onClick={handleExportZkProof}
+            disabled={isGeneratingZk}
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-[12px] text-[var(--ag-text-secondary)] hover:bg-[var(--ag-bg-control-subtle)] hover:text-[var(--ag-text-primary)]"
+          >
+            <Key className="h-3.5 w-3.5" />
+            {isGeneratingZk
+              ? 'Generating proof…'
+              : zkEnvelope
+                ? zkEnvelope.proof_system.includes('noir') ? 'ZK-SNARK verified' : 'ZKP-Lite proof'
+                : 'Export ZK proof'}
+          </button>
         )}
 
-        {/* Governance Layers Breakdown Inspector */}
-        {showLayersInspector && layersBreakdown && (
-          <div 
-            className="pt-3 border-t space-y-3 transition-all duration-200"
-            style={{ borderColor: 'var(--border-color)' }}
-          >
-            <div className="flex items-center gap-2">
-              <Layers className="w-4 h-4 text-[var(--brand-accent)]" />
-              <span className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider">
-                Full 8-Layer Governance Evaluation Ledger
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 text-xs">
-              {/* L7 */}
-              <div className="p-2.5 rounded-xl border bg-[var(--bg-surface)] space-y-1" style={{ borderColor: 'var(--border-color)' }}>
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-mono font-bold text-[var(--brand-accent)]">L7: PERMISSION</span>
-                  <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded ${layersBreakdown.l7_permission?.status === 'passed' ? 'text-[var(--success)] bg-[var(--success-bg)]' : 'text-[var(--error)] bg-[var(--error-bg)]'}`}>
-                    {layersBreakdown.l7_permission?.status?.toUpperCase() || 'PASSED'}
-                  </span>
-                </div>
-                <p className="text-[11px] text-[var(--text-secondary)]">Multi-tenant isolation & ACL clearance</p>
-              </div>
-
-              {/* L6 */}
-              <div className="p-2.5 rounded-xl border bg-[var(--bg-surface)] space-y-1" style={{ borderColor: 'var(--border-color)' }}>
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-mono font-bold text-[var(--brand-accent)]">L6: AUTHORITY</span>
-                  <span className="text-[10px] font-bold px-1.5 py-0.2 rounded text-[var(--brand-accent)] bg-[var(--accent-light)]">
-                    {layersBreakdown.l6_authority?.conflicts_count ? `${layersBreakdown.l6_authority.conflicts_count} RESOLVED` : 'NO CONFLICTS'}
-                  </span>
-                </div>
-                <p className="text-[11px] text-[var(--text-secondary)]">Authority dominance & supersession</p>
-              </div>
-
-              {/* L5 */}
-              <div className="p-2.5 rounded-xl border bg-[var(--bg-surface)] space-y-1" style={{ borderColor: 'var(--border-color)' }}>
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-mono font-bold text-[var(--brand-accent)]">L5: TEMPORAL</span>
-                  <span className="text-[10px] font-bold px-1.5 py-0.2 rounded text-[var(--success)] bg-[var(--success-bg)]">
-                    CURRENT
-                  </span>
-                </div>
-                <p className="text-[11px] text-[var(--text-secondary)]">Effective date point-in-time checks</p>
-              </div>
-
-              {/* L3 */}
-              <div className="p-2.5 rounded-xl border bg-[var(--bg-surface)] space-y-1" style={{ borderColor: 'var(--border-color)' }}>
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-mono font-bold text-[var(--brand-accent)]">L3: SUFFICIENCY</span>
-                  <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded ${layersBreakdown.l3_sufficiency?.is_sufficient ? 'text-[var(--success)] bg-[var(--success-bg)]' : 'text-[var(--error)] bg-[var(--error-bg)]'}`}>
-                    {layersBreakdown.l3_sufficiency?.is_sufficient ? 'SATISFIED' : 'DEFICIT'}
-                  </span>
-                </div>
-                <p className="text-[11px] text-[var(--text-secondary)]">Mandatory checklist completeness</p>
-              </div>
-
-              {/* L2 */}
-              <div className="p-2.5 rounded-xl border bg-[var(--bg-surface)] space-y-1" style={{ borderColor: 'var(--border-color)' }}>
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-mono font-bold text-[var(--brand-accent)]">L2: ANSWER STATE</span>
-                  <span className="text-[10px] font-bold px-1.5 py-0.2 rounded text-[var(--brand-accent)] bg-[var(--accent-light)]">
-                    {layersBreakdown.l2_answer_state?.final_state?.toUpperCase() || 'SUPPORTED'}
-                  </span>
-                </div>
-                <p className="text-[11px] text-[var(--text-secondary)]">9-state ladder arbitration</p>
-              </div>
-
-              {/* L0 */}
-              <div className="p-2.5 rounded-xl border bg-[var(--bg-surface)] space-y-1" style={{ borderColor: 'var(--border-color)' }}>
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-mono font-bold text-[var(--brand-accent)]">L0: OBSERVABILITY</span>
-                  <span className="text-[10px] font-bold px-1.5 py-0.2 rounded text-[var(--success)] bg-[var(--success-bg)]">
-                    LOGGED
-                  </span>
-                </div>
-                <p className="text-[11px] text-[var(--text-secondary)]">Immutable audit ledger recording</p>
-                {message.latency_ms != null && (
-                  <div className="pt-1 mt-1 border-t border-[var(--border-color)] flex items-center justify-between text-[10px] font-mono">
-                    <span className="text-[var(--text-muted)]">Latency:</span>
-                    <span className="font-bold text-[var(--brand-accent)]">{message.latency_ms.toFixed(1)} ms</span>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
+        <span className="ml-auto pr-1 text-[11px] text-[var(--ag-text-muted)]">{formatTime(message.created_at)}</span>
+      </div>
 
         {/* Zero-Knowledge Attestation Modal */}
         {showZkModal && zkEnvelope && (
@@ -906,7 +415,6 @@ export const GovernedMessageCard: React.FC<GovernedMessageCardProps> = ({
             </div>
           </div>
         )}
-      </div>
     </div>
   );
 };
