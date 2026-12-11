@@ -22,6 +22,7 @@ COMMANDS: list[tuple[str, str]] = [
     ("skill", "Search, get, install, inbox, adopt, create, and approve skills"),
     ("persona", "List, show, create, update, approve, and delete personas"),
     ("stats", "Show call and token usage telemetry"),
+    ("walkthrough", "CLI twin of the setup wizard (first-run walkthrough)"),
     ("help", "Show this help, or help for one command"),
 ]
 
@@ -56,6 +57,7 @@ def _command_help(name: str) -> int:
             stats_cmd,
             uninstall_cmd,
             update_cmd,
+            walkthrough_cmd,
         )
         from lore.connect import run_connect
         from lore.container_cmd import run as run_container
@@ -75,6 +77,7 @@ def _command_help(name: str) -> int:
         runners["convention"] = convention_cmd.run
         runners["map"] = map_cmd.run
         runners["connect"] = run_connect
+        runners["walkthrough"] = walkthrough_cmd.run
 
     if name == "help":
         print_catalog()

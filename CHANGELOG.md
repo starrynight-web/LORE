@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `lore-solo walkthrough` — interactive CLI twin of the setup wizard, with
+  `--status` / `--json` / `--resume` / `--skip` and `walkthrough advance`
+  for agent-driven first-run setup (shared `.lore/onboarding.json`).
+
 ## 1.0.1 — 2026-12-05
 
 ### Fixed

@@ -81,6 +81,10 @@ def main(argv: list[str] | None = None) -> int:
         from lore.stats_cmd import run as run_stats
 
         return run_stats(rest)
+    if command == "walkthrough":
+        from lore.walkthrough_cmd import run as run_walkthrough
+
+        return run_walkthrough(rest)
     from lore.help_cmd import print_catalog
 
     print_catalog()
