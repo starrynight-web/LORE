@@ -61,6 +61,18 @@ export default function Home() {
     setLastSyncedDate(new Date());
   }, []);
 
+  // Narrow viewports: same accordion in a modal drawer (closed when entering <768)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const onChange = () => {
+      if (mq.matches) setIsSidebarOpen(false);
+    };
+    if (mq.matches) setIsSidebarOpen(false);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
   // Authenticate and load initial data
   const loadWorkspaceData = async (wsId: string) => {
     setIsSyncing(true);
@@ -222,31 +234,30 @@ export default function Home() {
         Skip to main content
       </a>
 
-      {/* 1 · macOS Sonoma 264px Gradient Sidebar */}
-      {isSidebarOpen && (
-        <Sidebar
-          activeTab={activeTab}
-          setActiveTab={(tab) => {
-            setActiveTab(tab);
-            if (typeof window !== 'undefined' && window.innerWidth < 768) {
-              setIsSidebarOpen(false);
-            }
-          }}
-          reviewCount={reviewDocs.length}
-          activeJobsCount={activeJobsCount}
-          isOpen={isSidebarOpen}
-          onClose={() => setIsSidebarOpen(false)}
-          currentOrg={currentOrg}
-          currentWorkspace={currentWorkspace}
-          workspaces={workspaces}
-          onSelectWorkspace={(ws) => {
-            setCurrentWorkspace(ws);
-            loadWorkspaceData(ws.id);
-          }}
-          onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
-          onOpenWorkspaceSwitcher={() => setIsWorkspaceSwitcherOpen(true)}
-        />
-      )}
+      {/* 1 · Antigravity accordion sidebar (drawer under ~768px) */}
+      <Sidebar
+        activeTab={activeTab}
+        setActiveTab={(tab) => {
+          setActiveTab(tab);
+          if (typeof window !== 'undefined' && window.innerWidth < 768) {
+            setIsSidebarOpen(false);
+          }
+        }}
+        reviewCount={reviewDocs.length}
+        activeJobsCount={activeJobsCount}
+        isOpen={isSidebarOpen}
+        onClose={() => setIsSidebarOpen(false)}
+        currentOrg={currentOrg}
+        currentWorkspace={currentWorkspace}
+        workspaces={workspaces}
+        onSelectWorkspace={(ws) => {
+          setCurrentWorkspace(ws);
+          loadWorkspaceData(ws.id);
+        }}
+        onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
+        onOpenWorkspaceSwitcher={() => setIsWorkspaceSwitcherOpen(true)}
+        onOpenUpload={() => handleOpenUploadWithMode('files')}
+      />
 
       {/* 2 · Main Workspace Frame */}
       <div className="flex-1 flex flex-col h-screen overflow-hidden">

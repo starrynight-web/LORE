@@ -1,31 +1,30 @@
 'use client';
 
-import React from 'react';
-import { 
-  FileText, 
-  Cpu, 
-  Search, 
-  AlertTriangle, 
-  ShieldCheck, 
-  Layers, 
-  Scan, 
-  Building2, 
-  Zap, 
-  Server, 
-  Shield, 
-  Mail, 
-  Network, 
-  Globe, 
-  ChevronRight, 
-  Copy, 
-  Sun, 
-  Moon, 
-  LucideIcon 
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  FileText,
+  Cpu,
+  Search,
+  AlertTriangle,
+  ShieldCheck,
+  Layers,
+  Scan,
+  Server,
+  Shield,
+  Mail,
+  Network,
+  Globe,
+  ChevronDown,
+  ChevronRight,
+  Settings,
+  Upload,
+  Building2,
+  LucideIcon,
+  ExternalLink,
 } from 'lucide-react';
-import { motion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
 import { Organization, Workspace } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
-import { useTheme } from '@/lib/theme';
 
 type WellTone = 'sky' | 'lavender' | 'sage' | 'peach' | 'amber' | 'muted';
 
@@ -39,8 +38,11 @@ interface NavItemDef {
 }
 
 interface NavGroupDef {
+  id: string;
   title: string;
   items: NavItemDef[];
+  summaryBadge?: string | number;
+  summaryWarning?: boolean;
 }
 
 interface SidebarProps {
@@ -48,6 +50,7 @@ interface SidebarProps {
   setActiveTab: (tab: string) => void;
   reviewCount?: number;
   activeJobsCount?: number;
+  connectorCount?: number;
   isOpen?: boolean;
   onClose?: () => void;
   currentOrg?: Organization | null;
@@ -56,6 +59,7 @@ interface SidebarProps {
   onSelectWorkspace?: (ws: Workspace) => void;
   onOpenCommandPalette?: () => void;
   onOpenWorkspaceSwitcher?: () => void;
+  onOpenUpload?: () => void;
 }
 
 const WELL_STYLES: Record<WellTone, { bg: string; fg: string }> = {
@@ -67,330 +71,373 @@ const WELL_STYLES: Record<WellTone, { bg: string; fg: string }> = {
   muted: { bg: 'var(--well-muted-bg)', fg: 'var(--well-muted-fg)' },
 };
 
+function findGroupIdForTab(groups: NavGroupDef[], tab: string): string {
+  const match = groups.find((g) => g.items.some((item) => item.id === tab));
+  return match?.id ?? groups[0]?.id ?? 'workspace';
+}
+
 export const Sidebar: React.FC<SidebarProps> = ({
   activeTab,
   setActiveTab,
   reviewCount = 0,
   activeJobsCount = 0,
+  connectorCount,
   isOpen = true,
   onClose,
   currentOrg,
   currentWorkspace,
-  workspaces = [],
-  onSelectWorkspace,
-  onOpenCommandPalette,
-  onOpenWorkspaceSwitcher
+  onOpenWorkspaceSwitcher,
+  onOpenUpload,
 }) => {
   const { t } = useI18n();
-  const { theme, setTheme } = useTheme();
 
-  const navGroups: NavGroupDef[] = [
-    {
-      title: 'WORKSPACE',
-      items: [
-        { id: 'overview', label: t('nav.workspace_overview') || 'Overview', icon: Layers, tone: 'sky' },
-        { id: 'rag', label: t('nav.governed_rag') || 'Governed Search & RAG', icon: Search, tone: 'sky' },
-      ]
-    },
-    {
-      title: 'KNOWLEDGE',
-      items: [
-        { id: 'knowledge_grid', label: 'Knowledge Grid & RAPTOR v2.0', icon: Network, tone: 'lavender', badge: 'v2.0' },
-        { id: 'documents', label: t('nav.all_documents') || 'All Documents', icon: FileText, tone: 'lavender' },
-        { id: 'ocr', label: t('nav.live_ocr') || 'Live OCR Studio (Live)', icon: Scan, tone: 'sage', badge: 'Live' },
-      ]
-    },
-    {
-      title: 'SOURCES',
-      items: [
-        { id: 'connectors', label: 'Enterprise Connectors (5)', icon: Globe, tone: 'peach', badge: '5' },
-        { id: 'email_connect', label: 'Email Connectors (Gmail)', icon: Mail, tone: 'peach', badge: 'Gmail' },
-        { id: 'activity', label: t('nav.ingestion_activity') || 'Ingestion Activity', icon: Cpu, tone: 'muted', badge: activeJobsCount > 0 ? activeJobsCount : undefined },
-      ]
-    },
-    {
-      title: 'GOVERNANCE',
-      items: [
-        { id: 'governance_layers', label: '9 Governance Layers 9/9', icon: Shield, tone: 'lavender', badge: '9/9' },
-        { id: 'review', label: t('nav.review_queue') || 'Review Queue', icon: AlertTriangle, tone: 'amber', badge: reviewCount > 0 ? reviewCount : undefined, isWarning: true },
-        { id: 'audit', label: t('nav.audit_ledger') || 'Audit Ledger', icon: ShieldCheck, tone: 'muted' },
-      ]
-    },
-    {
-      title: 'PLATFORM',
-      items: [
-        { id: 'api_connect', label: 'AI Connect (Groq)', icon: Zap, tone: 'sky', badge: 'Groq' },
-        { id: 'mcp_server', label: 'MCP Server Hub', icon: Server, tone: 'lavender', badge: 'Active' },
-        { id: 'settings', label: t('nav.settings') || 'Organization Settings', icon: Building2, tone: 'muted' },
-      ]
+  const navGroups: NavGroupDef[] = useMemo(() => {
+    const connectorsLabel =
+      typeof connectorCount === 'number'
+        ? `Enterprise Connectors (${connectorCount})`
+        : 'Enterprise Connectors';
+
+    return [
+      {
+        id: 'workspace',
+        title: 'WORKSPACE',
+        items: [
+          { id: 'overview', label: t('nav.workspace_overview') || 'Overview', icon: Layers, tone: 'sky' },
+          { id: 'rag', label: t('nav.governed_rag') || 'Governed Search & RAG', icon: Search, tone: 'sky' },
+        ],
+      },
+      {
+        id: 'knowledge',
+        title: 'KNOWLEDGE',
+        items: [
+          { id: 'knowledge_grid', label: 'Knowledge Grid', icon: Network, tone: 'lavender' },
+          { id: 'documents', label: t('nav.all_documents') || 'All Documents', icon: FileText, tone: 'lavender' },
+          { id: 'ocr', label: t('nav.live_ocr') || 'Live OCR Studio', icon: Scan, tone: 'sage' },
+        ],
+      },
+      {
+        id: 'sources',
+        title: 'SOURCES',
+        summaryBadge: activeJobsCount > 0 ? activeJobsCount : undefined,
+        items: [
+          {
+            id: 'connectors',
+            label: connectorsLabel,
+            icon: Globe,
+            tone: 'peach',
+            badge: typeof connectorCount === 'number' ? connectorCount : undefined,
+          },
+          { id: 'email_connect', label: 'Email Connectors', icon: Mail, tone: 'peach' },
+          {
+            id: 'activity',
+            label: t('nav.ingestion_activity') || 'Ingestion Activity',
+            icon: Cpu,
+            tone: 'muted',
+            badge: activeJobsCount > 0 ? activeJobsCount : undefined,
+          },
+        ],
+      },
+      {
+        id: 'governance',
+        title: 'GOVERNANCE',
+        summaryBadge: reviewCount > 0 ? reviewCount : undefined,
+        summaryWarning: reviewCount > 0,
+        items: [
+          {
+            id: 'governance_layers',
+            label: 'Governance Layers',
+            icon: Shield,
+            tone: 'lavender',
+            badge: '9/9',
+          },
+          {
+            id: 'review',
+            label: t('nav.review_queue') || 'Review Queue',
+            icon: AlertTriangle,
+            tone: 'amber',
+            badge: reviewCount > 0 ? reviewCount : undefined,
+            isWarning: true,
+          },
+          { id: 'audit', label: t('nav.audit_ledger') || 'Audit Ledger', icon: ShieldCheck, tone: 'muted' },
+        ],
+      },
+      {
+        id: 'platform',
+        title: 'PLATFORM',
+        items: [
+          { id: 'mcp_server', label: 'MCP Server Hub', icon: Server, tone: 'lavender' },
+        ],
+      },
+    ];
+  }, [t, reviewCount, activeJobsCount, connectorCount]);
+
+  const [expandedGroupId, setExpandedGroupId] = useState(() =>
+    findGroupIdForTab(navGroups, activeTab)
+  );
+
+  useEffect(() => {
+    const belongs = navGroups.some((g) => g.items.some((item) => item.id === activeTab));
+    if (belongs) {
+      setExpandedGroupId(findGroupIdForTab(navGroups, activeTab));
     }
-  ];
+  }, [activeTab, navGroups]);
 
-  const orgName = currentOrg?.name || currentWorkspace?.organization_name || 'Northstar Enterprise';
-  const wsName = currentWorkspace?.name || 'Default Workspace';
-  const roleName = currentWorkspace?.role || currentOrg?.role || 'admin';
+  const orgName = currentOrg?.name || currentWorkspace?.organization_name || 'Northstar Org';
+
+  const selectLeaf = (tabId: string) => {
+    setActiveTab(tabId);
+    if (typeof window !== 'undefined' && window.innerWidth < 768 && onClose) {
+      onClose();
+    }
+  };
+
+  const toggleGroup = (groupId: string) => {
+    setExpandedGroupId((prev) => (prev === groupId ? '' : groupId));
+  };
 
   return (
-    <aside 
-      className="w-[268px] min-w-[268px] max-w-[268px] flex flex-col h-screen sticky top-0 select-none border-r z-20 shrink-0 transition-colors duration-200"
-      style={{
-        background: 'var(--sidebar-gradient)',
-        borderColor: 'var(--hairline)',
-      }}
-    >
-      {/* 1 · TENANT CARD */}
+    <>
+      {/* Narrow overlay — closes drawer */}
+      {isOpen && (
+        <button
+          type="button"
+          aria-label="Close navigation"
+          className="fixed inset-0 z-40 bg-black/40 md:hidden"
+          onClick={onClose}
+        />
+      )}
+
+      <aside
+        className={[
+          'w-[268px] min-w-[268px] max-w-[268px] flex flex-col select-none border-r shrink-0 transition-transform duration-200 ease-out',
+          // Narrow: fixed modal drawer
+          'fixed inset-y-0 left-0 z-50 h-screen md:sticky md:top-0 md:z-20',
+          isOpen
+            ? 'translate-x-0 pointer-events-auto'
+            : '-translate-x-full pointer-events-none md:hidden md:translate-x-0',
+        ].join(' ')}
+        style={{
+          background: 'var(--sidebar-gradient)',
+          borderColor: 'var(--hairline)',
+        }}
+        aria-label="LORE Enterprise navigation"
+        aria-hidden={!isOpen}
+      >
+      {/* 1 · Org switcher (slim: glyph + name + Enterprise badge) */}
       <div className="p-3 pb-2 shrink-0">
         <button
+          type="button"
           onClick={onOpenWorkspaceSwitcher}
-          className="w-full text-left p-2.5 rounded-xl border flex items-center justify-between cursor-pointer transition-all hover:bg-white/40 dark:hover:bg-white/10 active:scale-[0.98]"
+          className="w-full text-left h-11 px-2.5 rounded-lg border flex items-center justify-between cursor-pointer transition-all hover:bg-white/50 dark:hover:bg-white/10 active:scale-[0.99]"
           style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.45)',
-            borderColor: 'rgba(255, 255, 255, 0.60)',
+            backgroundColor: 'rgba(255, 255, 255, 0.55)',
+            borderColor: 'var(--hairline)',
           }}
-          title="Click to switch workspace"
+          title="Switch organization / workspace"
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            {/* Org Glyph */}
-            <div 
-              className="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 shadow-xs"
+            <div
+              className="w-7 h-7 rounded-md flex items-center justify-center shrink-0"
               style={{
                 backgroundColor: 'var(--lavender-deep)',
                 color: '#ffffff',
               }}
+              aria-hidden="true"
             >
-              {orgName.charAt(0).toUpperCase()}
+              <Building2 className="w-3.5 h-3.5" />
             </div>
-            <div className="min-w-0 pr-1">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[13px] font-bold text-[var(--text-primary)] truncate leading-tight">
-                  {orgName}
-                </span>
-              </div>
-              <div className="text-[12px] text-[var(--text-secondary)] truncate leading-tight mt-0.5">
-                {wsName}
-              </div>
-              <div className="flex items-center gap-1 mt-1">
-                <span className="text-[9px] font-semibold uppercase px-1 py-0.2 rounded bg-black/5 dark:bg-white/10 text-[var(--text-primary)]">
-                  {roleName}
-                </span>
-                <span 
-                  className="text-[9px] font-bold tracking-wider px-1 py-0.2 rounded"
-                  style={{
-                    backgroundColor: 'var(--well-lavender-bg)',
-                    color: 'var(--well-lavender-fg)',
-                  }}
-                >
-                  ENTERPRISE
-                </span>
-              </div>
-              {currentWorkspace?.id && (
-                <div 
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    navigator.clipboard.writeText(currentWorkspace.id);
-                  }}
-                  className="flex items-center gap-1 mt-1 text-[10px] font-mono text-[var(--text-muted)] hover:text-[var(--lavender-deep)] transition-colors cursor-pointer group"
-                  title={`Workspace UUID: ${currentWorkspace.id} (Click to copy)`}
-                >
-                  <span className="truncate">UUID: {currentWorkspace.id.slice(0, 8)}...</span>
-                  <Copy className="w-2.5 h-2.5 opacity-60 group-hover:opacity-100 shrink-0" />
-                </div>
-              )}
+            <div className="min-w-0 flex items-center gap-1.5">
+              <span className="text-[13px] font-semibold text-[var(--text-primary)] truncate leading-tight">
+                {orgName}
+              </span>
+              <span
+                className="text-[9px] font-bold tracking-wide px-1.5 py-0.5 rounded-full shrink-0 inline-flex items-center gap-0.5"
+                style={{
+                  backgroundColor: 'var(--well-lavender-bg)',
+                  color: 'var(--well-lavender-fg)',
+                }}
+              >
+                <Shield className="w-2.5 h-2.5" aria-hidden="true" />
+                Enterprise
+              </span>
             </div>
           </div>
-          <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+          <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" aria-hidden="true" />
         </button>
       </div>
 
-      {/* 2 · SEARCH 28px (Opens ⌘K palette) */}
+      {/* 2 · Upload Document CTA */}
       <div className="px-3 pb-3 shrink-0">
         <button
-          onClick={onOpenCommandPalette}
-          className="w-full h-8 px-2.5 rounded-lg border flex items-center justify-between text-xs text-[var(--text-secondary)] cursor-pointer transition-colors hover:bg-white/70 dark:hover:bg-white/20"
+          type="button"
+          onClick={onOpenUpload}
+          className="w-full h-9 px-3 rounded-lg border flex items-center justify-center gap-2 text-[12.5px] font-semibold cursor-pointer transition-colors hover:brightness-[0.98] active:scale-[0.99]"
           style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.55)',
-            borderColor: 'rgba(255, 255, 255, 0.70)',
+            backgroundColor: 'var(--well-lavender-bg)',
+            borderColor: 'rgba(124, 111, 214, 0.22)',
+            color: 'var(--lavender-deep)',
           }}
         >
-          <div className="flex items-center gap-2">
-            <Search className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-            <span className="text-[12px]">Search & Commands...</span>
-          </div>
-          <kbd className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-white/60 dark:bg-white/20 border border-black/5 dark:border-white/10 text-[var(--text-muted)]">
-            ⌘K
-          </kbd>
+          <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+          Upload Document
         </button>
       </div>
 
-      {/* 3 · FIVE NAVIGATION GROUPS */}
-      <nav className="flex-1 px-3 overflow-y-auto space-y-4 py-1" aria-label="Main Navigation">
-        {navGroups.map((group) => (
-          <div key={group.title} className="space-y-0.5">
-            {/* Overline Label */}
-            <div className="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-[var(--text-muted)] select-none">
-              {group.title}
-            </div>
+      {/* 3 · Accordion nav (all widths) */}
+      <nav className="flex-1 px-2.5 overflow-y-auto space-y-0.5 py-1" aria-label="Main Navigation">
+        {navGroups.map((group) => {
+          const isExpanded = expandedGroupId === group.id;
+          const groupOwnsActive = group.items.some((item) => item.id === activeTab);
 
-            {group.items.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              const wellStyle = WELL_STYLES[item.tone] || WELL_STYLES.muted;
-
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    setActiveTab(item.id);
-                    if (typeof window !== 'undefined' && window.innerWidth < 768 && onClose) {
-                      onClose();
-                    }
-                  }}
-                  aria-current={isActive ? 'page' : undefined}
-                  className="w-full h-10 min-h-[40px] relative flex items-center justify-between px-2.5 rounded-xl text-left cursor-pointer transition-colors select-none"
-                  style={{
-                    color: isActive ? '#ffffff' : 'var(--text-secondary)',
-                  }}
-                >
-                  {/* Active sliding pill */}
-                  {isActive && (
-                    <motion.div
-                      layoutId="sidebar-active-pill"
-                      className="absolute inset-0 rounded-xl pointer-events-none"
+          return (
+            <div key={group.id} className="pb-0.5">
+              <button
+                type="button"
+                onClick={() => toggleGroup(group.id)}
+                aria-expanded={isExpanded}
+                className="w-full h-9 min-h-[36px] px-2.5 rounded-lg flex items-center justify-between text-left cursor-pointer transition-colors hover:bg-black/[0.03] dark:hover:bg-white/[0.06]"
+                style={{
+                  color: groupOwnsActive ? 'var(--text-primary)' : 'var(--text-secondary)',
+                }}
+              >
+                <span className="text-[10px] font-bold tracking-[0.08em] uppercase select-none">
+                  {group.title}
+                </span>
+                <span className="flex items-center gap-1.5 shrink-0">
+                  {group.summaryBadge !== undefined && (
+                    <span
+                      className="text-[10px] font-mono font-medium px-1.5 py-0.5 rounded-md tabular-nums"
                       style={{
-                        backgroundColor: 'var(--lavender-active)',
-                      }}
-                      transition={{ duration: 0.14, ease: 'easeOut' }}
-                    />
-                  )}
-
-                  {/* Row content */}
-                  <div className="relative z-10 flex items-center gap-2.5 min-w-0 pr-1">
-                    {/* Icon Well: 28px rounded square */}
-                    <div 
-                      className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors"
-                      aria-hidden="true"
-                      style={{
-                        backgroundColor: isActive ? 'rgba(255, 255, 255, 0.20)' : wellStyle.bg,
-                        color: isActive ? '#ffffff' : wellStyle.fg,
+                        backgroundColor: group.summaryWarning
+                          ? 'var(--well-amber-bg)'
+                          : 'rgba(0, 0, 0, 0.06)',
+                        color: group.summaryWarning
+                          ? 'var(--well-amber-fg)'
+                          : 'var(--text-secondary)',
                       }}
                     >
-                      <Icon className="w-3.5 h-3.5 stroke-[2]" />
+                      {group.summaryBadge}
+                    </span>
+                  )}
+                  {isExpanded ? (
+                    <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
+                  ) : (
+                    <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)]" aria-hidden="true" />
+                  )}
+                </span>
+              </button>
+
+              <AnimatePresence initial={false}>
+                {isExpanded && (
+                  <motion.div
+                    key={`${group.id}-leaves`}
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.16, ease: 'easeOut' }}
+                    className="overflow-hidden"
+                  >
+                    <div className="space-y-0.5 pb-1">
+                      {group.items.map((item) => {
+                        const Icon = item.icon;
+                        const isActive = activeTab === item.id;
+                        const wellStyle = WELL_STYLES[item.tone] || WELL_STYLES.muted;
+
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => selectLeaf(item.id)}
+                            aria-current={isActive ? 'page' : undefined}
+                            className="w-full h-9 min-h-[36px] relative flex items-center justify-between px-2.5 rounded-lg text-left cursor-pointer transition-colors select-none"
+                            style={{
+                              color: isActive ? 'var(--lavender-deep)' : 'var(--text-secondary)',
+                              backgroundColor: isActive ? 'var(--well-lavender-bg)' : 'transparent',
+                              boxShadow: isActive ? 'inset 0 0 0 1px rgba(124, 111, 214, 0.22)' : 'none',
+                            }}
+                          >
+                            <div className="relative z-10 flex items-center gap-2.5 min-w-0 pr-1">
+                              <div
+                                className="w-6 h-6 rounded-md flex items-center justify-center shrink-0"
+                                aria-hidden="true"
+                                style={{
+                                  backgroundColor: isActive ? 'rgba(255, 255, 255, 0.45)' : wellStyle.bg,
+                                  color: isActive ? 'var(--lavender-deep)' : wellStyle.fg,
+                                }}
+                              >
+                                <Icon className="w-3.5 h-3.5 stroke-[2]" />
+                              </div>
+                              <span
+                                className="text-[12.5px] truncate"
+                                style={{ fontWeight: isActive ? 600 : 500 }}
+                              >
+                                {item.label}
+                              </span>
+                            </div>
+
+                            {item.badge !== undefined && (
+                              <span
+                                className="relative z-10 text-[10px] font-mono font-medium px-1.5 py-0.5 rounded-md shrink-0 tabular-nums"
+                                style={{
+                                  backgroundColor: item.isWarning
+                                    ? 'var(--well-amber-bg)'
+                                    : item.badge === '9/9'
+                                      ? 'var(--well-lavender-bg)'
+                                      : 'rgba(0, 0, 0, 0.06)',
+                                  color: item.isWarning
+                                    ? 'var(--well-amber-fg)'
+                                    : item.badge === '9/9'
+                                      ? 'var(--well-lavender-fg)'
+                                      : 'var(--text-secondary)',
+                                }}
+                              >
+                                {item.badge}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
                     </div>
-                    {/* Label */}
-                    <span 
-                      className="text-[12.5px] truncate"
-                      style={{ 
-                        fontWeight: isActive ? 600 : 500,
-                        color: isActive ? '#ffffff' : undefined
-                      }}
-                    >
-                      {item.label}
-                    </span>
-                  </div>
-
-                  {/* Mono Badge */}
-                  {item.badge !== undefined && (
-                    <span 
-                      className="relative z-10 text-[10px] font-mono font-medium px-1.5 py-0.5 rounded-md shrink-0 tabular-nums"
-                      style={{
-                        backgroundColor: isActive 
-                          ? 'rgba(255, 255, 255, 0.20)' 
-                          : item.isWarning 
-                            ? 'var(--well-amber-bg)'
-                            : item.badge === 'Live'
-                              ? 'var(--well-sage-bg)'
-                              : (item.badge === 'Active' || item.badge === '9/9' || item.badge === 'v2.0')
-                                ? 'var(--well-lavender-bg)'
-                                : 'rgba(0, 0, 0, 0.06)',
-                        color: isActive 
-                          ? '#ffffff' 
-                          : item.isWarning 
-                            ? 'var(--well-amber-fg)'
-                            : item.badge === 'Live'
-                              ? 'var(--well-sage-fg)'
-                              : (item.badge === 'Active' || item.badge === '9/9' || item.badge === 'v2.0')
-                                ? 'var(--well-lavender-fg)'
-                                : 'var(--text-secondary)',
-                      }}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          );
+        })}
       </nav>
 
-      {/* 4 · FOOTER: Segmented Theme Toggle + Operational Status */}
-      <div className="p-3 shrink-0 space-y-2">
-        {/* Segmented Moon/Sun Theme Toggle */}
-        <div 
-          className="flex items-center justify-between p-1 rounded-lg border"
+      {/* 4 · Footer: Organization Settings only */}
+      <div className="p-3 pt-2 shrink-0 border-t" style={{ borderColor: 'var(--hairline)' }}>
+        <button
+          type="button"
+          onClick={() => selectLeaf('settings')}
+          aria-current={activeTab === 'settings' || activeTab === 'api_connect' ? 'page' : undefined}
+          className="w-full h-9 min-h-[36px] px-2.5 rounded-lg flex items-center justify-between cursor-pointer transition-colors"
           style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.35)',
-            borderColor: 'rgba(255, 255, 255, 0.50)',
+            color:
+              activeTab === 'settings' || activeTab === 'api_connect'
+                ? 'var(--lavender-deep)'
+                : 'var(--text-secondary)',
+            backgroundColor:
+              activeTab === 'settings' || activeTab === 'api_connect'
+                ? 'var(--well-lavender-bg)'
+                : 'transparent',
+            boxShadow:
+              activeTab === 'settings' || activeTab === 'api_connect'
+                ? 'inset 0 0 0 1px rgba(124, 111, 214, 0.22)'
+                : 'none',
           }}
         >
-          <button
-            type="button"
-            onClick={() => setTheme('light')}
-            aria-pressed={theme === 'light'}
-            className="flex-1 flex items-center justify-center gap-1.5 py-1 px-2 rounded-md text-xs font-medium transition-all cursor-pointer"
-            style={{
-              backgroundColor: theme === 'light' ? 'var(--bg-card)' : 'transparent',
-              color: theme === 'light' ? 'var(--text-primary)' : 'var(--text-muted)',
-              boxShadow: theme === 'light' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
-            }}
-          >
-            <Sun className="w-3.5 h-3.5 text-[var(--well-amber-fg)]" />
-            <span>Light</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setTheme('dark')}
-            aria-pressed={theme === 'dark'}
-            className="flex-1 flex items-center justify-center gap-1.5 py-1 px-2 rounded-md text-xs font-medium transition-all cursor-pointer"
-            style={{
-              backgroundColor: theme === 'dark' ? 'var(--bg-card)' : 'transparent',
-              color: theme === 'dark' ? 'var(--text-primary)' : 'var(--text-muted)',
-              boxShadow: theme === 'dark' ? '0 1px 3px rgba(0,0,0,0.25)' : 'none',
-            }}
-          >
-            <Moon className="w-3.5 h-3.5 text-[var(--well-lavender-fg)]" />
-            <span>Dark</span>
-          </button>
-        </div>
-
-        {/* Operational Status Card */}
-        <div 
-          className="p-2.5 rounded-xl border transition-colors select-none"
-          style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.45)',
-            borderColor: 'rgba(255, 255, 255, 0.60)',
-          }}
-        >
-          <div className="flex items-center gap-2 mb-1">
-            <span className="relative flex h-2 w-2">
-              <span 
-                className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
-                style={{ backgroundColor: 'var(--sage)' }}
-              />
-              <span 
-                className="relative inline-flex rounded-full h-2 w-2"
-                style={{ backgroundColor: 'var(--sage-deep)' }}
-              />
+          <span className="flex items-center gap-2.5 min-w-0">
+            <Settings className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span className="text-[12.5px] font-medium truncate">
+              {t('nav.settings') || 'Organization Settings'}
             </span>
-            <span className="text-[11px] font-semibold text-[var(--text-primary)]">
-              All systems operational
-            </span>
-          </div>
-          <p className="text-[10px] text-[var(--text-secondary)] leading-tight pl-4">
-            Fail-closed evidence · 9/9 active.
-          </p>
-        </div>
+          </span>
+          <ExternalLink className="w-3 h-3 text-[var(--text-muted)] shrink-0" aria-hidden="true" />
+        </button>
       </div>
-    </aside>
+      </aside>
+    </>
   );
 };

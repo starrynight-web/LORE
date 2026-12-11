@@ -10,6 +10,14 @@ import {
   Upload, 
   Building2, 
   Zap, 
+  Server,
+  Settings,
+  Mail,
+  Globe,
+  Cpu,
+  Scan,
+  ShieldCheck,
+  AlertTriangle,
   CornerDownLeft
 } from 'lucide-react';
 import { Workspace, SourceDocument } from '@/lib/api';
@@ -47,16 +55,23 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     }
   }, [isOpen]);
 
-  // Actions list
+  // Actions list — every sidebar leaf + AI Connect (via settings, not rail)
   const actions = [
     { id: 'act-upload', label: 'Upload / Ingest Document', hint: '⌘U', icon: Upload, run: onOpenUpload },
-    { id: 'act-rag', label: 'Governed Search & RAG', hint: 'G', icon: Search, run: () => onNavigate('rag') },
-    { id: 'act-grid', label: 'Knowledge Grid & RAPTOR Visualizer', hint: 'K', icon: Network, run: () => onNavigate('knowledge_grid') },
     { id: 'act-overview', label: 'Workspace Overview', hint: 'O', icon: Layers, run: () => onNavigate('overview') },
+    { id: 'act-rag', label: 'Governed Search & RAG', hint: 'G', icon: Search, run: () => onNavigate('rag') },
+    { id: 'act-grid', label: 'Knowledge Grid', hint: 'K', icon: Network, run: () => onNavigate('knowledge_grid') },
     { id: 'act-docs', label: 'All Documents', hint: 'D', icon: FileText, run: () => onNavigate('documents') },
-    { id: 'act-layers', label: '9 Governance Layers', hint: '9', icon: Shield, run: () => onNavigate('governance_layers') },
-    { id: 'act-review', label: 'Review Queue & Quarantined Sources', hint: 'R', icon: Shield, run: () => onNavigate('review') },
-    { id: 'act-audit', label: 'Audit Ledger & Zero-Knowledge Attestations', hint: 'A', icon: Zap, run: () => onNavigate('audit') },
+    { id: 'act-ocr', label: 'Live OCR Studio', hint: '', icon: Scan, run: () => onNavigate('ocr') },
+    { id: 'act-connectors', label: 'Enterprise Connectors', hint: '', icon: Globe, run: () => onNavigate('connectors') },
+    { id: 'act-email', label: 'Email Connectors', hint: '', icon: Mail, run: () => onNavigate('email_connect') },
+    { id: 'act-activity', label: 'Ingestion Activity', hint: '', icon: Cpu, run: () => onNavigate('activity') },
+    { id: 'act-layers', label: 'Governance Layers', hint: '9', icon: Shield, run: () => onNavigate('governance_layers') },
+    { id: 'act-review', label: 'Review Queue', hint: 'R', icon: AlertTriangle, run: () => onNavigate('review') },
+    { id: 'act-audit', label: 'Audit Ledger', hint: 'A', icon: ShieldCheck, run: () => onNavigate('audit') },
+    { id: 'act-mcp', label: 'MCP Server Hub', hint: '', icon: Server, run: () => onNavigate('mcp_server') },
+    { id: 'act-settings', label: 'Organization Settings', hint: ',', icon: Settings, run: () => onNavigate('settings') },
+    { id: 'act-api', label: 'AI Connect (Groq)', hint: '', icon: Zap, run: () => onNavigate('api_connect') },
   ];
 
   const filteredWorkspaces = workspaces.filter(ws => 
