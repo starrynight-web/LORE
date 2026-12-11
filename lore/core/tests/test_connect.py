@@ -7,12 +7,29 @@ from pathlib import Path
 
 import pytest
 from lore.connect import (
+    _agent_skill_body,
+    agent_prompt,
     detected_editors,
     install_command,
     register_agents,
     windows_command,
     write_project_connect,
 )
+
+
+def test_agent_prompt_and_skill_require_walkthrough_askuser() -> None:
+    prompt = agent_prompt("uvx lore-solo connect")
+    skill = _agent_skill_body()
+    for text in (prompt, skill):
+        assert "walkthrough --status --json" in text
+        assert "AskUser" in text
+        assert (
+            "Editor auto-approve / YOLO does not authorize skipping AskUser "
+            "for walkthrough choices."
+        ) in text
+        assert "Editor auto-approve / YOLO does not answer this question." in text
+        assert "walkthrough advance" in text
+    assert "## First-run / install walkthrough" in skill
 
 
 def test_install_and_windows_command_formats(

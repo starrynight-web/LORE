@@ -4,4 +4,6 @@
 2. `uvx lore-solo connect` in a sample project (or `examples/persona-pack`).
 3. Confirm `AGENTS.md` and `.agents/skills/lore-solo/SKILL.md` were written.
 4. Ask your coding agent to change something small; expect `lore-solo context "<task>" --json` before edits, `lore-solo skill get` when a summary is not enough, then `lore-solo decision log` at the end.
-5. Optional container path: `docker build --target core -t lore-solo:1.0.0-core .` and `docker build --target full -t lore-solo:1.0.0-full .`.
+5. Agent install: with auto-approve/YOLO on, agent still AskUser (or chat-asks) before each walkthrough step; status JSON `note` / prompt contains “YOLO does not”
+6. `lore-solo walkthrough --status --json` returns `schema: lore.walkthrough/1` and frozen `question`/`options` for the current step
+7. Optional container path: `docker build --target core -t lore-solo:1.0.0-core .` and `docker build --target full -t lore-solo:1.0.0-full .`.
