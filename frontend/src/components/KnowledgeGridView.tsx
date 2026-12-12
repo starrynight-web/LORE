@@ -79,6 +79,7 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
   const [isPanning, setIsPanning] = useState(false);
   const panStartRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const canvasRef = useRef<SVGSVGElement | null>(null);
+  const dragOffsetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
 
   // Interactive Node Drag State
   const [draggedNodeId, setDraggedNodeId] = useState<string | null>(null);
@@ -582,36 +583,57 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
     });
   }, [rawVisualEdges, displayNodeIds, selectedEdgeType]);
 
+  // Map client (CSS) coords into SVG viewBox space, accounting for stretched viewBox.
+  const clientToViewBox = (clientX: number, clientY: number) => {
+    const svg = canvasRef.current;
+    if (!svg) return null;
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return null;
+    const pt = svg.createSVGPoint();
+    pt.x = clientX;
+    pt.y = clientY;
+    const p = pt.matrixTransform(ctm.inverse());
+    return { x: p.x, y: p.y };
+  };
+
+  // ViewBox → local graph space (inside the pan/zoom <g>).
+  const viewBoxToLocal = (vb: { x: number; y: number }, p = pan, z = zoom) => ({
+    x: (vb.x - p.x) / z,
+    y: (vb.y - p.y) / z,
+  });
+
   // --- Interactive Drag & Pan Handlers ---
   const handleCanvasMouseDown = (e: React.MouseEvent<SVGSVGElement>) => {
     // If clicking directly on SVG canvas (not on a node), start canvas pan
     if ((e.target as HTMLElement).tagName === 'svg' || (e.target as HTMLElement).id === 'canvas-bg') {
+      const vb = clientToViewBox(e.clientX, e.clientY);
+      if (!vb) return;
       setIsPanning(true);
-      panStartRef.current = { x: e.clientX - pan.x, y: e.clientY - pan.y };
+      panStartRef.current = { x: vb.x - pan.x, y: vb.y - pan.y };
     }
   };
 
   const handleCanvasMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
     if (isPanning) {
+      const vb = clientToViewBox(e.clientX, e.clientY);
+      if (!vb) return;
       setPan({
-        x: e.clientX - panStartRef.current.x,
-        y: e.clientY - panStartRef.current.y
+        x: vb.x - panStartRef.current.x,
+        y: vb.y - panStartRef.current.y,
       });
       return;
     }
 
-    if (draggedNodeId && canvasRef.current) {
-      const rect = canvasRef.current.getBoundingClientRect();
-      // Convert screen coordinates to SVG transformed coordinates
-      const svgX = (e.clientX - rect.left - pan.x) / zoom;
-      const svgY = (e.clientY - rect.top - pan.y) / zoom;
+    if (draggedNodeId) {
+      const vb = clientToViewBox(e.clientX, e.clientY);
+      if (!vb) return;
+      const local = viewBoxToLocal(vb);
+      const x = local.x + dragOffsetRef.current.x;
+      const y = local.y + dragOffsetRef.current.y;
 
-      setSimulationNodes(prev => prev.map(node => {
-        if (node.id === draggedNodeId) {
-          return { ...node, x: svgX, y: svgY };
-        }
-        return node;
-      }));
+      setSimulationNodes((prev) =>
+        prev.map((node) => (node.id === draggedNodeId ? { ...node, x, y } : node)),
+      );
     }
   };
 
@@ -622,6 +644,14 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
 
   const handleNodeMouseDown = (e: React.MouseEvent, nodeId: string) => {
     e.stopPropagation();
+    const vb = clientToViewBox(e.clientX, e.clientY);
+    const node = simulationNodes.find((n) => n.id === nodeId);
+    if (vb && node) {
+      const local = viewBoxToLocal(vb);
+      dragOffsetRef.current = { x: node.x - local.x, y: node.y - local.y };
+    } else {
+      dragOffsetRef.current = { x: 0, y: 0 };
+    }
     setDraggedNodeId(nodeId);
   };
 

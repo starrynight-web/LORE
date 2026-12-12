@@ -246,7 +246,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const activeJobsList = jobs.filter((j) => j.status !== 'ready' && j.status !== 'failed');
 
   return (
-    <div className="mx-auto max-w-[1100px] space-y-5 pb-8">
+    <div className="space-y-5 pb-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-[18px] font-semibold leading-tight tracking-tight text-[var(--ag-text-primary)]">Overview</h1>
