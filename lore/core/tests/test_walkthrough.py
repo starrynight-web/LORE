@@ -73,12 +73,18 @@ def test_cli_status_json(library: Path, capsys: pytest.CaptureFixture[str]) -> N
     assert payload["step"] == "welcome"
 
 
-def test_cli_advance_and_skip(library: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_cli_advance_and_skip(
+    library: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     from lore.walkthrough_cmd import run
 
     assert run(["advance", "--to", "connect", "--library", str(library), "--json"]) == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["onboarding"]["step"] == "connect"
+    # TTY humans may --skip; agents must AskUser then advance.
+    monkeypatch.setattr("lore.walkthrough_cmd.stdin_is_tty", lambda: True)
     assert run(["--skip", "--library", str(library), "--json"]) == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["skipped"] == "connect"
@@ -95,6 +101,22 @@ def test_cli_refuses_non_tty_wizard(
     assert code == 1
     err = capsys.readouterr().err
     assert "interactive terminal" in err
+
+
+def test_cli_refuses_non_tty_skip(
+    library: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from lore.walkthrough_cmd import run
+
+    monkeypatch.setattr("lore.walkthrough_cmd.stdin_is_tty", lambda: False)
+    assert run(["advance", "--to", "connect", "--library", str(library)]) == 0
+    capsys.readouterr()
+    code = run(["--skip", "--library", str(library)])
+    assert code == 1
+    err = capsys.readouterr().err
+    assert "interactive terminal" in err
+    assert "advance" in err
+    assert state(library)["step"] == "connect"
 
 
 def test_cli_help_lists_walkthrough(capsys: pytest.CaptureFixture[str]) -> None:
@@ -126,13 +148,13 @@ def test_scripted_wizard_creates_artifacts(
             "1",  # welcome get_started
             "3",  # connect skip
             "4",  # skills skip
-            "1",  # persona create
+            "2",  # persona create
             "Widget maker",
             "Makes widgets.",
             "You make widgets.",
             ".",
             "round-widgets",
-            "1",  # convention create
+            "2",  # convention create
             "Prefer round edges",
             "Use round edges on widgets",
             "round-edges",
@@ -165,8 +187,8 @@ def test_scripted_wizard_creates_artifacts(
     )
     monkeypatch.setattr("lore.walkthrough_cmd.container_active", lambda: False)
     monkeypatch.setattr(
-        "lore.walkthrough_cmd.detected_editors",
-        lambda home, system: ["Cursor"],
+        "lore.walkthrough.scan_editors",
+        lambda: ["Cursor"],
     )
 
     code = run_wizard(library, workspace=tmp_path / "ws", inn=inn, out=out)
@@ -177,6 +199,30 @@ def test_scripted_wizard_creates_artifacts(
     assert list_codebases(library)
     text = out.getvalue()
     assert "Walkthrough complete" in text or "Setup walkthrough complete" in text
+
+
+def test_already_have_and_ai_draft_choices_are_no_ops(library: Path) -> None:
+    from lore.walkthrough_cmd import _run_convention, _run_persona
+
+    out = io.StringIO()
+    _run_persona(library, "already_have", inn=io.StringIO(), out=out)
+    assert "Keeping your existing role" in out.getvalue()
+
+    out2 = io.StringIO()
+    _run_persona(library, "ai_draft", inn=io.StringIO(), out=out2)
+    text = out2.getvalue()
+    assert "lore-solo setup" in text
+    assert "persona create" in text
+
+    out3 = io.StringIO()
+    _run_convention(
+        library,
+        "already_have",
+        workspace=library,
+        inn=io.StringIO(),
+        out=out3,
+    )
+    assert "Keeping your existing conventions" in out3.getvalue()
 
 
 def test_connect_project_only_and_container_message(

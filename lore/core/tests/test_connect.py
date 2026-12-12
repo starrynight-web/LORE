@@ -93,6 +93,9 @@ def test_detected_editors_and_project_connect(tmp_path: Path, monkeypatch: pytes
     written = write_project_connect(project)
     assert str(project / "AGENTS.md") in written
     assert (project / ".agents" / "skills" / "lore-solo" / "SKILL.md").is_file()
+    assert not (tmp_path / ".agents" / "skills" / "lore-solo" / "SKILL.md").exists()
+    assert not (tmp_path / ".cursor" / "skills" / "lore-solo" / "SKILL.md").exists()
+    assert all(path.startswith(str(project)) for path in written)
 
 
 def test_upsert_rule_refreshes_the_managed_block_and_keeps_user_text(tmp_path: Path) -> None:

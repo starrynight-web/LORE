@@ -397,3 +397,55 @@ def test_stats_export_downloads_json_and_csv() -> None:
     finally:
         proc.terminate()
         proc.wait(timeout=5)
+
+
+def test_connect_post_writes_workspace_not_library() -> None:
+    """Project-only connect targets LORE_WORKSPACE even when the store is the library."""
+    root = ROOT / ".tmp" / "setup-connect-ws"
+    if root.exists():
+        shutil.rmtree(root)
+    workspace = root / "project"
+    library = root / "library"
+    workspace.mkdir(parents=True)
+    library.mkdir(parents=True)
+    port = _free_port()
+    key = "connect-ws-not-lib"
+    env = os.environ.copy()
+    env["LORE_SETUP_KEY"] = key
+    env["LORE_SETUP_PORT"] = str(port)
+    env["LORE_COMMAND"] = "lore"
+    env["DJANGO_SETTINGS_MODULE"] = "lore.setup.settings"
+    env["LORE_WORKSPACE"] = str(workspace)
+    env["LORE_LIBRARY"] = str(library)
+    env["HOME"] = str(root / "home")
+    env["LORE_HOST_HOME"] = str(root / "home")
+    (root / "home").mkdir()
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "lore.setup_cmd", "--serve-api"],
+        env=env,
+        cwd=ROOT,
+    )
+    try:
+        _wait_until_up(port, proc)
+        # Knowledge store falls back to the library (workspace has no .lore yet).
+        store = _request(port, key, "GET", "/api/workspace")
+        assert Path(store["project"]).resolve() == library.resolve()
+        assert store["keeps_own"] is False
+
+        written = _request(port, key, "POST", "/api/connect")
+        paths = written["written"]
+        assert any(path.endswith("AGENTS.md") and str(workspace) in path for path in paths)
+        assert (workspace / "AGENTS.md").is_file()
+        assert (workspace / ".agents" / "skills" / "lore-solo" / "SKILL.md").is_file()
+        assert not (library / "AGENTS.md").exists()
+        assert not (library / ".agents" / "skills" / "lore-solo" / "SKILL.md").exists()
+        home = root / "home"
+        assert not (home / ".agents" / "skills" / "lore-solo" / "SKILL.md").exists()
+        assert not (home / ".cursor" / "skills" / "lore-solo" / "SKILL.md").exists()
+
+        install = _request(port, key, "GET", "/api/connect")
+        assert install["agent_skill"] is True
+    finally:
+        proc.terminate()
+        proc.wait(timeout=5)
+        shutil.rmtree(root, ignore_errors=True)

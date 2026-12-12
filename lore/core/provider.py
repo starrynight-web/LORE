@@ -168,7 +168,11 @@ def _write(library: Path, provider: str, key: str, model: str) -> None:
         json.dumps({"provider": provider, "key": key, "model": model}) + "\n",
         encoding="utf-8",
     )
-    os.chmod(path, 0o600)
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        # Best-effort secret file mode; Windows ACLs do not map 0o600 cleanly.
+        pass
 
 
 def _read(library: Path) -> tuple[str, str, str] | None:

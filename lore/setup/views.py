@@ -568,8 +568,9 @@ def connect(request: HttpRequest) -> JsonResponse:
                     "agent_skill": False,
                 }
             )
-        project = _project(request)
-        skill_path = project / ".agents" / "skills" / "lore-solo" / "SKILL.md"
+        # Project configs live in the opened workspace, not the persona library.
+        workspace = workspace_root()
+        skill_path = workspace / ".agents" / "skills" / "lore-solo" / "SKILL.md"
         command = install_command()
         return JsonResponse(
             {
@@ -582,8 +583,9 @@ def connect(request: HttpRequest) -> JsonResponse:
         raise ApiError(405, "Use POST to write the editor connection files.")
     if active():
         raise ApiError(400, container_refusal())
-    project = _project(request)
-    written = write_project_connect(project)
+    # Same as CLI `connect --project-only`: write into the workspace, even when
+    # the knowledge store (personas/skills) lives in the shared library.
+    written = write_project_connect(workspace_root())
     return JsonResponse({"written": written})
 
 

@@ -34,9 +34,9 @@ YOLO_STANDING = (
 FROZEN_OPTIONS = {
     "welcome": ["get_started", "skip_setup"],
     "connect": ["connect_all", "project_only", "skip"],
-    "skills": ["search", "featured", "local", "skip"],
-    "persona": ["create", "skip"],
-    "convention": ["create", "capture", "skip"],
+    "skills": ["local", "search", "featured", "skip"],
+    "persona": ["already_have", "create", "ai_draft", "skip"],
+    "convention": ["already_have", "create", "capture", "skip"],
     "codebase": ["map", "skip"],
 }
 

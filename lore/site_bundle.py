@@ -280,7 +280,11 @@ def _extract_members(
                 if copied > MAX_EXPANDED_BYTES or remaining < 0:
                     raise SiteError("The bundle expands beyond the size limit.")
                 out.write(chunk)
-        target.chmod(0o755 if mode & 0o111 else 0o644)
+        try:
+            target.chmod(0o755 if mode & 0o111 else 0o644)
+        except OSError:
+            # Windows ignores Unix mode bits on NTFS extracts.
+            pass
 
 
 def safe_extract(archive: Path, dest: Path, *, platform_key: str | None = None) -> None:

@@ -23,7 +23,7 @@ Agents must:
 1. Call `lore-solo walkthrough --status --json`
 2. AskUser (or plain chat) using each step's `question` / `options` before acting — including Skip
 3. Remember: **Editor auto-approve / YOLO does not authorize skipping AskUser for walkthrough choices.**
-4. Use discrete CLI verbs + `lore-solo walkthrough advance --to <step>|done [--completed]` — not the interactive TTY wizard inside tool calls
+4. Use discrete CLI verbs (`lore-solo connect --project-only`, `lore-solo map register <path> [--refresh]`) + `lore-solo walkthrough advance --to <next-step>|done [--completed]` — not the interactive TTY wizard or non-TTY `walkthrough --skip` inside tool calls
 
 Humans on a TTY can run the same steps interactively with `lore-solo walkthrough` (see [../solo/WALKTHROUGH.md](../solo/WALKTHROUGH.md)). Smoke expectation: with tool auto-approve enabled, a compliant agent still pauses for user answers between walkthrough steps. Prompt wording check: `python3 scripts/smoke_walkthrough_prompt.py`.
 

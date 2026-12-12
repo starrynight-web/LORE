@@ -7,9 +7,31 @@
 - `lore-solo walkthrough` — interactive CLI twin of the setup wizard, with
   `--status` / `--json` / `--resume` / `--skip` and `walkthrough advance`
   for agent-driven first-run setup (shared `.lore/onboarding.json`).
+  `advance` only moves to the next step (or `done` from welcome/codebase).
+- `lore-solo connect --project-only` writes just the project's standing rules
+  and Agent Skill (the walkthrough's `project_only` connect choice).
+- Project-only connect (CLI flag, walkthrough, and setup-site "Write project
+  configs") stays inside the opened workspace: no home-level editor skill
+  installs, and the setup API no longer writes `AGENTS.md` into the persona
+  library when the workspace uses a shared library store.
+- `lore-solo map register <path>` registers a folder in `codebases.json` for
+  the agent walkthrough map step (`--refresh` rebuilds the map).
+- Non-TTY `lore-solo walkthrough --skip` is refused so YOLO agents must AskUser
+  Skip, then `advance` (TTY `--skip` still works for humans).
 - Docs for GUI vs human CLI vs agent-mediated first-run flows
   (`docs/solo/WALKTHROUGH.md`), plus `scripts/smoke_walkthrough_prompt.py`
   for AskUser / YOLO wording checks.
+- Walkthrough AskUser for skills / persona / conventions now leads with
+  “already have on this device?” vs install/create (internet, AI draft, or
+  write yourself): skills `local|search|featured|skip`, persona
+  `already_have|create|ai_draft|skip`, convention
+  `already_have|create|capture|skip`.
+- Connect AskUser scans the machine and lists detected editors in the
+  question / `detected_editors` status field; other step questions rephrased.
+- Cross-OS hardening for macOS / Linux / Windows: map git hooks write LF
+  shebangs (so Git for Windows can spawn `sh`), chmod/mode bits are
+  best-effort on NTFS, and Windows CI covers walkthrough + Windows handoff
+  tests.
 
 ## 1.0.1 — 2026-12-05
 

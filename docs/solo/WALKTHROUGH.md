@@ -36,7 +36,11 @@ lore-solo walkthrough
 
 CLI twin of the setup wizard for Node-less or shell-first machines. Requires an interactive terminal. Non-TTY invocations refuse the full wizard (exit `1`) and point you at `--status --json` or the GUI.
 
+If setup was left mid-way, plain `lore-solo walkthrough` asks whether to continue at the saved step or start over from welcome; `--resume` continues without asking.
+
 Under the hood it reuses the same connect / skill / persona / convention / codebase services as the GUI — drafts stay drafts until you approve them later.
+
+Content steps ask whether you **already have** the artifact on this device versus install/create now: skills import local or fetch from the internet; roles keep existing / write yourself / draft with AI; conventions keep existing / create / capture from the project.
 
 ### 3. Agent-mediated (chat AskUser)
 
@@ -46,9 +50,11 @@ Required loop:
 
 1. `lore-solo walkthrough --status --json`
 2. While `completed` is false: AskUser (or plain chat) with the returned `question` / `options` — **including Skip**
-3. Only after you answer: run matching non-interactive `lore-solo` verbs
+3. Only after you answer: run matching non-interactive `lore-solo` verbs (connect `project_only` → `lore-solo connect --project-only`; codebase `map` → `lore-solo map register <path> [--refresh]`)
 4. `lore-solo walkthrough advance --to <next>|done [--completed]`
 5. Repeat until `completed: true`
+
+`advance` only accepts the step right after the saved one (or `done` from welcome and codebase), so an agent cannot jump past steps it never asked about. Repeating the current step is a no-op. Non-TTY `walkthrough --skip` is refused — AskUser Skip, then `advance`.
 
 Hard rule (verbatim in status `note`, Agent Skill, and connect prompt):
 
@@ -71,7 +77,7 @@ Details: [../ide/README.md#agent-mediated-first-run-walkthrough](../ide/README.m
 | Who chooses | You in the browser | You in the terminal | You in chat (AskUser) |
 | Driver | Next.js wizard | Interactive stdin prompts | Status JSON + discrete verbs + `advance` |
 | TTY required | No (browser) | Yes for the wizard | No — refuse TTY wizard in tools |
-| Model-draft persona | Yes (provider key) | No in v1 — use GUI | No in v1 — use GUI |
+| Model-draft persona | Yes (provider key) | `ai_draft` tips → GUI | `ai_draft` → draft in chat then `persona create`, or GUI |
 | SkillSpector | Informational only | Informational only | Informational only (never auto-install) |
 | Persistence | Same `onboarding.json` | Same | Same |
 | YOLO / auto-approve | N/A | N/A | Does **not** replace AskUser |

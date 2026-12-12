@@ -13,6 +13,7 @@ import platform
 from pathlib import Path
 
 from lore.core.instructions import RULE_BEGIN, RULE_END, STANDING_INSTRUCTIONS
+from lore.walkthrough import skill_question_lines
 
 
 def install_command() -> str:
@@ -142,11 +143,22 @@ def run_connect(argv: list[str] | None = None) -> dict[str, list[str]]:
     parser = argparse.ArgumentParser(prog="lore-solo connect")
     parser.add_argument("--workspace", type=Path, default=None)
     parser.add_argument("--library", type=Path, default=None)
+    parser.add_argument(
+        "--project-only",
+        action="store_true",
+        help="Write only this project's standing rules and Agent Skill; leave editor configs alone",
+    )
     args = parser.parse_args(list(argv or []))
     if args.workspace is not None:
         os.environ["LORE_WORKSPACE"] = str(args.workspace)
     if args.library is not None:
         os.environ["LORE_LIBRARY"] = str(args.library)
+    if args.project_only:
+        from lore.container_paths import active
+
+        if active():
+            raise SystemExit(container_refusal())
+        return {"written": write_project_connect(_workspace()), "skipped": []}
     return register_agents()
 
 
@@ -219,10 +231,18 @@ def _write_project_files(workspace: Path, *, home: Path) -> list[str]:
     return written
 
 
-def write_project_connect(workspace: Path) -> list[str]:
-    """Write project standing files and Agent Skill."""
-    written = _write_project_files(workspace, home=Path.home())
-    written.extend(_install_agent_skill(workspace, Path.home()))
+def write_project_connect(workspace: Path, *, home: Path | None = None) -> list[str]:
+    """Write standing files and Agent Skill into ``workspace`` only.
+
+    Does not touch editor home configs (``~/.cursor``, ``~/.claude``, …).
+    ``home`` is only used to detect installed editors that gate optional
+    project files (Antigravity rules, Copilot instructions).
+    """
+    if home is None:
+        raw = os.environ.get("LORE_HOST_HOME", "")
+        home = Path(raw) if raw else Path.home()
+    written = _write_project_files(workspace, home=home)
+    written.extend(_install_agent_skill(workspace, home, include_home=False))
     return written
 
 
@@ -273,33 +293,31 @@ def _agent_skill_body() -> str:
         "5. `lore-solo walkthrough advance --to <next>|done [--completed]` "
         "only after the user confirmed the step.\n"
         "6. Repeat until `completed` is true.\n\n"
-        "Frozen primary AskUser strings (must match status JSON):\n"
-        "- welcome: `Welcome — run the Lore Solo setup walkthrough now, or skip setup for now?` "
-        "→ `get_started` | `skip_setup`\n"
-        "- connect: `Connect step — I can write Lore standing rules and the Agent Skill for "
-        "detected editors. Connect all detected editors, write project-only configs, or skip?` "
-        "→ `connect_all` | `project_only` | `skip`\n"
-        "- skills: `Skills step — search skills.sh, install from featured suggestions, "
-        "add a local file/folder, or skip?` → `search` | `featured` | `local` | `skip`\n"
-        "- persona: `Role (persona) step — create a draft role now (write the prompt yourself), or skip?` "
-        "→ `create` | `skip`\n"
-        "- convention: `Conventions step — create a new rule, capture a rule from this project, or skip?` "
-        "→ `create` | `capture` | `skip`\n"
-        "- codebase: `Project step — map a project folder now, or skip and finish setup?` "
-        "→ `map` | `skip`\n\n"
-        "Step verbs (after AskUser):\n"
+        "Frozen primary AskUser strings (must match status JSON; "
+        "connect fills the live editor list):\n"
+        f"{skill_question_lines()}\n"
+        "Step verbs (after AskUser). `advance` only accepts the next step "
+        "(or `done` from welcome/codebase):\n"
         "- welcome `get_started` → `walkthrough advance --to connect` · "
         "`skip_setup` → `advance --to done --completed`\n"
         "- connect `connect_all` → `lore-solo connect` · "
-        "`project_only` → project-only connect via walkthrough helper · "
+        "`project_only` → `lore-solo connect --project-only` · "
         "`skip` → no write · then `advance --to skills`\n"
-        "- skills → `skill featured` / `skill search` / `skill install` / "
-        "`skill add --file|--folder` · then `advance --to persona`\n"
-        "- persona `create` → `persona create <name> --summary … --body … [--skill …]` · "
+        "- skills `local` → `skill add --file|--folder` · "
+        "`search` / `featured` → `skill search` / `skill featured` / `skill install` · "
+        "`skip` → no write · then `advance --to persona`\n"
+        "- persona `already_have` / `skip` → no write · "
+        "`create` → `persona create <name> --summary … --body … [--skill …]` · "
+        "`ai_draft` → draft in chat then `persona create …`, or point at `lore-solo setup` · "
         "then `advance --to convention`\n"
-        "- convention → `convention create|capture …` · then `advance --to codebase`\n"
-        "- codebase `map` → register codebase + `map refresh --workspace <path>` · "
-        "`skip` or after map → `advance --to done --completed`\n\n"
+        "- convention `already_have` / `skip` → no write · "
+        "`create` / `capture` → `convention create|capture …` · "
+        "then `advance --to codebase`\n"
+        "- codebase `map` → `map register <path> [--name …] [--refresh]` "
+        "(or `map refresh --workspace <path>` if already registered) · "
+        "`skip` or after map → `advance --to done --completed`\n"
+        "- Prefer `advance` after AskUser Skip — do not use `walkthrough --skip` "
+        "inside a tool call (non-TTY `--skip` is refused)\n\n"
         "## When to use\n\n"
         "- Non-trivial implementation, refactoring, or debugging in a connected project\n"
         "- When reusable skills or personal conventions may apply\n"
@@ -321,15 +339,24 @@ def _agent_skill_body() -> str:
     )
 
 
-def _install_agent_skill(workspace: Path, home: Path) -> list[str]:
+def _install_agent_skill(
+    workspace: Path,
+    home: Path,
+    *,
+    include_home: bool = True,
+) -> list[str]:
+    """Install ``SKILL.md`` under the project, and optionally under editor homes."""
     written: list[str] = []
     body = _agent_skill_body()
-    targets = [
-        workspace / ".agents" / "skills" / "lore-solo" / "SKILL.md",
-        home / ".agents" / "skills" / "lore-solo" / "SKILL.md",
-        home / ".claude" / "skills" / "lore-solo" / "SKILL.md",
-        home / ".cursor" / "skills" / "lore-solo" / "SKILL.md",
-    ]
+    targets = [workspace / ".agents" / "skills" / "lore-solo" / "SKILL.md"]
+    if include_home:
+        targets.extend(
+            [
+                home / ".agents" / "skills" / "lore-solo" / "SKILL.md",
+                home / ".claude" / "skills" / "lore-solo" / "SKILL.md",
+                home / ".cursor" / "skills" / "lore-solo" / "SKILL.md",
+            ]
+        )
     for path in targets:
         try:
             path.parent.mkdir(parents=True, exist_ok=True)

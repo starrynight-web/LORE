@@ -6,6 +6,7 @@ Agent-facing AskUser copy is frozen here for ``--status --json`` and install doc
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -15,45 +16,52 @@ SCHEMA = "lore.walkthrough/1"
 YOLO_NOTE = "Editor auto-approve / YOLO does not answer this question."
 SKILLSPECTOR_INSTALL = "uv tool install git+https://github.com/NVIDIA/skillspector.git"
 
+# Placeholder embedded in the Agent Skill; live status replaces it with a scan.
+CONNECT_EDITORS_PLACEHOLDER = "<detected editors from status JSON>"
+
 # Frozen AskUser prompts (parity matrix). Options are machine tokens.
+# Connect's question is a template — ``status_payload`` fills the live editor list.
 STEP_ASK: dict[str, dict[str, Any]] = {
     "welcome": {
         "question": (
-            "Welcome — run the Lore Solo setup walkthrough now, or skip setup for now?"
+            "Welcome — start the Lore Solo setup walkthrough now, or skip for now?"
         ),
         "options": ["get_started", "skip_setup"],
     },
     "connect": {
         "question": (
-            "Connect step — I can write Lore standing rules and the Agent Skill for "
-            "detected editors. Connect all detected editors, write project-only "
-            "configs, or skip?"
+            f"Connect step — detected editors: {CONNECT_EDITORS_PLACEHOLDER}. "
+            "Write Lore standing rules and the Agent Skill for all of them, "
+            "for this project only, or skip?"
         ),
         "options": ["connect_all", "project_only", "skip"],
     },
     "skills": {
         "question": (
-            "Skills step — search skills.sh, install from featured suggestions, "
-            "add a local file/folder, or skip?"
+            "Skills step — import skills you already have, install from the internet "
+            "(search or featured), or skip?"
         ),
-        "options": ["search", "featured", "local", "skip"],
+        # Device-first, then internet sources, then skip.
+        "options": ["local", "search", "featured", "skip"],
     },
     "persona": {
         "question": (
-            "Role (persona) step — create a draft role now (write the prompt yourself), "
-            "or skip?"
+            "Role (persona) step — keep a role you already have, write a draft yourself, "
+            "draft with AI, or skip?"
         ),
-        "options": ["create", "skip"],
+        "options": ["already_have", "create", "ai_draft", "skip"],
     },
     "convention": {
         "question": (
-            "Conventions step — create a new rule, capture a rule from this project, "
-            "or skip?"
+            "Conventions step — keep conventions you already have, create a new rule, "
+            "capture one from this project, or skip?"
         ),
-        "options": ["create", "capture", "skip"],
+        "options": ["already_have", "create", "capture", "skip"],
     },
     "codebase": {
-        "question": "Project step — map a project folder now, or skip and finish setup?",
+        "question": (
+            "Project step — map a project folder now, or skip and finish setup?"
+        ),
         "options": ["map", "skip"],
     },
     "done": {
@@ -61,6 +69,30 @@ STEP_ASK: dict[str, dict[str, Any]] = {
         "options": [],
     },
 }
+
+
+def connect_question(editors: list[str]) -> str:
+    """AskUser copy for connect, with the scanned editor list filled in."""
+    if editors:
+        found = ", ".join(editors)
+        return (
+            f"Connect step — detected editors: {found}. "
+            "Write Lore standing rules and the Agent Skill for all of them, "
+            "for this project only, or skip?"
+        )
+    return (
+        "Connect step — no editor configs detected yet. "
+        "Write Lore standing rules and the Agent Skill for editors when available, "
+        "for this project only, or skip?"
+    )
+
+
+def scan_editors() -> list[str]:
+    """Editors whose config dirs exist on this machine (for connect AskUser)."""
+    from lore.connect import detected_editors, host_system
+
+    home = Path(os.environ.get("LORE_HOST_HOME") or Path.home())
+    return detected_editors(home, host_system())
 
 # Where skip / success advances. Welcome skip completes; codebase always completes.
 _NEXT: dict[str, str] = {
@@ -88,17 +120,37 @@ def status_payload(project: Path) -> dict[str, Any]:
     completed = bool(current["completed"])
     ask = STEP_ASK.get(step, STEP_ASK["done"])
     ask_user = not completed and step != "done"
+    question = ""
+    editors: list[str] = []
+    if ask_user:
+        if step == "connect":
+            editors = scan_editors()
+            question = connect_question(editors)
+        else:
+            question = str(ask["question"])
     payload: dict[str, Any] = {
         "schema": SCHEMA,
         "completed": completed,
         "step": step,
         "ask_user_required": ask_user,
-        "question": ask["question"] if ask_user else "",
+        "question": question,
         "options": list(ask["options"]) if ask_user else [],
         "note": YOLO_NOTE if ask_user else "",
-        "next_prompt_hint": ask["question"] if ask_user else "Walkthrough complete.",
+        "next_prompt_hint": question if ask_user else "Walkthrough complete.",
     }
+    if ask_user and step == "connect":
+        payload["detected_editors"] = editors
     return payload
+
+
+def allowed_targets(step: str) -> tuple[str, ...]:
+    """Steps ``advance`` may move to from ``step`` (re-saving ``step`` is a no-op)."""
+    if step == "done":
+        return ("done",)
+    # Welcome "skip_setup" finishes onboarding without visiting the other steps.
+    if step == "welcome":
+        return (step, next_step(step), "done")
+    return (step, next_step(step))
 
 
 def advance(
@@ -109,15 +161,37 @@ def advance(
 ) -> dict[str, bool | str]:
     """Persist onboarding progress after the user confirmed a step outcome.
 
-    Agents call this only after AskUser for the step they just finished.
+    Agents call this only after AskUser for the step they just finished, so
+    only the next step (or ``done`` from welcome/codebase) is accepted.
     """
     target = to.strip()
     if target not in STEPS:
         raise ValueError(f"Unknown setup step: {target}")
-    done = bool(completed) if completed is not None else target == "done"
-    if done:
+    if completed:
         target = "done"
-    return save(project, completed=done, step=target)
+    current = state(project)
+    step = "done" if current["completed"] else str(current["step"])
+    allowed = allowed_targets(step)
+    if target not in allowed:
+        raise ValueError(
+            f"Cannot advance from {step} to {target}; "
+            f"allowed: {', '.join(allowed)}. Ask the user about {step} first."
+        )
+    if target == step and step != "done":
+        return {"completed": False, "step": step}
+    return save(project, completed=target == "done", step=target)
+
+
+def skill_question_lines() -> str:
+    """Markdown list of frozen AskUser questions, generated from ``STEP_ASK``."""
+    lines = []
+    for step in STEPS:
+        ask = STEP_ASK[step]
+        if not ask["options"]:
+            continue
+        options = " | ".join(f"`{token}`" for token in ask["options"])
+        lines.append(f"- {step}: `{ask['question']}` → {options}\n")
+    return "".join(lines)
 
 
 def skip_current(project: Path) -> dict[str, bool | str]:

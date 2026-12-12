@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import io
 import json
+import os
 from pathlib import Path
+from typing import Any
 
 import pytest
 from lore.core.conventions import list_conventions, write_convention
@@ -49,9 +52,9 @@ def test_frozen_option_tokens_match_parity_matrix() -> None:
     expected = {
         "welcome": ["get_started", "skip_setup"],
         "connect": ["connect_all", "project_only", "skip"],
-        "skills": ["search", "featured", "local", "skip"],
-        "persona": ["create", "skip"],
-        "convention": ["create", "capture", "skip"],
+        "skills": ["local", "search", "featured", "skip"],
+        "persona": ["already_have", "create", "ai_draft", "skip"],
+        "convention": ["already_have", "create", "capture", "skip"],
         "codebase": ["map", "skip"],
         "done": [],
     }
@@ -107,13 +110,13 @@ def test_agent_dry_run_status_then_advance_loop(
     assert payload["step"] == "connect"
     assert payload["options"] == ["connect_all", "project_only", "skip"]
 
-    # Skip remaining steps without mutations (user chose skip each time).
+    # User chose skip each time in chat; agent only persists with advance.
     for target in ("skills", "persona", "convention", "codebase"):
-        assert run(["--skip", "--library", str(library), "--json"]) == 0
+        assert run(["advance", "--to", target, "--library", str(library), "--json"]) == 0
         payload = json.loads(capsys.readouterr().out)
         assert payload["onboarding"]["step"] == target
 
-    assert run(["--skip", "--library", str(library), "--json"]) == 0
+    assert run(["advance", "--to", "done", "--completed", "--library", str(library), "--json"]) == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["onboarding"] == {"completed": True, "step": "done"}
     assert payload["ask_user_required"] is False
@@ -124,8 +127,25 @@ def test_resume_status_reflects_mid_walkthrough(library: Path) -> None:
     payload = status_payload(library)
     assert payload["step"] == "persona"
     assert payload["question"] == STEP_ASK["persona"]["question"]
-    assert payload["options"] == ["create", "skip"]
+    assert payload["options"] == ["already_have", "create", "ai_draft", "skip"]
     assert YOLO_NOTE == payload["note"]
+
+
+def test_connect_status_lists_detected_editors(
+    library: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from lore.walkthrough import connect_question
+
+    save(library, completed=False, step="connect")
+    monkeypatch.setattr(
+        "lore.walkthrough.scan_editors",
+        lambda: ["Cursor", "Codex"],
+    )
+    payload = status_payload(library)
+    assert payload["detected_editors"] == ["Cursor", "Codex"]
+    assert payload["question"] == connect_question(["Cursor", "Codex"])
+    assert "Cursor, Codex" in payload["question"]
+    assert payload["options"] == ["connect_all", "project_only", "skip"]
 
 
 def test_existing_library_treated_completed_without_onboarding_file(
@@ -162,6 +182,205 @@ def test_skip_current_is_idempotent_when_done(library: Path) -> None:
     after_welcome_choice(library, "skip_setup")
     assert skip_current(library) == {"completed": True, "step": "done"}
     assert skip_current(library) == {"completed": True, "step": "done"}
+
+
+def test_advance_refuses_to_jump_past_steps(library: Path) -> None:
+    after_welcome_choice(library, "get_started")
+    with pytest.raises(ValueError, match="Cannot advance from connect to codebase"):
+        advance(library, to="codebase")
+    with pytest.raises(ValueError, match="Cannot advance from connect to done"):
+        advance(library, to="skills", completed=True)
+    assert state(library)["step"] == "connect"
+    assert advance(library, to="skills") == {"completed": False, "step": "skills"}
+    # Retrying the same advance is a no-op, not an error.
+    assert advance(library, to="skills") == {"completed": False, "step": "skills"}
+    assert state(library)["step"] == "skills"
+
+
+def test_advance_after_completion_only_accepts_done(library: Path) -> None:
+    advance(library, to="done", completed=True)
+    assert advance(library, to="done") == {"completed": True, "step": "done"}
+    with pytest.raises(ValueError, match="Cannot advance from done to connect"):
+        advance(library, to="connect")
+
+
+def test_cli_advance_keeps_parent_workspace_and_json(
+    library: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from lore.walkthrough_cmd import run
+
+    other = tmp_path / "other-ws"
+    other.mkdir()
+    argv = ["--workspace", str(other), "--library", str(library), "--json"]
+    code = run([*argv, "advance", "--to", "connect"])
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["onboarding"]["step"] == "connect"
+    assert os.environ["LORE_WORKSPACE"] == str(other.resolve())
+
+
+def test_cli_advance_rejects_jump(library: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    from lore.walkthrough_cmd import run
+
+    assert run(["advance", "--to", "persona", "--library", str(library)]) == 2
+    assert "Cannot advance from welcome to persona" in capsys.readouterr().err
+    assert state(library)["step"] == "welcome"
+
+
+def _scripted(answers: list[str]) -> Any:
+    feed = iter(answers)
+
+    class FakeStdin:
+        def isatty(self) -> bool:
+            return True
+
+        def readline(self, _size: int = -1) -> str:
+            try:
+                return next(feed) + "\n"
+            except StopIteration:
+                return ""
+
+    return FakeStdin()
+
+
+def test_wizard_without_resume_offers_restart(library: Path) -> None:
+    from lore.walkthrough_cmd import run_wizard
+
+    save(library, completed=False, step="persona")
+    out = io.StringIO()
+    # restart → welcome: skip_setup finishes.
+    code = run_wizard(library, resume=False, inn=_scripted(["2", "2"]), out=out)
+    assert code == 0
+    assert "left at the persona step" in out.getvalue()
+    assert "=== welcome ===" in out.getvalue()
+    assert state(library) == {"completed": True, "step": "done"}
+
+
+def test_wizard_with_resume_skips_restart_question(library: Path) -> None:
+    from lore.walkthrough_cmd import run_wizard
+
+    save(library, completed=False, step="codebase")
+    out = io.StringIO()
+    code = run_wizard(library, resume=True, inn=_scripted(["2"]), out=out)
+    assert code == 0
+    assert "left at the" not in out.getvalue()
+    assert "=== codebase ===" in out.getvalue()
+    assert state(library) == {"completed": True, "step": "done"}
+
+
+def test_skill_body_questions_come_from_step_ask() -> None:
+    from lore.connect import _agent_skill_body
+
+    skill = _agent_skill_body()
+    for step in STEPS:
+        ask = STEP_ASK[step]
+        if not ask["options"]:
+            continue
+        options = " | ".join(f"`{token}`" for token in ask["options"])
+        assert f"- {step}: `{ask['question']}` → {options}" in skill
+    assert "lore-solo connect --project-only" in skill
+    assert "map register" in skill
+    assert "walkthrough helper" not in skill
+    assert "non-TTY `--skip` is refused" in skill
+
+
+def test_step_labels_match_step_ask_option_order() -> None:
+    from lore.walkthrough_cmd import _step_labels
+
+    for step in STEPS:
+        if step == "done":
+            continue
+        assert [token for token, _label in _step_labels(step)] == STEP_ASK[step]["options"]
+
+
+def test_map_hooks_write_lf_scripts(tmp_path: Path) -> None:
+    """Git hooks must stay LF so Windows Git can spawn sh (CRLF shebangs break)."""
+    import subprocess
+
+    from lore.map_cmd import _install_hooks, _uninstall_hooks
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init"], cwd=repo, check=True, capture_output=True)
+    # Pretend a prior CRLF hook exists so install normalizes it.
+    hooks = repo / ".git" / "hooks"
+    prior = hooks / "post-commit"
+    prior.write_bytes(b"#!/bin/sh\r\necho prior\r\n")
+
+    installed = _install_hooks(repo)
+    assert installed["status"] == "installed"
+    raw = prior.read_bytes()
+    assert b"\r" not in raw
+    assert raw.startswith(b"#!/bin/sh\n")
+    assert b"# lore-solo-map" in raw
+
+    removed = _uninstall_hooks(repo)
+    assert removed["status"] == "uninstalled"
+    assert prior.is_file()  # prior non-lore body remains
+    assert b"# lore-solo-map" not in prior.read_bytes()
+    assert b"\r" not in prior.read_bytes()
+
+
+def test_map_register_records_codebase(
+    library: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from lore.core.codebases import list_codebases
+    from lore.map_cmd import run as run_map
+
+    app = tmp_path / "demo-app"
+    app.mkdir()
+    (app / "main.py").write_text("print(1)\n", encoding="utf-8")
+    monkeypatch.setenv("LORE_LIBRARY", str(library))
+    monkeypatch.setenv("LORE_WORKSPACE", str(tmp_path / "ws"))
+    (tmp_path / "ws").mkdir(exist_ok=True)
+    monkeypatch.setattr(
+        "lore.map_cmd.map_service.refresh",
+        lambda maps, force=True, wait=True: {"state": "ready"},
+    )
+    assert run_map(["register", str(app), "--name", "Demo app", "--refresh", "--json"]) == 0
+    rows = list_codebases(library)
+    assert any(row["id"] == "demo-app" and row["path"] == str(app.resolve()) for row in rows)
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["ok"] is True
+    assert payload["data"]["codebase"]["id"] == "demo-app"
+    assert payload["data"]["map"]["state"] == "ready"
+
+
+def test_connect_project_only_writes_only_project_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from lore.connect import run_connect
+
+    home = tmp_path / "home"
+    (home / ".codex").mkdir(parents=True)
+    (home / ".cursor").mkdir(parents=True)
+    (home / ".claude").mkdir(parents=True)
+    ws = tmp_path / "proj"
+    ws.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("LORE_HOST_HOME", str(home))
+    monkeypatch.setattr("lore.container_paths.active", lambda: False)
+    result = run_connect(["--workspace", str(ws), "--project-only"])
+    assert str(ws / "AGENTS.md") in result["written"]
+    assert str(ws / ".agents" / "skills" / "lore-solo" / "SKILL.md") in result["written"]
+    assert not (home / ".codex" / "AGENTS.md").exists()
+    # Project-only must not install Agent Skills under the editor homes.
+    assert not (home / ".agents" / "skills" / "lore-solo" / "SKILL.md").exists()
+    assert not (home / ".claude" / "skills" / "lore-solo" / "SKILL.md").exists()
+    assert not (home / ".cursor" / "skills" / "lore-solo" / "SKILL.md").exists()
+    for path in result["written"]:
+        assert path.startswith(str(ws)), path
+
+
+def test_connect_project_only_refuses_in_container(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from lore.connect import container_refusal, run_connect
+
+    monkeypatch.setattr("lore.container_paths.active", lambda: True)
+    with pytest.raises(SystemExit, match="container"):
+        run_connect(["--workspace", str(tmp_path), "--project-only"])
+    assert "container" in container_refusal()
 
 
 def test_corrupt_onboarding_json_falls_back_to_welcome(library: Path) -> None:

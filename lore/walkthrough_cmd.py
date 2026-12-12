@@ -13,8 +13,6 @@ from typing import Any, TextIO
 from lore.cli_prompts import ask_line, choose_one, require_tty, stdin_is_tty
 from lore.connect import (
     container_refusal,
-    detected_editors,
-    host_system,
     register_agents,
     write_project_connect,
 )
@@ -29,7 +27,7 @@ from lore.core.inbox import (
     list_inbox,
     search_registry,
 )
-from lore.core.onboarding import STEPS, state
+from lore.core.onboarding import STEPS, save, state
 from lore.core.personas import write_persona
 from lore.core.workspace import init_workspace
 from lore.services import convention_service, map_service
@@ -105,6 +103,16 @@ def _cmd_advance(args: argparse.Namespace) -> int:
 
 
 def _cmd_skip(args: argparse.Namespace) -> int:
+    # Agents must AskUser (including Skip) then `advance`. Non-TTY --skip would
+    # let YOLO clear the walkthrough without a human answer.
+    if not stdin_is_tty():
+        print(
+            "lore-solo walkthrough --skip needs an interactive terminal. "
+            "Ask the user, then `lore-solo walkthrough advance --to <next>|done`, "
+            "or use the TTY wizard / GUI Skip control.",
+            file=sys.stderr,
+        )
+        return 1
     project = _library(args.workspace or None)
     before = state(project)
     saved = skip_current(project)
@@ -258,7 +266,11 @@ def _run_skills(
                 print(f"Failed {source}/{skill_id}: {exc}", file=out)
         return
     if choice == "local":
-        path_raw = ask_line("Path to a skill markdown file or folder", inn=inn, out=out)
+        path_raw = ask_line(
+            "Path to a skill markdown file or folder you already have",
+            inn=inn,
+            out=out,
+        )
         path = Path(path_raw).expanduser().resolve()
         try:
             if path.is_dir():
@@ -285,6 +297,24 @@ def _run_persona(
 ) -> None:
     if choice == "skip":
         print("Skipping role.", file=out)
+        return
+    if choice == "already_have":
+        print(
+            "Keeping your existing role(s). "
+            "Approve any drafts before agents can use them.",
+            file=out,
+        )
+        return
+    if choice == "ai_draft":
+        print(
+            "Model-draft a role in the browser wizard: `lore-solo setup`.",
+            file=out,
+        )
+        print(
+            "Or ask your agent to draft the prompt in chat, then "
+            "`lore-solo persona create <name> --summary … --body …`.",
+            file=out,
+        )
         return
     if choice != "create":
         raise ValueError(f"Unknown persona choice: {choice}")
@@ -353,6 +383,15 @@ def _run_convention(
     if choice == "skip":
         print("Skipping conventions.", file=out)
         return
+    if choice == "already_have":
+        print(
+            "Keeping your existing conventions/rules. "
+            "Approve/attach any drafts before agents can use them.",
+            file=out,
+        )
+        return
+    if choice not in {"create", "capture"}:
+        raise ValueError(f"Unknown convention choice: {choice}")
     title = ask_line("Title", inn=inn, out=out)
     if not title.strip():
         print("A convention needs a title; skipping.", file=out)
@@ -458,16 +497,19 @@ def _step_labels(step: str) -> list[tuple[str, str]]:
             ("skip", "Skip for now"),
         ],
         "skills": [
-            ("featured", "Install from featured skills"),
-            ("search", "Search skills.sh"),
-            ("local", "Add a local file or folder"),
+            ("local", "Already have skills — import a local file or folder"),
+            ("search", "Install from the internet — search skills.sh"),
+            ("featured", "Install from the internet — featured skills"),
             ("skip", "Skip for now"),
         ],
         "persona": [
-            ("create", "Create a draft role (write yourself)"),
+            ("already_have", "Already have a role set up"),
+            ("create", "Write a draft role yourself"),
+            ("ai_draft", "Draft with AI (browser wizard or agent)"),
             ("skip", "Skip for now"),
         ],
         "convention": [
+            ("already_have", "Already have conventions/rules set up"),
             ("create", "Create a new rule"),
             ("capture", "Capture a rule from this project"),
             ("skip", "Skip for now"),
@@ -493,15 +535,19 @@ def _run_step(
     ask = STEP_ASK[step]
     print(file=out)
     print(f"=== {step} ===", file=out)
-    print(ask["question"], file=out)
-    print(f"({YOLO_NOTE})", file=out)
     if step == "connect":
-        home = Path(os.environ.get("LORE_HOST_HOME") or Path.home())
-        editors = detected_editors(home, host_system())
+        from lore.walkthrough import connect_question, scan_editors
+
+        editors = scan_editors()
+        print(connect_question(editors), file=out)
         if editors:
-            print("Detected editors: " + ", ".join(editors), file=out)
+            print("Editors found: " + ", ".join(editors), file=out)
         else:
             print("No editor config directories detected yet.", file=out)
+    else:
+        print(ask["question"], file=out)
+    print(f"({YOLO_NOTE})", file=out)
+    if step == "connect":
         _skillspector_note(out=out)
         if container_active():
             print(container_refusal(), file=out)
@@ -540,7 +586,11 @@ def run_wizard(
     inn: TextIO | None = None,
     out: TextIO | None = None,
 ) -> int:
-    """Interactive walkthrough. Requires a TTY."""
+    """Interactive walkthrough. Requires a TTY.
+
+    With ``resume`` it continues from the saved step; otherwise a mid-way save
+    asks whether to continue there or start over from welcome.
+    """
     inn = inn or sys.stdin
     out = out or sys.stdout
     require_tty(stream=inn)
@@ -549,11 +599,21 @@ def run_wizard(
     if current["completed"] or current["step"] == "done":
         print("Onboarding is already complete.", file=out)
         return 0
-    step = str(current["step"]) if resume else "welcome"
+    step = str(current["step"])
     if step not in STEPS:
         step = "welcome"
     print("Lore Solo walkthrough (CLI twin of the setup wizard)", file=out)
     print(f"Library: {project}", file=out)
+    if not resume and step != "welcome":
+        choice = choose_one(
+            f"Setup was left at the {step} step.",
+            [("resume", f"Continue at {step}"), ("restart", "Start over from welcome")],
+            inn=inn,
+            out=out,
+        )
+        if choice == "restart":
+            step = "welcome"
+            save(project, completed=False, step=step)
     while step != "done":
         saved = _run_step(project, step, workspace=workspace, inn=inn, out=out)
         if saved["completed"] or saved["step"] == "done":
@@ -583,7 +643,7 @@ def run(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--resume",
         action="store_true",
-        help="Continue from the saved onboarding step (default for interactive)",
+        help="Continue from the saved onboarding step without asking to start over",
     )
     parser.add_argument(
         "--skip",
@@ -606,9 +666,10 @@ def run(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Mark onboarding completed (implies step done)",
     )
-    adv.add_argument("--workspace", default="", help="Project/workspace path")
-    adv.add_argument("--library", default="", help="Persona library path")
-    adv.add_argument("--json", action="store_true", help="Emit JSON")
+    # SUPPRESS keeps values given before `advance` from being reset by these defaults.
+    adv.add_argument("--workspace", default=argparse.SUPPRESS, help="Project/workspace path")
+    adv.add_argument("--library", default=argparse.SUPPRESS, help="Persona library path")
+    adv.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="Emit JSON")
 
     args = parser.parse_args(list(argv or []))
     _apply_paths(args.workspace or None, getattr(args, "library", None) or None)
@@ -636,4 +697,4 @@ def run(argv: list[str] | None = None) -> int:
         return 1
 
     workspace = resolve_start(args.workspace or None)
-    return run_wizard(project, workspace=workspace, resume=True)
+    return run_wizard(project, workspace=workspace, resume=args.resume)
