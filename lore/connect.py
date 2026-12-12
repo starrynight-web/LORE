@@ -13,6 +13,7 @@ import platform
 from pathlib import Path
 
 from lore.core.instructions import RULE_BEGIN, RULE_END, STANDING_INSTRUCTIONS
+from lore.walkthrough import skill_question_lines
 
 
 def install_command() -> str:
@@ -50,7 +51,21 @@ def agent_prompt(command: str | None = None) -> str:
         "Connect Lore Solo CLI standing rules and Agent Skills with the editors on this computer. "
         f"{steps}"
         "When it finishes, confirm Lore standing rules and Agent Skills are installed. "
-        "A project that already has a .lore directory keeps using that directory."
+        "A project that already has a .lore directory keeps using that directory.\n\n"
+        "Then finish first-run setup with the agent-mediated walkthrough (do not skip this):\n"
+        "1. Run `lore-solo walkthrough --status --json`.\n"
+        "2. While `completed` is false, AskUser using the returned `question` and `options` "
+        "(or plain chat if no AskUser tool). Wait for the user's answer — never proceed on silence.\n"
+        "3. Editor auto-approve / YOLO does not authorize skipping AskUser for walkthrough choices. "
+        "Editor auto-approve / YOLO does not answer this question.\n"
+        "4. Only after the user answers, run the matching non-interactive `lore-solo` verbs for that "
+        "step (connect / skill / persona / convention / map). Do not run the interactive TTY "
+        "walkthrough inside a tool call.\n"
+        "5. Persist with `lore-solo walkthrough advance --to <next-step>` "
+        "(or `advance --to done --completed` when finishing or skipping setup at welcome/codebase).\n"
+        "6. Repeat from step 1 until status shows `completed: true`.\n"
+        "7. Drafts stay drafts — tell the user to approve personas/skills/conventions before agents "
+        "can use them. Do not invent Lore JSON if a command fails; report and AskUser retry or skip."
     )
 
 
@@ -128,11 +143,22 @@ def run_connect(argv: list[str] | None = None) -> dict[str, list[str]]:
     parser = argparse.ArgumentParser(prog="lore-solo connect")
     parser.add_argument("--workspace", type=Path, default=None)
     parser.add_argument("--library", type=Path, default=None)
+    parser.add_argument(
+        "--project-only",
+        action="store_true",
+        help="Write only this project's standing rules and Agent Skill; leave editor configs alone",
+    )
     args = parser.parse_args(list(argv or []))
     if args.workspace is not None:
         os.environ["LORE_WORKSPACE"] = str(args.workspace)
     if args.library is not None:
         os.environ["LORE_LIBRARY"] = str(args.library)
+    if args.project_only:
+        from lore.container_paths import active
+
+        if active():
+            raise SystemExit(container_refusal())
+        return {"written": write_project_connect(_workspace()), "skipped": []}
     return register_agents()
 
 
@@ -205,10 +231,18 @@ def _write_project_files(workspace: Path, *, home: Path) -> list[str]:
     return written
 
 
-def write_project_connect(workspace: Path) -> list[str]:
-    """Write project standing files and Agent Skill."""
-    written = _write_project_files(workspace, home=Path.home())
-    written.extend(_install_agent_skill(workspace, Path.home()))
+def write_project_connect(workspace: Path, *, home: Path | None = None) -> list[str]:
+    """Write standing files and Agent Skill into ``workspace`` only.
+
+    Does not touch editor home configs (``~/.cursor``, ``~/.claude``, …).
+    ``home`` is only used to detect installed editors that gate optional
+    project files (Antigravity rules, Copilot instructions).
+    """
+    if home is None:
+        raw = os.environ.get("LORE_HOST_HOME", "")
+        home = Path(raw) if raw else Path.home()
+    written = _write_project_files(workspace, home=home)
+    written.extend(_install_agent_skill(workspace, home, include_home=False))
     return written
 
 
@@ -236,6 +270,54 @@ def _agent_skill_body() -> str:
         "---\n\n"
         "# Lore Solo\n\n"
         "Discover commands with `lore-solo help` and `lore-solo <command> -h`.\n\n"
+        "## First-run / install walkthrough\n\n"
+        "When the user asks to install or set up Lore Solo, or `lore-solo walkthrough --status --json` "
+        "shows `completed: false`, finish onboarding with AskUser checkpoints before heavy coding.\n\n"
+        "Hard rules:\n"
+        "- Ask before each walkthrough step's action, including Skip. Skip is a user choice, not a silent default.\n"
+        "- Editor auto-approve / YOLO does not authorize skipping AskUser for walkthrough choices.\n"
+        "- Editor auto-approve / YOLO does not answer this question.\n"
+        "- One primary question per step. Do not silently run the whole setup.\n"
+        "- Do not drive interactive `lore-solo walkthrough` TTY prompts inside a tool call. "
+        "Use status JSON, discrete CLI verbs, then `advance`.\n"
+        "- Do not invent Lore JSON. On failure, report and AskUser retry or skip.\n"
+        "- Drafts stay drafts. Remind the user to approve personas, skills, and conventions "
+        "before agents can use them.\n"
+        "- Never auto-install SkillSpector; optional install command is informational only.\n\n"
+        "Loop:\n"
+        "1. `lore-solo walkthrough --status --json`\n"
+        "2. If `completed` is true, stop setup coaching and use the normal coding Workflow below.\n"
+        "3. If `ask_user_required`, AskUser with `question` / `options` "
+        "(plain chat if no AskUser tool) and wait for an answer.\n"
+        "4. Run the matching non-interactive verbs for that step.\n"
+        "5. `lore-solo walkthrough advance --to <next>|done [--completed]` "
+        "only after the user confirmed the step.\n"
+        "6. Repeat until `completed` is true.\n\n"
+        "Frozen primary AskUser strings (must match status JSON; "
+        "connect fills the live editor list):\n"
+        f"{skill_question_lines()}\n"
+        "Step verbs (after AskUser). `advance` only accepts the next step "
+        "(or `done` from welcome/codebase):\n"
+        "- welcome `get_started` → `walkthrough advance --to connect` · "
+        "`skip_setup` → `advance --to done --completed`\n"
+        "- connect `connect_all` → `lore-solo connect` · "
+        "`project_only` → `lore-solo connect --project-only` · "
+        "`skip` → no write · then `advance --to skills`\n"
+        "- skills `local` → `skill add --file|--folder` · "
+        "`search` / `featured` → `skill search` / `skill featured` / `skill install` · "
+        "`skip` → no write · then `advance --to persona`\n"
+        "- persona `already_have` / `skip` → no write · "
+        "`create` → `persona create <name> --summary … --body … [--skill …]` · "
+        "`ai_draft` → draft in chat then `persona create …`, or point at `lore-solo setup` · "
+        "then `advance --to convention`\n"
+        "- convention `already_have` / `skip` → no write · "
+        "`create` / `capture` → `convention create|capture …` · "
+        "then `advance --to codebase`\n"
+        "- codebase `map` → `map register <path> [--name …] [--refresh]` "
+        "(or `map refresh --workspace <path>` if already registered) · "
+        "`skip` or after map → `advance --to done --completed`\n"
+        "- Prefer `advance` after AskUser Skip — do not use `walkthrough --skip` "
+        "inside a tool call (non-TTY `--skip` is refused)\n\n"
         "## When to use\n\n"
         "- Non-trivial implementation, refactoring, or debugging in a connected project\n"
         "- When reusable skills or personal conventions may apply\n"
@@ -257,15 +339,24 @@ def _agent_skill_body() -> str:
     )
 
 
-def _install_agent_skill(workspace: Path, home: Path) -> list[str]:
+def _install_agent_skill(
+    workspace: Path,
+    home: Path,
+    *,
+    include_home: bool = True,
+) -> list[str]:
+    """Install ``SKILL.md`` under the project, and optionally under editor homes."""
     written: list[str] = []
     body = _agent_skill_body()
-    targets = [
-        workspace / ".agents" / "skills" / "lore-solo" / "SKILL.md",
-        home / ".agents" / "skills" / "lore-solo" / "SKILL.md",
-        home / ".claude" / "skills" / "lore-solo" / "SKILL.md",
-        home / ".cursor" / "skills" / "lore-solo" / "SKILL.md",
-    ]
+    targets = [workspace / ".agents" / "skills" / "lore-solo" / "SKILL.md"]
+    if include_home:
+        targets.extend(
+            [
+                home / ".agents" / "skills" / "lore-solo" / "SKILL.md",
+                home / ".claude" / "skills" / "lore-solo" / "SKILL.md",
+                home / ".cursor" / "skills" / "lore-solo" / "SKILL.md",
+            ]
+        )
     for path in targets:
         try:
             path.parent.mkdir(parents=True, exist_ok=True)

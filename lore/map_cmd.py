@@ -1,4 +1,4 @@
-"""CLI: lore-solo map status|locate|explain|path|refresh|install-hook|uninstall-hook."""
+"""CLI: lore-solo map status|locate|explain|path|refresh|register|install-hook|uninstall-hook."""
 
 from __future__ import annotations
 
@@ -8,10 +8,11 @@ from pathlib import Path
 from typing import Any
 
 from lore.cli_common import common_parent
+from lore.core.codebases import add_codebase
 from lore.services import map_service
 from lore.services.envelope import ExitCode, fail, ok, print_json
 from lore.services.multi import run_batch, split_multi
-from lore.services.workspace import resolve_maps, resolve_start
+from lore.services.workspace import resolve_maps, resolve_project, resolve_start
 
 _HOOK_MARKER = "# lore-solo-map"
 _HOOK_EVENTS = ("post-commit", "post-merge", "post-checkout")
@@ -24,7 +25,16 @@ _HOOK_SNIPPET = (
 
 
 _KNOWN = frozenset(
-    {"status", "locate", "explain", "path", "refresh", "install-hook", "uninstall-hook"}
+    {
+        "status",
+        "locate",
+        "explain",
+        "path",
+        "refresh",
+        "register",
+        "install-hook",
+        "uninstall-hook",
+    }
 )
 
 
@@ -75,6 +85,32 @@ def run(argv: list[str] | None = None) -> int:
     path_p.add_argument("target")
     refresh_p = sub.add_parser("refresh", parents=common, help="Rebuild the codebase map")
     refresh_p.add_argument("--no-wait", action="store_true")
+    register_p = sub.add_parser(
+        "register",
+        parents=common,
+        help="Register a folder in the codebase list (agent walkthrough map step)",
+    )
+    register_p.add_argument(
+        "path",
+        nargs="?",
+        default="",
+        help="Project folder to register (default: --workspace / cwd)",
+    )
+    register_p.add_argument(
+        "--name",
+        default="",
+        help="Display name (default: folder name)",
+    )
+    register_p.add_argument(
+        "--refresh",
+        action="store_true",
+        help="Also rebuild the map for that folder after registering",
+    )
+    register_p.add_argument(
+        "--no-wait",
+        action="store_true",
+        help="With --refresh, return before the map build finishes",
+    )
     sub.add_parser("install-hook", parents=common, help="Install git hooks that refresh the map")
     sub.add_parser("uninstall-hook", parents=common, help="Remove lore-solo map git hooks")
 
@@ -103,6 +139,8 @@ def run(argv: list[str] | None = None) -> int:
             data = map_service.path(maps, args.source, args.target)
         elif args.action == "refresh":
             data = map_service.refresh(maps, force=True, wait=not args.no_wait)
+        elif args.action == "register":
+            data = _register_codebase(args, start=start)
         elif args.action == "install-hook":
             data = _install_hooks(maps)
         else:
@@ -124,6 +162,21 @@ def run(argv: list[str] | None = None) -> int:
         return ExitCode.OK
 
     return _print_human(args.action, data)
+
+
+def _register_codebase(args: argparse.Namespace, *, start: Path) -> dict[str, Any]:
+    """Record a folder in ``codebases.json`` (knowledge store), optionally refresh."""
+    folder = Path(args.path).expanduser().resolve() if args.path else start
+    if not folder.is_dir():
+        raise ValueError(f"Not a folder: {folder}")
+    store = resolve_project(start, ensure=True)
+    name = (args.name or "").strip() or folder.name
+    row = add_codebase(store, name, folder)
+    payload: dict[str, Any] = {"codebase": row, "library": str(store)}
+    if args.refresh:
+        status = map_service.refresh(folder, force=True, wait=not args.no_wait)
+        payload["map"] = status
+    return payload
 
 
 def _refresh_legacy(raw: list[str]) -> int:
@@ -201,6 +254,16 @@ def _print_human(action: str, data: dict[str, Any]) -> int:
         state = str(data.get("state", "running"))
         print(state)
         return ExitCode.OK if state in {"ready", "running"} else ExitCode.FAILURE
+    if action == "register":
+        row = data.get("codebase") or {}
+        print(f"Registered {row.get('id')} → {row.get('path')}")
+        status = data.get("map")
+        if isinstance(status, dict):
+            state = str(status.get("state") or status.get("status") or "done")
+            print(f"Map refresh: {state}")
+            if state not in {"ready", "running", "done", "unavailable"}:
+                return ExitCode.FAILURE
+        return ExitCode.OK
     print(data.get("detail") or data.get("status") or "ok")
     return ExitCode.OK
 
@@ -216,6 +279,17 @@ def _git_dir(maps: Path) -> Path | None:
     return None
 
 
+def _write_hook_script(path: Path, text: str) -> None:
+    """Write a git hook with LF newlines so Git for Windows can spawn ``sh``."""
+    # newline="\n" avoids CRLF shebangs that break hooks on Windows.
+    path.write_text(text, encoding="utf-8", newline="\n")
+    try:
+        path.chmod(path.stat().st_mode | 0o111)
+    except OSError:
+        # Execute bits are ignored on NTFS; Git for Windows still runs #!/bin/sh hooks.
+        pass
+
+
 def _install_hooks(maps: Path) -> dict[str, object]:
     git_dir = _git_dir(maps)
     if git_dir is None:
@@ -229,13 +303,14 @@ def _install_hooks(maps: Path) -> dict[str, object]:
         if _HOOK_MARKER in existing:
             written.append(str(path))
             continue
+        # Normalize prior CRLF so appended snippets stay LF-only.
+        existing = existing.replace("\r\n", "\n").replace("\r", "\n")
         if not existing.strip():
-            path.write_text("#!/bin/sh\n" + _HOOK_SNIPPET, encoding="utf-8")
+            _write_hook_script(path, "#!/bin/sh\n" + _HOOK_SNIPPET)
         else:
             if not existing.endswith("\n"):
                 existing += "\n"
-            path.write_text(existing + "\n" + _HOOK_SNIPPET, encoding="utf-8")
-        path.chmod(path.stat().st_mode | 0o111)
+            _write_hook_script(path, existing + "\n" + _HOOK_SNIPPET)
         written.append(str(path))
     return {"status": "installed", "hooks": written, "detail": f"Installed {_HOOK_EVENTS}"}
 
@@ -262,11 +337,11 @@ def _uninstall_hooks(maps: Path) -> dict[str, object]:
             if skipping:
                 continue
             cleaned.append(line)
-        new_text = "".join(cleaned).strip()
+        new_text = "".join(cleaned).replace("\r\n", "\n").replace("\r", "\n").strip()
         if not new_text or new_text == "#!/bin/sh":
             path.unlink()
         else:
-            path.write_text(new_text + "\n", encoding="utf-8")
+            _write_hook_script(path, new_text + "\n")
         removed.append(str(path))
     return {
         "status": "uninstalled",

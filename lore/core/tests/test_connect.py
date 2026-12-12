@@ -7,12 +7,29 @@ from pathlib import Path
 
 import pytest
 from lore.connect import (
+    _agent_skill_body,
+    agent_prompt,
     detected_editors,
     install_command,
     register_agents,
     windows_command,
     write_project_connect,
 )
+
+
+def test_agent_prompt_and_skill_require_walkthrough_askuser() -> None:
+    prompt = agent_prompt("uvx lore-solo connect")
+    skill = _agent_skill_body()
+    for text in (prompt, skill):
+        assert "walkthrough --status --json" in text
+        assert "AskUser" in text
+        assert (
+            "Editor auto-approve / YOLO does not authorize skipping AskUser "
+            "for walkthrough choices."
+        ) in text
+        assert "Editor auto-approve / YOLO does not answer this question." in text
+        assert "walkthrough advance" in text
+    assert "## First-run / install walkthrough" in skill
 
 
 def test_install_and_windows_command_formats(
@@ -76,6 +93,9 @@ def test_detected_editors_and_project_connect(tmp_path: Path, monkeypatch: pytes
     written = write_project_connect(project)
     assert str(project / "AGENTS.md") in written
     assert (project / ".agents" / "skills" / "lore-solo" / "SKILL.md").is_file()
+    assert not (tmp_path / ".agents" / "skills" / "lore-solo" / "SKILL.md").exists()
+    assert not (tmp_path / ".cursor" / "skills" / "lore-solo" / "SKILL.md").exists()
+    assert all(path.startswith(str(project)) for path in written)
 
 
 def test_upsert_rule_refreshes_the_managed_block_and_keeps_user_text(tmp_path: Path) -> None:

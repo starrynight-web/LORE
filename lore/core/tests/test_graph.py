@@ -89,6 +89,10 @@ def test_standing_instructions_tell_the_agent_to_call_lore() -> None:
     assert "lore-solo skill get" in text
     assert "advisory" in text
     assert "Edit only those files" not in text
+    assert "walkthrough --status --json" in text
+    assert (
+        "Editor auto-approve / YOLO does not authorize skipping those questions."
+    ) in text
 
 
 def test_locate_ui_change_stays_on_the_ui_files(tmp_path: Path) -> None:
