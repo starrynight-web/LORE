@@ -1,24 +1,15 @@
 import type { Metadata } from "next"
-import { IBM_Plex_Mono, Plus_Jakarta_Sans } from "next/font/google"
+import "@fontsource-variable/plus-jakarta-sans/wght.css"
+import "@fontsource/ibm-plex-mono/400.css"
+import "@fontsource/ibm-plex-mono/500.css"
+import "@fontsource/ibm-plex-mono/600.css"
 import { ThemeProvider } from "next-themes"
 
 import { Shell } from "@/components/Shell"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { cn } from "@/lib/utils"
 
 import "./globals.css"
-
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-sans",
-})
-const mono = IBM_Plex_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-mono",
-})
 
 export const metadata: Metadata = {
   title: "Lore",
@@ -36,7 +27,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={cn(mono.variable, "font-sans", jakarta.variable)} suppressHydrationWarning>
+    <html lang="en" className="font-sans" suppressHydrationWarning>
       <body>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <TooltipProvider>

@@ -4,7 +4,7 @@ Lore Solo connects to coding editors via **always-on standing rules** and the `l
 
 ## Before you start
 
-1. Install: `uvx --managed-python --python 3.12 --no-build lore-solo==1.0.0 install` (optional map extra).
+1. Install: `uvx --managed-python --python 3.12 --no-build lore-solo==1.1.0 install` (optional map extra).
 2. Register editors: `uvx lore-solo connect` — writes always-on standing rules and `SKILL.md`.
 3. Or from a clone: `./scripts/lore-solo install` then `./scripts/lore-solo connect`.
 

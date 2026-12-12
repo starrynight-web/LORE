@@ -2,8 +2,13 @@
 
 ## Unreleased
 
+## 1.1.0 — 2026-12-12
+
 ### Added
 
+- Setup site fonts load from local `@fontsource` packages instead of
+  `next/font/google`, so CI/release site-bundle builds no longer flake on
+  Google Fonts network failures.
 - `lore-solo walkthrough` — interactive CLI twin of the setup wizard, with
   `--status` / `--json` / `--resume` / `--skip` and `walkthrough advance`
   for agent-driven first-run setup (shared `.lore/onboarding.json`).

@@ -52,7 +52,7 @@ The product promise is **better-guided work**, not guaranteed token savings. See
 Check the machine first (works before install, via PyPI):
 
 ```bash
-uvx --managed-python --python 3.12 --no-build lore-solo==1.0.0 doctor
+uvx --managed-python --python 3.12 --no-build lore-solo==1.1.0 doctor
 ```
 
 `--managed-python --python 3.12` selects a managed Python 3.12 interpreter before dependencies are resolved, and `--no-build` accepts prebuilt binary wheels only — nothing compiles on your machine.
@@ -64,8 +64,8 @@ From a clone: `./scripts/lore-solo doctor` or `.\scripts\lore-solo.ps1 doctor`. 
 The setup site needs Node.js 22 (the prebuilt page is produced and verified on the Node 22 line; npm is only needed when building the page from source). The agent needs neither. With [uv](https://docs.astral.sh/uv/) installed, the same commands work on macOS, Linux, and Windows:
 
 ```bash
-uvx --managed-python --python 3.12 --no-build lore-solo==1.0.0 doctor
-uvx --managed-python --python 3.12 --no-build lore-solo==1.0.0 install
+uvx --managed-python --python 3.12 --no-build lore-solo==1.1.0 doctor
+uvx --managed-python --python 3.12 --no-build lore-solo==1.1.0 install
 lore-solo setup
 ```
 
@@ -119,8 +119,8 @@ Native installs are the supported path, with release targets of Windows x86_64, 
 A container runtime exists for hosts where you would rather keep Lore's toolchain (Node, map dependencies) inside an image. No official image is published — build the local versioned tags yourself:
 
 ```bash
-docker build --target core -t lore-solo:1.0.0-core .
-docker build --target full -t lore-solo:1.0.0-full .
+docker build --target core -t lore-solo:1.1.0-core .
+docker build --target full -t lore-solo:1.1.0-full .
 ```
 
 The `core` target holds the installed wheel plus map dependencies under the packaged constraints — no Node, npm, or compilers. The `full` target adds Node 22 and the prebuilt setup site. A default build always compiles the wheel and frontend from source and ignores whatever happens to be in `dist/`. Release builds opt in explicitly: place the verified artifacts under `dist/` (`dist/lore_solo-*.whl`, `dist/release_constraints.txt`, `dist/site/lore-site-<version>-linux-amd64.zip`) and pass `--build-arg LORE_RELEASE_ARTIFACTS=1`.
@@ -128,8 +128,8 @@ The `core` target holds the installed wheel plus map dependencies under the pack
 Run Lore inside the image with exactly two writable bind mounts — a workspace and a persona library, both of which must exist:
 
 ```bash
-lore-solo container setup --image lore-solo:1.0.0-full --workspace ~/code/app --library ~/.local/share/lore --port 3000
-lore-solo container map   --image lore-solo:1.0.0-core --workspace ~/code/app --library ~/.local/share/lore
+lore-solo container setup --image lore-solo:1.1.0-full --workspace ~/code/app --library ~/.local/share/lore --port 3000
+lore-solo container map   --image lore-solo:1.1.0-core --workspace ~/code/app --library ~/.local/share/lore
 ```
 
 Only those two directories cross the boundary — no home directory, socket, or other host paths — and the setup page is published on `127.0.0.1` only.
