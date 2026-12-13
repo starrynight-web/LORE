@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import socket
 import subprocess
 import sys
@@ -100,6 +101,103 @@ def _resolve_backend_python(manage_py: Path) -> str:
     return sys.executable
 
 
+def _resolve_git_dir(root: Path) -> Path | None:
+    """Return the Git directory for ``root``, or ``None`` if not in a Git repo."""
+    try:
+        proc = subprocess.run(
+            ["git", "rev-parse", "--git-dir"],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return None
+    if proc.returncode != 0:
+        return None
+    raw_dir = proc.stdout.strip()
+    if not raw_dir:
+        return None
+    git_dir = Path(raw_dir)
+    if not git_dir.is_absolute():
+        git_dir = (root / git_dir).resolve()
+    return git_dir
+
+
+def _resolve_pre_commit_hook_source(root: Path) -> Path | None:
+    candidates = (
+        root / "scripts" / "lore_pre_commit_hook.py",
+        Path(__file__).resolve().parents[1] / "scripts" / "lore_pre_commit_hook.py",
+    )
+    return next((candidate for candidate in candidates if candidate.is_file()), None)
+
+
+def _setup_git_isolation(root: Path, config: dict[str, Any]) -> dict[str, Any]:
+    """Create/switch to the task branch and install the pre-commit boundary hook."""
+    git_dir = _resolve_git_dir(root)
+    if git_dir is None:
+        return {
+            "git_available": False,
+            "branch": None,
+            "branch_switched": False,
+            "hook_installed": False,
+            "warning": "Not inside a Git repository; skipped branch checkout and pre-commit hook.",
+        }
+
+    branch_name = f"lore/task-{config['task_id']}-{config['owner']}"
+    branch_switched = False
+    warning: str | None = None
+
+    try:
+        proc = subprocess.run(
+            ["git", "checkout", "-b", branch_name],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode == 0:
+            branch_switched = True
+        else:
+            existing_proc = subprocess.run(
+                ["git", "checkout", branch_name],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if existing_proc.returncode == 0:
+                branch_switched = True
+            else:
+                detail = (existing_proc.stderr or proc.stderr or "").strip()
+                warning = f"Could not switch to branch {branch_name}: {detail or 'git checkout failed'}"
+    except OSError as exc:
+        warning = f"Could not run git checkout: {exc}"
+
+    hook_installed = False
+    hook_path = git_dir / "hooks" / "pre-commit"
+    hook_source = _resolve_pre_commit_hook_source(root)
+    if hook_source is not None:
+        try:
+            hook_path.parent.mkdir(parents=True, exist_ok=True)
+            hook_text = hook_source.read_text(encoding="utf-8").replace("\r\n", "\n")
+            hook_path.write_text(hook_text, encoding="utf-8", newline="\n")
+            os.chmod(hook_path, 0o755)
+            hook_installed = True
+        except OSError as exc:
+            hook_err = f"Could not install pre-commit hook: {exc}"
+            warning = f"{warning}; {hook_err}" if warning else hook_err
+
+    return {
+        "git_available": True,
+        "branch": branch_name if branch_switched else None,
+        "branch_switched": branch_switched,
+        "hook_installed": hook_installed,
+        "hook_path": str(hook_path) if hook_installed else None,
+        "warning": warning,
+    }
+
+
 def _run_join(args: argparse.Namespace) -> int:
     root = start_for(args)
     try:
@@ -129,9 +227,12 @@ def _run_join(args: argparse.Namespace) -> int:
         config["brain_url"] = brain_url
     config_path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
 
+    git_result = _setup_git_isolation(root, config)
+
     payload_data: dict[str, Any] = {
         **config,
         "config_path": str(config_path),
+        "git": git_result,
     }
     if getattr(args, "json", False):
         print_json(ok(payload_data, command="team join", workspace=str(root)))
@@ -144,6 +245,12 @@ def _run_join(args: argparse.Namespace) -> int:
     print("allowed_paths:")
     for pattern in DEFAULT_ALLOWED_PATHS:
         print(f"- {pattern}")
+    if git_result["branch_switched"]:
+        _safe_print(f"✅ Automatically created and switched to branch: {git_result['branch']}")
+    if git_result["hook_installed"]:
+        _safe_print("🔒 Installed LORE Git pre-commit hook to enforce team boundaries.")
+    if git_result["warning"]:
+        _safe_print(f"⚠️ {git_result['warning']}")
     return ExitCode.OK
 
 

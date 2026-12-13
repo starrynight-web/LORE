@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -118,6 +120,109 @@ def test_team_serve_prints_lan_url_and_runs_django(
         in out
     )
     assert captured["cmd"][1:] == [str(manage_py), "runserver", "0.0.0.0:8000"]
+
+
+def _init_git_repo(repo: Path) -> None:
+    subprocess.run(["git", "init"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(
+        ["git", "config", "user.email", "tester@lore.dev"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "config", "user.name", "Tester"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+    )
+    (repo / "README.md").write_text("# test\n", encoding="utf-8")
+    subprocess.run(["git", "add", "README.md"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(
+        ["git", "commit", "-m", "init"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+    )
+
+
+def test_team_join_checks_out_branch_and_installs_hook(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _init_git_repo(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("LORE_WORKSPACE", raising=False)
+
+    assert main(["team", "join", "http://192.168.1.50:8000"]) == 0
+    out = capsys.readouterr().out
+    assert "Automatically created and switched to branch: lore/task-task-001-member" in out
+    assert "Installed LORE Git pre-commit hook to enforce team boundaries." in out
+
+    branch = subprocess.run(
+        ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    assert branch == "lore/task-task-001-member"
+
+    hook_path = tmp_path / ".git" / "hooks" / "pre-commit"
+    assert hook_path.is_file()
+    assert "check_staged_files" in hook_path.read_text(encoding="utf-8")
+
+
+def test_pre_commit_hook_allows_solo_and_allowed_and_blocks_violations(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    hook_script = Path(__file__).resolve().parents[2] / "scripts" / "lore_pre_commit_hook.py"
+    spec = importlib.util.spec_from_file_location("lore_pre_commit_hook", hook_script)
+    assert spec is not None and spec.loader is not None
+    hook_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hook_mod)
+    check_staged_files = hook_mod.check_staged_files
+
+    _init_git_repo(tmp_path)
+
+    # Solo mode (no member_config.yaml): always allowed even for backend files.
+    (tmp_path / "backend").mkdir()
+    (tmp_path / "backend" / "api.py").write_text("x = 1\n", encoding="utf-8")
+    subprocess.run(
+        ["git", "add", "backend/api.py"], cwd=tmp_path, check=True, capture_output=True
+    )
+    assert check_staged_files(tmp_path) == 0
+
+    # Team mode with allowed_paths: ["frontend/**"] blocks backend/api.py.
+    team_dir = tmp_path / ".lore" / "team"
+    team_dir.mkdir(parents=True)
+    (team_dir / "member_config.yaml").write_text(
+        yaml.safe_dump({"task_id": "task-001", "allowed_paths": ["frontend/**"]}),
+        encoding="utf-8",
+    )
+    assert check_staged_files(tmp_path) == 1
+    assert "backend/api.py" in capsys.readouterr().err
+
+    # Also verify direct script execution exits 1 on violation.
+    proc = subprocess.run(
+        [sys.executable, str(hook_script)],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 1
+    assert "backend/api.py" in proc.stderr
+
+    # Unstage backend/api.py and stage frontend/App.tsx: allowed.
+    subprocess.run(
+        ["git", "reset", "HEAD", "backend/api.py"], cwd=tmp_path, check=True, capture_output=True
+    )
+    (tmp_path / "frontend").mkdir()
+    (tmp_path / "frontend" / "App.tsx").write_text("export {};\n", encoding="utf-8")
+    subprocess.run(
+        ["git", "add", "frontend/App.tsx"], cwd=tmp_path, check=True, capture_output=True
+    )
+    assert check_staged_files(tmp_path) == 0
 
 
 def test_team_dev_prints_mock_server_message(
