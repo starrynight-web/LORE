@@ -58,7 +58,11 @@ class PlanAmendmentSerializer(serializers.ModelSerializer[PlanAmendment]):
     """Serializer for PlanAmendment with requester and project details."""
 
     project_name = serializers.CharField(source="project.name", read_only=True)
-    requested_by_email = serializers.EmailField(source="requested_by.email", read_only=True)
+    requested_by = serializers.PrimaryKeyRelatedField(
+        queryset=TeamMember.objects.all(),
+        required=False,
+    )
+    requested_by_email = serializers.EmailField(required=False)
     requested_by_role = serializers.CharField(source="requested_by.role", read_only=True)
     requested_by_allowed_paths = serializers.JSONField(
         source="requested_by.allowed_paths",
@@ -80,3 +84,24 @@ class PlanAmendmentSerializer(serializers.ModelSerializer[PlanAmendment]):
             "created_at",
         )
         read_only_fields = ("created_at",)
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        requested_by = attrs.get("requested_by")
+        email = attrs.pop("requested_by_email", None)
+        if requested_by is None:
+            if email:
+                member, _ = TeamMember.objects.get_or_create(
+                    email=str(email),
+                    defaults={"role": "member", "allowed_paths": []},
+                )
+                attrs["requested_by"] = member
+            elif self.instance is None:
+                raise serializers.ValidationError(
+                    {"requested_by": "Provide requested_by or requested_by_email."}
+                )
+        return attrs
+
+    def to_representation(self, instance: PlanAmendment) -> dict[str, Any]:
+        data = super().to_representation(instance)
+        data["requested_by_email"] = instance.requested_by.email
+        return data

@@ -1,0 +1,182 @@
+"""Tests for team_mcp boundary enforcement, FastMCP tools, and schema compliance."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import httpx
+import jsonschema
+import pytest
+import yaml
+from team_mcp.enforcer import check_boundary
+from team_mcp.server import (
+    lore_check_boundary,
+    lore_get_task_context,
+    lore_request_amendment,
+    mcp,
+)
+
+SCHEMA = json.loads(Path("schemas/lore.result.v1.json").read_text(encoding="utf-8"))
+
+
+def _write_team_files(
+    root: Path,
+    *,
+    allowed_paths: list[str] | None = None,
+    api_schema: str | None = "openapi: '3.1.0'\npaths:\n  /health:\n    get: {}\n",
+) -> None:
+    team_dir = root / ".lore" / "team"
+    team_dir.mkdir(parents=True, exist_ok=True)
+    config = {
+        "task_id": "task-001",
+        "owner": "alice@lore.dev",
+        "invite_token": "tok-123",
+        "allowed_paths": allowed_paths if allowed_paths is not None else ["frontend/**"],
+    }
+    (team_dir / "member_config.yaml").write_text(
+        yaml.safe_dump(config, sort_keys=False),
+        encoding="utf-8",
+    )
+    if api_schema is not None:
+        contracts_dir = team_dir / "contracts"
+        contracts_dir.mkdir(parents=True, exist_ok=True)
+        (contracts_dir / "api_schema.yaml").write_text(api_schema, encoding="utf-8")
+
+
+def test_missing_member_config_returns_schema_compliant_violation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+
+    res_ctx = lore_get_task_context()
+    jsonschema.validate(res_ctx, SCHEMA)
+    assert res_ctx["verdict"] == "violation"
+    assert "lore-solo team join" in res_ctx["summary"]
+
+    res_chk = lore_check_boundary("frontend/App.tsx")
+    jsonschema.validate(res_chk, SCHEMA)
+    assert res_chk["verdict"] == "violation"
+    assert res_chk["directive"] == "stop"
+
+    res_amd = lore_request_amendment("Need access to backend/api.py")
+    jsonschema.validate(res_amd, SCHEMA)
+    assert res_amd["verdict"] == "violation"
+
+
+def test_check_boundary_allowed_denied_and_traversal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    _write_team_files(tmp_path, allowed_paths=["frontend/**", "shared/*.ts"])
+
+    allowed = check_boundary("frontend/src/App.tsx")
+    jsonschema.validate(allowed, SCHEMA)
+    assert allowed["verdict"] == "ok"
+    assert allowed["directive"] == "proceed"
+    assert allowed["summary"] == "Path is within assigned boundaries."
+
+    single_level = check_boundary("shared/types.ts")
+    jsonschema.validate(single_level, SCHEMA)
+    assert single_level["verdict"] == "ok"
+
+    denied_nested = check_boundary("shared/nested/types.ts")
+    jsonschema.validate(denied_nested, SCHEMA)
+    assert denied_nested["verdict"] == "denied"
+    assert denied_nested["directive"] == "stop"
+
+    denied = check_boundary("backend/models.py")
+    jsonschema.validate(denied, SCHEMA)
+    assert denied["verdict"] == "denied"
+    assert denied["directive"] == "stop"
+    assert denied["summary"] == "Access denied. Path is outside assigned boundaries."
+
+    traversal = check_boundary("frontend/../backend/models.py")
+    jsonschema.validate(traversal, SCHEMA)
+    assert traversal["verdict"] == "denied"
+    assert traversal["directive"] == "stop"
+
+
+def test_lore_get_task_context_returns_config_and_schema(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    _write_team_files(tmp_path)
+
+    result = lore_get_task_context()
+    jsonschema.validate(result, SCHEMA)
+    assert result["verdict"] == "ok"
+    assert result["directive"] == "proceed"
+    assert result["team_context"]["task_id"] == "task-001"
+    assert result["data"]["member_config"]["allowed_paths"] == ["frontend/**"]
+    assert "/health" in result["data"]["api_schema"]["paths"]
+
+
+def test_lore_request_amendment_posts_to_backend_and_conforms_to_schema(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    _write_team_files(tmp_path)
+
+    captured: dict[str, Any] = {}
+
+    def fake_run(
+        cmd: list[str], **_kwargs: Any
+    ) -> subprocess.CompletedProcess[str]:
+        captured["git_cmd"] = cmd
+        return subprocess.CompletedProcess(
+            args=cmd,
+            returncode=0,
+            stdout="dev@lore.dev\n",
+            stderr="",
+        )
+
+    def fake_post(url: str, *, json: dict[str, Any], timeout: float) -> httpx.Response:
+        captured["url"] = url
+        captured["payload"] = json
+        captured["timeout"] = timeout
+        request = httpx.Request("POST", url)
+        return httpx.Response(
+            201,
+            request=request,
+            json={
+                "id": 7,
+                "project": 1,
+                "requested_by_email": json["requested_by_email"],
+                "description": json["description"],
+                "status": "pending",
+            },
+        )
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setattr(httpx, "post", fake_post)
+
+    result = lore_request_amendment("Allow reading backend/contracts.py")
+    jsonschema.validate(result, SCHEMA)
+    assert captured["git_cmd"] == ["git", "config", "user.email"]
+    assert captured["url"] == "http://localhost:8000/api/amendments/"
+    assert captured["payload"] == {
+        "project": 1,
+        "requested_by_email": "dev@lore.dev",
+        "description": "Allow reading backend/contracts.py",
+        "status": "pending",
+    }
+    assert result["verdict"] == "conflict"
+    assert result["directive"] == "ask_user"
+    assert (
+        result["summary"]
+        == "Amendment requested. Awaiting admin approval in the LORE Team Web App."
+    )
+    assert result["data"]["amendment"]["id"] == 7
+
+
+def test_fastmcp_registers_three_tools() -> None:
+    assert mcp.name == "lore-team"
+    tool_names = {tool.name for tool in mcp._tool_manager.list_tools()}
+    assert {
+        "lore_get_task_context",
+        "lore_check_boundary",
+        "lore_request_amendment",
+    }.issubset(tool_names)

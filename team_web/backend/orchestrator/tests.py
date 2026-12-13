@@ -121,3 +121,22 @@ def test_sync_team_state_command_and_endpoint(tmp_path: Path, settings: Any) -> 
     sync_res = client.post("/api/v1/sync-team-state/", format="json")
     assert sync_res.status_code == 200
     assert sync_res.data["contract_path"] == str(contract_file)
+
+
+@pytest.mark.django_db
+def test_create_amendment_with_requested_by_email() -> None:
+    project = TeamProject.objects.create(name="MCP Bridge", master_plan="Plan", api_schema="")
+    client = APIClient()
+    response = client.post(
+        "/api/amendments/",
+        {
+            "project": project.pk,
+            "requested_by_email": "mcp-dev@lore.dev",
+            "description": "Add GET /api/v1/profile",
+            "status": "pending",
+        },
+        format="json",
+    )
+    assert response.status_code == 201
+    assert response.data["requested_by_email"] == "mcp-dev@lore.dev"
+    assert response.data["status"] == "pending"
