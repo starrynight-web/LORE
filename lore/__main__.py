@@ -85,6 +85,10 @@ def main(argv: list[str] | None = None) -> int:
         from lore.walkthrough_cmd import run as run_walkthrough
 
         return run_walkthrough(rest)
+    if command == "team":
+        from lore.team_cmd import run as run_team
+
+        return run_team(rest)
     from lore.help_cmd import print_catalog
 
     print_catalog()

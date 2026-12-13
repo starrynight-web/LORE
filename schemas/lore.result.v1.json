@@ -21,6 +21,19 @@
         "diff_ref": { "type": "string" }
       }
     },
+    "team_context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["task_id", "allowed_paths", "owner"],
+      "properties": {
+        "task_id": { "type": "string" },
+        "allowed_paths": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "owner": { "type": "string" }
+      }
+    },
     "items": { "type": "array", "items": { "$ref": "#/$defs/item" } },
     "conflicts": { "type": "array", "items": { "$ref": "#/$defs/conflict" } },
     "violations": { "type": "array", "items": { "$ref": "#/$defs/violation" } },

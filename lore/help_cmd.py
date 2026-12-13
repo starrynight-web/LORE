@@ -23,6 +23,7 @@ COMMANDS: list[tuple[str, str]] = [
     ("persona", "List, show, create, update, approve, and delete personas"),
     ("stats", "Show call and token usage telemetry"),
     ("walkthrough", "CLI twin of the setup wizard (first-run walkthrough)"),
+    ("team", "Join a team workspace, run mock dev server, or check boundaries"),
     ("help", "Show this help, or help for one command"),
 ]
 
@@ -55,6 +56,7 @@ def _command_help(name: str) -> int:
             setup_cmd,
             skill_cmd,
             stats_cmd,
+            team_cmd,
             uninstall_cmd,
             update_cmd,
             walkthrough_cmd,
@@ -78,6 +80,7 @@ def _command_help(name: str) -> int:
         runners["map"] = map_cmd.run
         runners["connect"] = run_connect
         runners["walkthrough"] = walkthrough_cmd.run
+        runners["team"] = team_cmd.run
 
     if name == "help":
         print_catalog()
