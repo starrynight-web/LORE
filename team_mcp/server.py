@@ -48,8 +48,12 @@ def _git_user_email(cwd: Path | None = None) -> str:
 
 
 def _load_api_schema(base_dir: Path) -> Any:
-    schema_path = base_dir / API_SCHEMA_REL
-    if not schema_path.is_file():
+    candidates = (
+        base_dir / API_SCHEMA_REL,
+        base_dir / "team_web" / "backend" / API_SCHEMA_REL,
+    )
+    schema_path = next((path for path in candidates if path.is_file()), None)
+    if schema_path is None:
         return None
     raw_text = schema_path.read_text(encoding="utf-8")
     try:
@@ -59,26 +63,56 @@ def _load_api_schema(base_dir: Path) -> Any:
         return raw_text
 
 
+def _missing_config_envelope(tool: str, base_dir: Path) -> dict[str, Any]:
+    return build_result_envelope(
+        tool=tool,
+        verdict="violation",
+        directive="stop",
+        summary=NOT_JOINED_SUMMARY,
+        violations=[
+            {
+                "rule_id": "team-config-missing",
+                "severity": "high",
+                "evidence": [str(base_dir / ".lore/team/member_config.yaml")],
+                "p": 1.0,
+            }
+        ],
+    )
+
+
+def _resolve_user_email(base_dir: Path, config: dict[str, Any]) -> str:
+    git_email = _git_user_email(base_dir)
+    if git_email and "@" in git_email and "." in git_email.split("@", 1)[1]:
+        return git_email
+
+    for key in ("email", "owner"):
+        candidate = str(config.get(key) or "").strip()
+        if "@" in candidate and "." in candidate.split("@", 1)[1]:
+            return candidate
+
+    owner = str(config.get("owner") or "member").strip()
+    slug = "".join(ch if ch.isalnum() or ch in "._-" else "-" for ch in owner).strip("-")
+    return f"{slug or 'member'}@lore.local"
+
+
+def _resolve_project_id(raw_project_id: Any) -> int:
+    if isinstance(raw_project_id, bool):
+        return 1
+    if isinstance(raw_project_id, int) and raw_project_id > 0:
+        return raw_project_id
+    if isinstance(raw_project_id, str) and raw_project_id.strip().isdigit():
+        parsed = int(raw_project_id.strip())
+        return parsed if parsed > 0 else 1
+    return 1
+
+
 @mcp.tool()
 def lore_get_task_context(task_id: str = "") -> dict[str, Any]:
     """Return scoped task config and shared API contract for the current team member."""
     base_dir = Path.cwd()
     config = load_member_config(base_dir)
     if config is None:
-        return build_result_envelope(
-            tool="lore_get_task_context",
-            verdict="violation",
-            directive="stop",
-            summary=NOT_JOINED_SUMMARY,
-            violations=[
-                {
-                    "rule_id": "team-config-missing",
-                    "severity": "high",
-                    "evidence": [str(base_dir / ".lore/team/member_config.yaml")],
-                    "p": 1.0,
-                }
-            ],
-        )
+        return _missing_config_envelope("lore_get_task_context", base_dir)
 
     team_context = extract_team_context(config)
     effective_task_id = task_id or team_context["task_id"]
@@ -110,25 +144,11 @@ def lore_request_amendment(change_description: str) -> dict[str, Any]:
     base_dir = Path.cwd()
     config = load_member_config(base_dir)
     if config is None:
-        return build_result_envelope(
-            tool="lore_request_amendment",
-            verdict="violation",
-            directive="stop",
-            summary=NOT_JOINED_SUMMARY,
-            violations=[
-                {
-                    "rule_id": "team-config-missing",
-                    "severity": "high",
-                    "evidence": [str(base_dir / ".lore/team/member_config.yaml")],
-                    "p": 1.0,
-                }
-            ],
-        )
+        return _missing_config_envelope("lore_request_amendment", base_dir)
 
     team_context = extract_team_context(config)
-    user_email = _git_user_email(base_dir) or str(config.get("owner") or "member@local")
-    raw_project_id = config.get("project_id", 1)
-    project_id = int(raw_project_id) if isinstance(raw_project_id, int) else 1
+    user_email = _resolve_user_email(base_dir, config)
+    project_id = _resolve_project_id(config.get("project_id", 1))
 
     payload: dict[str, Any] = {
         "project": project_id,

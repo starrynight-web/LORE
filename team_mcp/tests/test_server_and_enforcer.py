@@ -180,3 +180,41 @@ def test_fastmcp_registers_three_tools() -> None:
         "lore_check_boundary",
         "lore_request_amendment",
     }.issubset(tool_names)
+
+
+def test_email_fallback_and_project_id_parsing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    team_dir = tmp_path / ".lore" / "team"
+    team_dir.mkdir(parents=True)
+    (team_dir / "member_config.yaml").write_text(
+        yaml.safe_dump(
+            {
+                "task_id": "task-001",
+                "owner": "member",
+                "project_id": "3",
+                "allowed_paths": ["frontend/**"],
+            },
+            sort_keys=False,
+        ),
+        encoding="utf-8",
+    )
+
+    captured: dict[str, Any] = {}
+
+    def fake_run(cmd: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(args=cmd, returncode=1, stdout="", stderr="")
+
+    def fake_post(url: str, *, json: dict[str, Any], timeout: float) -> httpx.Response:
+        _ = timeout
+        captured["payload"] = json
+        return httpx.Response(201, request=httpx.Request("POST", url), json={"id": 9})
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setattr(httpx, "post", fake_post)
+
+    result = lore_request_amendment("Need shared schema update")
+    jsonschema.validate(result, SCHEMA)
+    assert captured["payload"]["project"] == 3
+    assert captured["payload"]["requested_by_email"] == "member@lore.local"
