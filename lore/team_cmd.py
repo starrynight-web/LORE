@@ -15,6 +15,7 @@ import yaml
 
 from lore.cli_common import common_parent, start_for
 from lore.services.envelope import ExitCode, fail, ok, print_json
+from lore.team_connect import write_team_mcp_config
 
 TEAM_DIR_NAME = ".lore/team"
 MEMBER_CONFIG_REL = Path(".lore") / "team" / "member_config.yaml"
@@ -228,11 +229,13 @@ def _run_join(args: argparse.Namespace) -> int:
     config_path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
 
     git_result = _setup_git_isolation(root, config)
+    mcp_result = write_team_mcp_config(root, [])
 
     payload_data: dict[str, Any] = {
         **config,
         "config_path": str(config_path),
         "git": git_result,
+        "mcp": mcp_result,
     }
     if getattr(args, "json", False):
         print_json(ok(payload_data, command="team join", workspace=str(root)))
@@ -249,6 +252,8 @@ def _run_join(args: argparse.Namespace) -> int:
         _safe_print(f"✅ Automatically created and switched to branch: {git_result['branch']}")
     if git_result["hook_installed"]:
         _safe_print("🔒 Installed LORE Git pre-commit hook to enforce team boundaries.")
+    for mcp_path in mcp_result["written"]:
+        _safe_print(f"🔌 Wired IDE MCP config: {mcp_path}")
     if git_result["warning"]:
         _safe_print(f"⚠️ {git_result['warning']}")
     return ExitCode.OK
@@ -464,5 +469,34 @@ def run(argv: list[str] | None = None) -> int:
     )
     status_p.set_defaults(func=_run_status)
 
+    connect_p = sub.add_parser(
+        "connect",
+        parents=common,
+        help="Write lore-team MCP config into editor mcp.json files",
+    )
+    connect_p.add_argument(
+        "--editor",
+        choices=["cursor", "vscode", "claude", "codex", "all"],
+        default="all",
+        help="Target editor config to write (default: all)",
+    )
+    connect_p.set_defaults(func=_run_connect)
+
     args = parser.parse_args(argv)
     return int(args.func(args))
+
+
+def _run_connect(args: argparse.Namespace) -> int:
+    root = start_for(args)
+    editor = str(getattr(args, "editor", "all"))
+    result = write_team_mcp_config(root, [editor])
+    if getattr(args, "json", False):
+        print_json(ok(result, command="team connect", workspace=str(root)))
+        return ExitCode.OK
+
+    for path in result["written"]:
+        _safe_print(f"🔌 Wrote MCP config: {path}")
+    for skipped in result["skipped"]:
+        print(f"skipped {skipped}", file=sys.stderr)
+    print(f"Note: cwd MUST be the project root ({root}) for boundary checks to locate .lore/team/member_config.yaml.")
+    return ExitCode.OK

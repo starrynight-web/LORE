@@ -268,6 +268,43 @@ def test_pre_commit_hook_allows_solo_and_allowed_and_blocks_violations(
     assert check_staged_files(tmp_path) == 0
 
 
+def test_write_team_mcp_config_merges_and_is_idempotent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from lore.team_connect import write_team_mcp_config
+
+    cursor_dir = tmp_path / ".cursor"
+    cursor_dir.mkdir()
+    mcp_file = cursor_dir / "mcp.json"
+    mcp_file.write_text(
+        json.dumps({"mcpServers": {"other-server": {"command": "node"}}}),
+        encoding="utf-8",
+    )
+
+    first = write_team_mcp_config(tmp_path, [])
+    assert first["written"] == [str(mcp_file)]
+    assert first["skipped"] == []
+
+    second = write_team_mcp_config(tmp_path, ["cursor"])
+    assert second["written"] == [str(mcp_file)]
+
+    data = json.loads(mcp_file.read_text(encoding="utf-8"))
+    assert "other-server" in data["mcpServers"]
+    assert data["mcpServers"]["lore-team"] == {
+        "command": "python",
+        "args": ["-m", "team_mcp.server"],
+        "cwd": str(tmp_path),
+        "env": {"PYTHONPATH": str(tmp_path)},
+    }
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("LORE_WORKSPACE", raising=False)
+    assert main(["team", "connect", "--editor", "cursor"]) == 0
+    out = capsys.readouterr().out
+    assert "Wrote MCP config:" in out
+    assert "cwd MUST be the project root" in out
+
+
 def test_team_dev_prints_mock_server_message(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

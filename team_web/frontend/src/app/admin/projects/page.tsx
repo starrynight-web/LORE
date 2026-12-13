@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { FolderKanban, RefreshCw } from "lucide-react";
+import { FolderKanban, Plus, RefreshCw } from "lucide-react";
 import { TeamProject, teamApi } from "@/lib/api";
 
 export default function AdminProjectsPage() {
@@ -44,6 +44,49 @@ export default function AdminProjectsPage() {
     }
   };
 
+  const handleCreateSample = async () => {
+    setError(null);
+    setSyncMessage(null);
+    try {
+      const project = await teamApi.createProject({
+        name: "LORE Sample Project",
+        master_plan: "Build governed frontend + backend with shared API contract.",
+        api_schema: "openapi: '3.1.0'\npaths:\n  /api/v1/health/:\n    get: {}\n",
+      });
+      const existingMembers = await teamApi.listMembers();
+      const byEmail = new Map(existingMembers.map((m) => [m.email, m]));
+      const fe =
+        byEmail.get("frontend@lore.dev") ??
+        (await teamApi.createMember({
+          email: "frontend@lore.dev",
+          role: "frontend",
+          allowed_paths: ["frontend/**"],
+        }));
+      if (!byEmail.has("backend@lore.dev")) {
+        await teamApi.createMember({
+          email: "backend@lore.dev",
+          role: "backend",
+          allowed_paths: ["backend/**"],
+        });
+      }
+      await teamApi.createTask({
+        project: project.id,
+        member: fe.id,
+        title: "Build dashboard UI",
+        description: "Implement frontend views within frontend/** boundaries.",
+        status: "pending",
+      });
+      setSyncMessage(
+        `Created sample project "${project.name}" with frontend/backend members and 1 task.`
+      );
+      await loadProjects();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to create sample project."
+      );
+    }
+  };
+
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
@@ -67,18 +110,30 @@ export default function AdminProjectsPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void handleSync()}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
-          style={{
-            backgroundColor: "var(--lavender-deep)",
-            color: "#ffffff",
-          }}
-        >
-          <RefreshCw className="w-3.5 h-3.5" />
-          <span>Sync Team State</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void handleCreateSample()}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border bg-[var(--bg-card)] hover:bg-[var(--bg-muted)] cursor-pointer"
+            style={{ borderColor: "var(--border)" }}
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Create sample project</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleSync()}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+            style={{
+              backgroundColor: "var(--lavender-deep)",
+              color: "#ffffff",
+            }}
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Sync Team State</span>
+          </button>
+        </div>
       </header>
 
       {syncMessage && (
