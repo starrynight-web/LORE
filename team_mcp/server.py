@@ -178,7 +178,11 @@ def lore_request_amendment(change_description: str) -> dict[str, Any]:
             tool="lore_request_amendment",
             verdict="abstain",
             directive="ask_user",
-            summary=f"Could not submit amendment to Control Plane ({endpoint}): {exc}",
+            summary=(
+                f"Could not reach Local Brain at {endpoint}. "
+                "Ensure the admin has run 'lore-solo team serve' and the network is connected. "
+                f"Error: {exc}"
+            ),
             team_context=team_context,
             data={"endpoint": endpoint, "payload": payload, "error": str(exc)},
         )

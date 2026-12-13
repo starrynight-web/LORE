@@ -261,6 +261,10 @@ def _run_serve(args: argparse.Namespace) -> int:
     _safe_print(
         f"📋 Copy this invite link and send it to your team: lore-solo team join {brain_url}"
     )
+    _safe_print(
+        f"⚠️ IMPORTANT: Set NEXT_PUBLIC_API_URL=http://{local_ip}:{port}/api/v1 "
+        "in team_web/frontend/.env before running the Next.js dev server."
+    )
 
     try:
         proc = subprocess.run(cmd, check=False)

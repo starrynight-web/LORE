@@ -113,6 +113,10 @@ def test_team_serve_prints_lan_url_and_runs_django(
     assert "LORE Local Brain is starting..." in out
     assert "http://192.168.1.77:8000" in out
     assert "lore-solo team join http://192.168.1.77:8000" in out
+    assert (
+        "NEXT_PUBLIC_API_URL=http://192.168.1.77:8000/api/v1 in team_web/frontend/.env"
+        in out
+    )
     assert captured["cmd"][1:] == [str(manage_py), "runserver", "0.0.0.0:8000"]
 
 

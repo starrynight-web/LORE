@@ -239,3 +239,23 @@ def test_missing_brain_url_returns_violation(
         result["summary"]
         == "No brain_url configured. Ask your admin to run 'lore-solo team serve'."
     )
+
+
+def test_offline_local_brain_returns_helpful_summary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    _write_team_files(tmp_path, brain_url="http://192.168.1.99:8000")
+
+    def fake_post(url: str, *, json: dict[str, Any], timeout: float) -> httpx.Response:
+        _ = json, timeout
+        raise httpx.ConnectError("connection refused", request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+
+    result = lore_request_amendment("Need shared endpoint")
+    jsonschema.validate(result, SCHEMA)
+    assert result["verdict"] == "abstain"
+    assert result["directive"] == "ask_user"
+    assert "Could not reach Local Brain at http://192.168.1.99:8000/api/amendments/." in result["summary"]
+    assert "lore-solo team serve" in result["summary"]

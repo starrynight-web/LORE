@@ -27,6 +27,14 @@ export interface TaskAssignment {
   status: TaskStatus;
 }
 
+export interface CreateTaskPayload {
+  project: number;
+  member: number;
+  title: string;
+  description?: string;
+  status?: TaskStatus;
+}
+
 export type AmendmentStatus = "pending" | "approved" | "rejected";
 
 export interface PlanAmendment {
@@ -96,6 +104,12 @@ export const teamApi = {
     const query = status ? `?status=${encodeURIComponent(status)}` : "";
     return requestJson<TaskAssignment[]>(`/tasks/${query}`);
   },
+
+  createTask: (payload: CreateTaskPayload): Promise<TaskAssignment> =>
+    requestJson<TaskAssignment>("/tasks/", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 
   updateTaskStatus: (id: number, status: TaskStatus): Promise<TaskAssignment> =>
     requestJson<TaskAssignment>(`/tasks/${id}/`, {

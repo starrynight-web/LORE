@@ -1,8 +1,14 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { CheckSquare, RefreshCw, Shield } from "lucide-react";
-import { TaskAssignment, TaskStatus, teamApi } from "@/lib/api";
+import { CheckSquare, Plus, RefreshCw, Shield, X } from "lucide-react";
+import {
+  TaskAssignment,
+  TaskStatus,
+  TeamMember,
+  TeamProject,
+  teamApi,
+} from "@/lib/api";
 
 const STATUS_BADGES: Record<
   TaskStatus,
@@ -27,16 +33,38 @@ const STATUS_BADGES: Record<
 
 export default function AdminTasksPage() {
   const [tasks, setTasks] = useState<TaskAssignment[]>([]);
+  const [projects, setProjects] = useState<TeamProject[]>([]);
+  const [members, setMembers] = useState<TeamMember[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<number | null>(null);
+
+  const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
+  const [creating, setCreating] = useState<boolean>(false);
+  const [projectId, setProjectId] = useState<string>("");
+  const [memberId, setMemberId] = useState<string>("");
+  const [title, setTitle] = useState<string>("");
+  const [description, setDescription] = useState<string>("");
+  const [newStatus, setNewStatus] = useState<TaskStatus>("pending");
 
   const loadTasks = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await teamApi.listTasks();
-      setTasks(data);
+      const [taskList, projectList, memberList] = await Promise.all([
+        teamApi.listTasks(),
+        teamApi.listProjects(),
+        teamApi.listMembers(),
+      ]);
+      setTasks(taskList);
+      setProjects(projectList);
+      setMembers(memberList);
+      if (projectList.length > 0) {
+        setProjectId((prev) => prev || String(projectList[0].id));
+      }
+      if (memberList.length > 0) {
+        setMemberId((prev) => prev || String(memberList[0].id));
+      }
     } catch (err) {
       setError(
         err instanceof Error
@@ -66,6 +94,36 @@ export default function AdminTasksPage() {
       );
     } finally {
       setUpdatingId(null);
+    }
+  };
+
+  const handleCreateTask = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!projectId || !memberId || !title.trim()) {
+      setError("Project, team member, and task title are required.");
+      return;
+    }
+    setCreating(true);
+    setError(null);
+    try {
+      await teamApi.createTask({
+        project: Number(projectId),
+        member: Number(memberId),
+        title: title.trim(),
+        description: description.trim(),
+        status: newStatus,
+      });
+      setTitle("");
+      setDescription("");
+      setNewStatus("pending");
+      setIsModalOpen(false);
+      await loadTasks();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to create task assignment."
+      );
+    } finally {
+      setCreating(false);
     }
   };
 
@@ -105,18 +163,33 @@ export default function AdminTasksPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void loadTasks()}
-          disabled={loading}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer bg-[var(--bg-card)] hover:bg-[var(--bg-muted)] disabled:opacity-60"
-          style={{ borderColor: "var(--border)" }}
-        >
-          <RefreshCw
-            className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
-          />
-          <span>Refresh</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void loadTasks()}
+            disabled={loading}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer bg-[var(--bg-card)] hover:bg-[var(--bg-muted)] disabled:opacity-60"
+            style={{ borderColor: "var(--border)" }}
+          >
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
+            />
+            <span>Refresh</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsModalOpen(true)}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+            style={{
+              backgroundColor: "var(--lavender-deep)",
+              color: "#ffffff",
+            }}
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>New Task</span>
+          </button>
+        </div>
       </header>
 
       {error && (
@@ -158,7 +231,7 @@ export default function AdminTasksPage() {
             No task assignments yet
           </h2>
           <p className="text-sm text-[var(--text-secondary)]">
-            Create tasks via the Django admin or REST API at{" "}
+            Click <strong>New Task</strong> above or post to{" "}
             <code className="font-mono text-xs">/api/v1/tasks/</code>.
           </p>
         </div>
@@ -276,6 +349,147 @@ export default function AdminTasksPage() {
                 })}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="new-task-title"
+            className="w-full max-w-lg rounded-2xl border bg-[var(--bg-card)] p-6 space-y-4"
+            style={{
+              borderColor: "var(--border)",
+              boxShadow: "var(--shadow-card)",
+            }}
+          >
+            <div className="flex items-center justify-between">
+              <h2
+                id="new-task-title"
+                className="text-lg font-bold text-[var(--text-primary)]"
+              >
+                Create Task Assignment
+              </h2>
+              <button
+                type="button"
+                aria-label="Close modal"
+                onClick={() => setIsModalOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-[var(--bg-muted)] text-[var(--text-secondary)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={(e) => void handleCreateTask(e)} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block space-y-1 text-xs font-semibold text-[var(--text-secondary)]">
+                  <span>Project</span>
+                  <select
+                    value={projectId}
+                    onChange={(e) => setProjectId(e.target.value)}
+                    required
+                    className="w-full rounded-xl border px-3 py-2 text-sm bg-[var(--bg-muted)] text-[var(--text-primary)]"
+                    style={{ borderColor: "var(--border)" }}
+                  >
+                    {projects.length === 0 ? (
+                      <option value="">No projects found</option>
+                    ) : (
+                      projects.map((p) => (
+                        <option key={p.id} value={String(p.id)}>
+                          {p.name}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </label>
+
+                <label className="block space-y-1 text-xs font-semibold text-[var(--text-secondary)]">
+                  <span>Assign To</span>
+                  <select
+                    value={memberId}
+                    onChange={(e) => setMemberId(e.target.value)}
+                    required
+                    className="w-full rounded-xl border px-3 py-2 text-sm bg-[var(--bg-muted)] text-[var(--text-primary)]"
+                    style={{ borderColor: "var(--border)" }}
+                  >
+                    {members.length === 0 ? (
+                      <option value="">No team members found</option>
+                    ) : (
+                      members.map((m) => (
+                        <option key={m.id} value={String(m.id)}>
+                          {m.email} ({m.role})
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </label>
+              </div>
+
+              <label className="block space-y-1 text-xs font-semibold text-[var(--text-secondary)]">
+                <span>Task Title</span>
+                <input
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="Implement checkout UI"
+                  required
+                  className="w-full rounded-xl border px-3 py-2 text-sm bg-[var(--bg-muted)] text-[var(--text-primary)]"
+                  style={{ borderColor: "var(--border)" }}
+                />
+              </label>
+
+              <label className="block space-y-1 text-xs font-semibold text-[var(--text-secondary)]">
+                <span>Description</span>
+                <textarea
+                  rows={3}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Scope, expected endpoints, and acceptance criteria..."
+                  className="w-full rounded-xl border px-3 py-2 text-sm bg-[var(--bg-muted)] text-[var(--text-primary)]"
+                  style={{ borderColor: "var(--border)" }}
+                />
+              </label>
+
+              <label className="block space-y-1 text-xs font-semibold text-[var(--text-secondary)]">
+                <span>Initial Status</span>
+                <select
+                  value={newStatus}
+                  onChange={(e) => setNewStatus(e.target.value as TaskStatus)}
+                  className="w-full rounded-xl border px-3 py-2 text-sm bg-[var(--bg-muted)] text-[var(--text-primary)]"
+                  style={{ borderColor: "var(--border)" }}
+                >
+                  <option value="pending">pending</option>
+                  <option value="in_progress">in_progress</option>
+                  <option value="completed">completed</option>
+                </select>
+              </label>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold border bg-[var(--bg-card)] hover:bg-[var(--bg-muted)] cursor-pointer"
+                  style={{ borderColor: "var(--border)" }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={
+                    creating || projects.length === 0 || members.length === 0
+                  }
+                  className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50"
+                  style={{
+                    backgroundColor: "var(--lavender-deep)",
+                    color: "#ffffff",
+                  }}
+                >
+                  {creating ? "Creating..." : "Create Task"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
