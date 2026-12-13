@@ -72,10 +72,12 @@ if (!envApiUrl) {
 const API_BASE = (envApiUrl || DEFAULT_API_URL).replace(/\/+$/, "");
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = process.env.NEXT_PUBLIC_TEAM_TOKEN?.trim();
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
+      ...(token ? { "X-LORE-TOKEN": token } : {}),
       ...(init?.headers ?? {}),
     },
     cache: "no-store",

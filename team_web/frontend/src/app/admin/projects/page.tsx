@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { FolderKanban, Plus, RefreshCw } from "lucide-react";
+import { FolderKanban, Plus, RefreshCw, X } from "lucide-react";
 import { TeamProject, teamApi } from "@/lib/api";
 
 export default function AdminProjectsPage() {
@@ -9,6 +9,14 @@ export default function AdminProjectsPage() {
   const [loading, setLoading] = useState<boolean>(true);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
+  const [creating, setCreating] = useState<boolean>(false);
+  const [name, setName] = useState<string>("");
+  const [masterPlan, setMasterPlan] = useState<string>("");
+  const [apiSchema, setApiSchema] = useState<string>(
+    "openapi: '3.1.0'\npaths:\n  /api/v1/health/:\n    get: {}\n"
+  );
 
   const loadProjects = useCallback(async () => {
     setLoading(true);
@@ -87,6 +95,35 @@ export default function AdminProjectsPage() {
     }
   };
 
+  const handleCreateProject = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!name.trim()) {
+      setError("Project name is required.");
+      return;
+    }
+    setCreating(true);
+    setError(null);
+    setSyncMessage(null);
+    try {
+      const created = await teamApi.createProject({
+        name: name.trim(),
+        master_plan: masterPlan.trim(),
+        api_schema: apiSchema,
+      });
+      setName("");
+      setMasterPlan("");
+      setIsModalOpen(false);
+      setSyncMessage(`Created project "${created.name}".`);
+      await loadProjects();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to create project."
+      );
+    } finally {
+      setCreating(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
@@ -111,6 +148,16 @@ export default function AdminProjectsPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsModalOpen(true)}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border bg-[var(--bg-card)] hover:bg-[var(--bg-muted)] cursor-pointer"
+            style={{ borderColor: "var(--border)" }}
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>New Project</span>
+          </button>
+
           <button
             type="button"
             onClick={() => void handleCreateSample()}
@@ -200,6 +247,101 @@ export default function AdminProjectsPage() {
               </div>
             </section>
           ))}
+        </div>
+      )}
+
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="new-project-title"
+            className="w-full max-w-lg rounded-2xl border bg-[var(--bg-card)] p-6 space-y-4"
+            style={{
+              borderColor: "var(--border)",
+              boxShadow: "var(--shadow-card)",
+            }}
+          >
+            <div className="flex items-center justify-between">
+              <h2
+                id="new-project-title"
+                className="text-lg font-bold text-[var(--text-primary)]"
+              >
+                Create Team Project
+              </h2>
+              <button
+                type="button"
+                aria-label="Close modal"
+                onClick={() => setIsModalOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-[var(--bg-muted)] text-[var(--text-secondary)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => void handleCreateProject(e)}
+              className="space-y-4"
+            >
+              <label className="block space-y-1 text-xs font-semibold text-[var(--text-secondary)]">
+                <span>Project Name</span>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="LORE Checkout Service"
+                  required
+                  className="w-full rounded-xl border px-3 py-2 text-sm bg-[var(--bg-muted)] text-[var(--text-primary)]"
+                  style={{ borderColor: "var(--border)" }}
+                />
+              </label>
+
+              <label className="block space-y-1 text-xs font-semibold text-[var(--text-secondary)]">
+                <span>Master Plan</span>
+                <textarea
+                  rows={3}
+                  value={masterPlan}
+                  onChange={(e) => setMasterPlan(e.target.value)}
+                  placeholder="Architectural goals, module ownership, and milestones..."
+                  className="w-full rounded-xl border px-3 py-2 text-sm bg-[var(--bg-muted)] text-[var(--text-primary)]"
+                  style={{ borderColor: "var(--border)" }}
+                />
+              </label>
+
+              <label className="block space-y-1 text-xs font-semibold text-[var(--text-secondary)]">
+                <span>API Schema (YAML / JSON)</span>
+                <textarea
+                  rows={5}
+                  value={apiSchema}
+                  onChange={(e) => setApiSchema(e.target.value)}
+                  className="w-full rounded-xl border px-3 py-2 text-xs font-mono bg-[var(--bg-muted)] text-[var(--text-primary)]"
+                  style={{ borderColor: "var(--border)" }}
+                />
+              </label>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold border bg-[var(--bg-card)] hover:bg-[var(--bg-muted)] cursor-pointer"
+                  style={{ borderColor: "var(--border)" }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creating}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50"
+                  style={{
+                    backgroundColor: "var(--lavender-deep)",
+                    color: "#ffffff",
+                  }}
+                >
+                  {creating ? "Creating..." : "Create Project"}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

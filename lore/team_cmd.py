@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
+import secrets
 import socket
 import subprocess
 import sys
@@ -11,6 +13,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse, urlunparse
 
+import httpx
 import yaml
 
 from lore.cli_common import common_parent, start_for
@@ -133,6 +136,130 @@ def _resolve_pre_commit_hook_source(root: Path) -> Path | None:
     return next((candidate for candidate in candidates if candidate.is_file()), None)
 
 
+def _slugify(value: str, *, fallback: str = "member") -> str:
+    cleaned = re.sub(r"[^a-zA-Z0-9._-]+", "-", value.strip().lower()).strip("-")
+    return cleaned or fallback
+
+
+def _email_local_slug(owner: str) -> str:
+    local_part = owner.split("@", 1)[0]
+    return _slugify(local_part, fallback="member")
+
+
+def _resolve_git_email(root: Path) -> str:
+    try:
+        proc = subprocess.run(
+            ["git", "config", "user.email"],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return ""
+    if proc.returncode != 0:
+        return ""
+    return proc.stdout.strip()
+
+
+def _resolve_member_email(root: Path, explicit_email: str) -> str:
+    if explicit_email.strip():
+        return explicit_email.strip()
+    git_email = _resolve_git_email(root)
+    if git_email:
+        return git_email
+    if sys.stdin.isatty():
+        try:
+            entered = input("Your team email: ").strip()
+            if entered:
+                return entered
+        except EOFError:
+            pass
+    return DEFAULT_OWNER
+
+
+def _fetch_server_join_config(
+    brain_url: str,
+    email: str,
+    invite_token: str,
+) -> dict[str, Any]:
+    """Fetch member boundaries and assigned task from the Control Plane."""
+    base_api = f"{brain_url.rstrip('/')}/api/v1"
+    headers: dict[str, str] = {}
+    if invite_token and invite_token != "local-brain":
+        headers["X-LORE-TOKEN"] = invite_token
+
+    with httpx.Client(timeout=5.0, headers=headers) as client:
+        members_res = client.get(f"{base_api}/members/")
+        members_res.raise_for_status()
+        members_data = members_res.json()
+        member: dict[str, Any] | None = None
+        if isinstance(members_data, list):
+            for row in members_data:
+                if (
+                    isinstance(row, dict)
+                    and str(row.get("email", "")).strip().lower() == email.lower()
+                ):
+                    member = row
+                    break
+
+        if member is None:
+            create_res = client.post(
+                f"{base_api}/members/",
+                json={"email": email, "role": "member", "allowed_paths": []},
+            )
+            create_res.raise_for_status()
+            created = create_res.json()
+            if isinstance(created, dict):
+                member = created
+
+        if member is None:
+            raise ValueError("Control Plane returned an invalid member payload.")
+
+        member_id = member.get("id")
+        task: dict[str, Any] | None = None
+        for status_filter in ("in_progress", "pending", ""):
+            query = f"member={member_id}" + (f"&status={status_filter}" if status_filter else "")
+            tasks_res = client.get(f"{base_api}/tasks/?{query}")
+            tasks_res.raise_for_status()
+            tasks_data = tasks_res.json()
+            if isinstance(tasks_data, list) and tasks_data:
+                first = tasks_data[0]
+                if isinstance(first, dict):
+                    task = first
+                    break
+
+        raw_member_paths = member.get("allowed_paths")
+        merged_paths: list[str] = []
+        if isinstance(raw_member_paths, list):
+            for p in raw_member_paths:
+                sp = str(p)
+                if sp and sp not in merged_paths:
+                    merged_paths.append(sp)
+        if task is not None and isinstance(task.get("allowed_paths"), list):
+            for p in task["allowed_paths"]:
+                sp = str(p)
+                if sp and sp not in merged_paths:
+                    merged_paths.append(sp)
+
+        task_id = DEFAULT_TASK_ID
+        project_id = 1
+        if task is not None:
+            raw_title = str(task.get("title") or "").strip()
+            raw_id = task.get("id")
+            task_id = raw_title or (str(raw_id) if raw_id is not None else DEFAULT_TASK_ID)
+            raw_project = task.get("project")
+            if isinstance(raw_project, int) and not isinstance(raw_project, bool):
+                project_id = raw_project
+
+        return {
+            "task_id": task_id,
+            "owner": str(member.get("email") or email),
+            "project_id": project_id,
+            "allowed_paths": merged_paths,
+        }
+
+
 def _setup_git_isolation(root: Path, config: dict[str, Any]) -> dict[str, Any]:
     """Create/switch to the task branch and install the pre-commit boundary hook."""
     git_dir = _resolve_git_dir(root)
@@ -145,7 +272,9 @@ def _setup_git_isolation(root: Path, config: dict[str, Any]) -> dict[str, Any]:
             "warning": "Not inside a Git repository; skipped branch checkout and pre-commit hook.",
         }
 
-    branch_name = f"lore/task-{config['task_id']}-{config['owner']}"
+    task_slug = _slugify(str(config["task_id"]), fallback=DEFAULT_TASK_ID)
+    email_slug = _email_local_slug(str(config["owner"]))
+    branch_name = f"lore/task-{task_slug}-{email_slug}"
     branch_switched = False
     warning: str | None = None
 
@@ -216,16 +345,30 @@ def _run_join(args: argparse.Namespace) -> int:
             print(payload["error"]["message"], file=sys.stderr)
         return ExitCode.FAILURE
 
-    config_path = _member_config_path(root)
-    config_path.parent.mkdir(parents=True, exist_ok=True)
+    member_email = _resolve_member_email(root, str(getattr(args, "email", "")))
+    unmanaged_warning: str | None = None
+
     config: dict[str, Any] = {
         "task_id": DEFAULT_TASK_ID,
-        "owner": DEFAULT_OWNER,
+        "owner": member_email,
         "invite_token": invite_token,
         "allowed_paths": list(DEFAULT_ALLOWED_PATHS),
     }
     if brain_url is not None:
         config["brain_url"] = brain_url
+        try:
+            server_data = _fetch_server_join_config(brain_url, member_email, invite_token)
+            config["task_id"] = server_data["task_id"]
+            config["owner"] = server_data["owner"]
+            config["project_id"] = server_data["project_id"]
+            config["allowed_paths"] = server_data["allowed_paths"]
+        except (httpx.HTTPError, ValueError, TypeError) as exc:
+            unmanaged_warning = (
+                f"⚠️ Could not reach Control Plane; using local defaults (unmanaged mode). ({exc})"
+            )
+
+    config_path = _member_config_path(root)
+    config_path.parent.mkdir(parents=True, exist_ok=True)
     config_path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
 
     git_result = _setup_git_isolation(root, config)
@@ -236,18 +379,24 @@ def _run_join(args: argparse.Namespace) -> int:
         "config_path": str(config_path),
         "git": git_result,
         "mcp": mcp_result,
+        "unmanaged": unmanaged_warning is not None,
     }
     if getattr(args, "json", False):
         print_json(ok(payload_data, command="team join", workspace=str(root)))
         return ExitCode.OK
 
+    if unmanaged_warning is not None:
+        _safe_print(unmanaged_warning)
     print(f"Joined team workspace: {config_path}")
     print(f"task_id: {config['task_id']}")
     if brain_url is not None:
         print(f"brain_url: {brain_url}")
     print("allowed_paths:")
-    for pattern in DEFAULT_ALLOWED_PATHS:
-        print(f"- {pattern}")
+    if config["allowed_paths"]:
+        for pattern in config["allowed_paths"]:
+            print(f"- {pattern}")
+    else:
+        print("- (none)")
     if git_result["branch_switched"]:
         _safe_print(f"✅ Automatically created and switched to branch: {git_result['branch']}")
     if git_result["hook_installed"]:
@@ -388,18 +537,23 @@ def _run_serve(args: argparse.Namespace) -> int:
     python_exe = _resolve_backend_python(manage_py)
     cmd = [python_exe, str(manage_py), "runserver", f"0.0.0.0:{port}"]
 
+    token = os.environ.get("LORE_TEAM_TOKEN", "").strip() or secrets.token_urlsafe(16)
+
     env = os.environ.copy()
     env["DJANGO_SETTINGS_MODULE"] = "control_plane.settings"
     env["PYTHONUNBUFFERED"] = "1"
+    env["LORE_TEAM_TOKEN"] = token
 
     _safe_print("🧠 LORE Team Control Plane starting")
     _safe_print("   settings module : control_plane.settings")
     _safe_print("   expected routes : /api/v1/projects/, /members/, /tasks/, /amendments/")
     _safe_print(f"   base URL        : {brain_url}/api/v1")
     _safe_print(f"   frontend .env   : NEXT_PUBLIC_API_URL={brain_url}/api/v1")
+    _safe_print(f"   team token      : {token}")
     _safe_print(f"🌐 Your team can connect using this URL: {brain_url}")
     _safe_print(
-        f"📋 Copy this invite link and send it to your team: lore-solo team join {brain_url}"
+        f"📋 Copy this invite link and send it to your team: "
+        f"lore-solo team join {brain_url}?token={token}"
     )
 
     try:
@@ -439,6 +593,11 @@ def run(argv: list[str] | None = None) -> int:
         "target",
         metavar="url-or-token",
         help="Admin Local Brain URL (e.g. http://192.168.1.10:8000) or invite token",
+    )
+    join_p.add_argument(
+        "--email",
+        default="",
+        help="Developer email for Control Plane lookup (defaults to git config user.email)",
     )
     join_p.set_defaults(func=_run_join)
 

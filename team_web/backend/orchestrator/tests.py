@@ -140,3 +140,45 @@ def test_create_amendment_with_requested_by_email() -> None:
     assert response.status_code == 201
     assert response.data["requested_by_email"] == "mcp-dev@lore.dev"
     assert response.data["status"] == "pending"
+
+
+@pytest.mark.django_db
+def test_lan_token_permission_gates_writes(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LORE_TEAM_TOKEN", "secret-123")
+    project = TeamProject.objects.create(name="Token Gate", master_plan="Plan", api_schema="")
+    member = TeamMember.objects.create(
+        email="gated@lore.dev",
+        role="frontend",
+        allowed_paths=["frontend/**"],
+    )
+
+    client = APIClient()
+    # GET remains open for member bootstrap.
+    assert client.get("/api/v1/tasks/").status_code == 200
+
+    # POST without token -> 403.
+    denied = client.post(
+        "/api/v1/tasks/",
+        {
+            "project": project.pk,
+            "member": member.pk,
+            "title": "Blocked task",
+            "status": "pending",
+        },
+        format="json",
+    )
+    assert denied.status_code == 403
+
+    # POST with valid X-LORE-TOKEN -> 201.
+    allowed = client.post(
+        "/api/v1/tasks/",
+        {
+            "project": project.pk,
+            "member": member.pk,
+            "title": "Allowed task",
+            "status": "pending",
+        },
+        format="json",
+        HTTP_X_LORE_TOKEN="secret-123",
+    )
+    assert allowed.status_code == 201

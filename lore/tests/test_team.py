@@ -81,9 +81,15 @@ def test_team_join_url_saves_brain_url(
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("LORE_WORKSPACE", raising=False)
 
+    def fail_connect(*_args: Any, **_kwargs: Any) -> Any:
+        raise httpx.ConnectError("offline")
+
+    monkeypatch.setattr(httpx.Client, "get", fail_connect)
+
     assert main(["team", "join", "http://192.168.1.42:8000/"]) == 0
     out = capsys.readouterr().out
     assert "brain_url: http://192.168.1.42:8000" in out
+    assert "unmanaged mode" in out
 
     config_file = tmp_path / ".lore" / "team" / "member_config.yaml"
     loaded = yaml.safe_load(config_file.read_text(encoding="utf-8"))
@@ -120,11 +126,12 @@ def test_team_serve_prints_lan_url_and_runs_django(
     assert "LORE Team Control Plane starting" in out
     assert "control_plane.settings" in out
     assert "http://192.168.1.77:8000" in out
-    assert "lore-solo team join http://192.168.1.77:8000" in out
+    assert "lore-solo team join http://192.168.1.77:8000?token=" in out
     assert "NEXT_PUBLIC_API_URL=http://192.168.1.77:8000/api/v1" in out
     assert captured["cmd"][1:] == [str(manage_py), "runserver", "0.0.0.0:8000"]
     assert captured["kwargs"]["env"]["DJANGO_SETTINGS_MODULE"] == "control_plane.settings"
     assert captured["kwargs"]["env"]["PYTHONUNBUFFERED"] == "1"
+    assert captured["kwargs"]["env"]["LORE_TEAM_TOKEN"]
 
 
 def test_is_port_in_use_detects_bound_and_free_ports() -> None:
@@ -196,9 +203,14 @@ def test_team_join_checks_out_branch_and_installs_hook(
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("LORE_WORKSPACE", raising=False)
 
+    def fail_connect(*_args: Any, **_kwargs: Any) -> Any:
+        raise httpx.ConnectError("offline")
+
+    monkeypatch.setattr(httpx.Client, "get", fail_connect)
+
     assert main(["team", "join", "http://192.168.1.50:8000"]) == 0
     out = capsys.readouterr().out
-    assert "Automatically created and switched to branch: lore/task-task-001-member" in out
+    assert "Automatically created and switched to branch: lore/task-task-001-tester" in out
     assert "Installed LORE Git pre-commit hook to enforce team boundaries." in out
 
     branch = subprocess.run(
@@ -208,11 +220,87 @@ def test_team_join_checks_out_branch_and_installs_hook(
         capture_output=True,
         text=True,
     ).stdout.strip()
-    assert branch == "lore/task-task-001-member"
+    assert branch == "lore/task-task-001-tester"
 
     hook_path = tmp_path / ".git" / "hooks" / "pre-commit"
     assert hook_path.is_file()
     assert "check_staged_files" in hook_path.read_text(encoding="utf-8")
+
+
+def test_team_join_fetches_member_and_task_from_server(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _init_git_repo(tmp_path)
+    subprocess.run(
+        ["git", "config", "user.email", "alice@lore.dev"],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+    )
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("LORE_WORKSPACE", raising=False)
+
+    seen_headers: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_headers.append(request.headers.get("X-LORE-TOKEN", ""))
+        if request.url.path == "/api/v1/members/":
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "id": 11,
+                        "email": "alice@lore.dev",
+                        "role": "frontend",
+                        "allowed_paths": ["web/src/**", "shared/types.ts"],
+                    }
+                ],
+            )
+        if request.url.path == "/api/v1/tasks/":
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "id": 42,
+                        "project": 7,
+                        "member": 11,
+                        "title": "build-checkout",
+                        "status": "in_progress",
+                    }
+                ],
+            )
+        return httpx.Response(404, json={"detail": "not found"})
+
+    transport = httpx.MockTransport(handler)
+    real_client = httpx.Client
+
+    def fake_client(*args: Any, **kwargs: Any) -> httpx.Client:
+        kwargs["transport"] = transport
+        return real_client(*args, **kwargs)
+
+    monkeypatch.setattr("lore.team_cmd.httpx.Client", fake_client)
+
+    assert main(["team", "join", "http://192.168.1.42:8000?token=secret-tok"]) == 0
+    assert "secret-tok" in seen_headers
+
+    loaded = yaml.safe_load(
+        (tmp_path / ".lore" / "team" / "member_config.yaml").read_text(encoding="utf-8")
+    )
+    assert loaded["task_id"] == "build-checkout"
+    assert loaded["owner"] == "alice@lore.dev"
+    assert loaded["project_id"] == 7
+    assert loaded["allowed_paths"] == ["web/src/**", "shared/types.ts"]
+    assert loaded["brain_url"] == "http://192.168.1.42:8000"
+    assert loaded["invite_token"] == "secret-tok"
+
+    branch = subprocess.run(
+        ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    assert branch == "lore/task-build-checkout-alice"
 
 
 def test_pre_commit_hook_allows_solo_and_allowed_and_blocks_violations(
