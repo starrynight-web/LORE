@@ -61,9 +61,15 @@ export interface SyncTeamStateResult {
   schema_bytes: number;
 }
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") ||
-  "http://localhost:8000/api/v1";
+const DEFAULT_API_URL = "http://localhost:8000/api/v1";
+const envApiUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
+if (!envApiUrl) {
+  console.warn(
+    `[LORE] NEXT_PUBLIC_API_URL is unset; defaulting to ${DEFAULT_API_URL}. ` +
+      "This MUST match the port used by `lore-solo team serve`."
+  );
+}
+const API_BASE = (envApiUrl || DEFAULT_API_URL).replace(/\/+$/, "");
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {

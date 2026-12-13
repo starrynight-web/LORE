@@ -340,6 +340,13 @@ def _run_status(args: argparse.Namespace) -> int:
     return ExitCode.OK
 
 
+def _is_port_in_use(host: str, port: int) -> bool:
+    """Return True if a TCP listener is already bound on ``host:port``."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.settimeout(0.5)
+        return sock.connect_ex((host, port)) == 0
+
+
 def _run_serve(args: argparse.Namespace) -> int:
     root = start_for(args)
     port = int(getattr(args, "port", DEFAULT_SERVE_PORT))
@@ -357,23 +364,41 @@ def _run_serve(args: argparse.Namespace) -> int:
             print(payload["error"]["message"], file=sys.stderr)
         return ExitCode.FAILURE
 
+    if _is_port_in_use("127.0.0.1", port):
+        payload = fail(
+            f"Port {port} is already in use. Another server (possibly the Enterprise backend) "
+            f"is listening. Stop it or pass --port <free_port>.",
+            code="port_in_use",
+            command="team serve",
+            workspace=str(root),
+        )
+        if getattr(args, "json", False):
+            print_json(payload)
+        else:
+            print(payload["error"]["message"], file=sys.stderr)
+        return ExitCode.FAILURE
+
     local_ip = _detect_local_ip()
     brain_url = f"http://{local_ip}:{port}"
     python_exe = _resolve_backend_python(manage_py)
     cmd = [python_exe, str(manage_py), "runserver", f"0.0.0.0:{port}"]
 
-    _safe_print("🧠 LORE Local Brain is starting...")
+    env = os.environ.copy()
+    env["DJANGO_SETTINGS_MODULE"] = "control_plane.settings"
+    env["PYTHONUNBUFFERED"] = "1"
+
+    _safe_print("🧠 LORE Team Control Plane starting")
+    _safe_print("   settings module : control_plane.settings")
+    _safe_print("   expected routes : /api/v1/projects/, /members/, /tasks/, /amendments/")
+    _safe_print(f"   base URL        : {brain_url}/api/v1")
+    _safe_print(f"   frontend .env   : NEXT_PUBLIC_API_URL={brain_url}/api/v1")
     _safe_print(f"🌐 Your team can connect using this URL: {brain_url}")
     _safe_print(
         f"📋 Copy this invite link and send it to your team: lore-solo team join {brain_url}"
     )
-    _safe_print(
-        f"⚠️ IMPORTANT: Set NEXT_PUBLIC_API_URL=http://{local_ip}:{port}/api/v1 "
-        "in team_web/frontend/.env before running the Next.js dev server."
-    )
 
     try:
-        proc = subprocess.run(cmd, check=False)
+        proc = subprocess.run(cmd, check=False, env=env)
     except KeyboardInterrupt:
         return ExitCode.OK
     except OSError as exc:

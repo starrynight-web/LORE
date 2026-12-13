@@ -5,6 +5,7 @@ from __future__ import annotations
 import http.server
 import importlib.util
 import json
+import socket
 import subprocess
 import sys
 import threading
@@ -103,6 +104,7 @@ def test_team_serve_prints_lan_url_and_runs_django(
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("LORE_WORKSPACE", raising=False)
     monkeypatch.setattr("lore.team_cmd._detect_local_ip", lambda: "192.168.1.77")
+    monkeypatch.setattr("lore.team_cmd._is_port_in_use", lambda _host, _port: False)
 
     captured: dict[str, Any] = {}
 
@@ -115,14 +117,52 @@ def test_team_serve_prints_lan_url_and_runs_django(
 
     assert main(["team", "serve"]) == 0
     out = capsys.readouterr().out
-    assert "LORE Local Brain is starting..." in out
+    assert "LORE Team Control Plane starting" in out
+    assert "control_plane.settings" in out
     assert "http://192.168.1.77:8000" in out
     assert "lore-solo team join http://192.168.1.77:8000" in out
-    assert (
-        "NEXT_PUBLIC_API_URL=http://192.168.1.77:8000/api/v1 in team_web/frontend/.env"
-        in out
-    )
+    assert "NEXT_PUBLIC_API_URL=http://192.168.1.77:8000/api/v1" in out
     assert captured["cmd"][1:] == [str(manage_py), "runserver", "0.0.0.0:8000"]
+    assert captured["kwargs"]["env"]["DJANGO_SETTINGS_MODULE"] == "control_plane.settings"
+    assert captured["kwargs"]["env"]["PYTHONUNBUFFERED"] == "1"
+
+
+def test_is_port_in_use_detects_bound_and_free_ports() -> None:
+    from lore.team_cmd import _is_port_in_use
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        sock.listen(1)
+        bound_port = int(sock.getsockname()[1])
+        assert _is_port_in_use("127.0.0.1", bound_port) is True
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as free_sock:
+        free_sock.bind(("127.0.0.1", 0))
+        free_port = int(free_sock.getsockname()[1])
+    assert _is_port_in_use("127.0.0.1", free_port) is False
+
+
+def test_team_serve_fails_loudly_when_port_is_in_use(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    manage_py = tmp_path / "team_web" / "backend" / "manage.py"
+    manage_py.parent.mkdir(parents=True)
+    manage_py.write_text("import time; time.sleep(60)\n", encoding="utf-8")
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("LORE_WORKSPACE", raising=False)
+    monkeypatch.setattr("lore.team_cmd._resolve_backend_manage_py", lambda _root: manage_py)
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        sock.listen(1)
+        occupied_port = int(sock.getsockname()[1])
+
+        assert main(["team", "serve", "--port", str(occupied_port), "--json"]) == 1
+        payload = json.loads(capsys.readouterr().out)
+        assert payload["ok"] is False
+        assert payload["error"]["code"] == "port_in_use"
+        assert str(occupied_port) in payload["error"]["message"]
 
 
 def _init_git_repo(repo: Path) -> None:
