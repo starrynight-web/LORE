@@ -1,0 +1,128 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* =========================================================================
+   LORE DESIGN SYSTEM TOKENS (LAVENDER + SAGE — MATCHING ENTERPRISE)
+   ========================================================================= */
+
+:root,
+[data-theme="light"],
+html:not(.dark) {
+  --lavender: #a59bf3;
+  --lavender-deep: #7c6fd6;
+  --lavender-active: #5f52c4;
+  --sage: #8fbc8f;
+  --sage-deep: #5f8f6a;
+  --sage-soft: rgba(143, 188, 143, 0.28);
+
+  --bg-canvas: radial-gradient(circle at 8% 88%, rgba(165, 155, 243, 0.42) 0%, transparent 42%),
+    radial-gradient(circle at 94% 8%, rgba(143, 188, 143, 0.28) 0%, transparent 44%),
+    linear-gradient(135deg, #ececf2, #e6e8ef);
+  --bg-card: #ffffff;
+  --bg-muted: #f2f2f6;
+  --border: rgba(20, 22, 30, 0.08);
+  --hairline: rgba(20, 22, 30, 0.08);
+
+  --text-primary: #18191d;
+  --text-secondary: #686b75;
+  --text-muted: #9295a0;
+
+  --accent: #1c1d21;
+  --accent-fg: #ffffff;
+  --accent-hover: #7c6fd6;
+  --accent-tint: rgba(165, 155, 243, 0.12);
+
+  --shadow-card: 0 10px 30px -10px rgba(20, 22, 30, 0.08),
+    0 2px 8px -2px rgba(20, 22, 30, 0.04);
+
+  --sidebar-gradient: linear-gradient(
+      180deg,
+      rgba(255, 176, 140, 0.35),
+      rgba(165, 155, 243, 0.3),
+      rgba(143, 188, 143, 0.22)
+    ),
+    linear-gradient(180deg, #f7ede8 0%, #edeaf7 50%, #e8f0e9 100%);
+
+  --well-sky-bg: rgba(125, 184, 220, 0.32);
+  --well-sky-fg: #2a7aa8;
+  --well-lavender-bg: rgba(165, 155, 243, 0.28);
+  --well-lavender-fg: #6b5fd4;
+  --well-sage-bg: rgba(143, 188, 143, 0.32);
+  --well-sage-fg: #3f7a4a;
+  --well-peach-bg: rgba(255, 176, 140, 0.32);
+  --well-peach-fg: #c45f2e;
+  --well-amber-bg: rgba(240, 190, 110, 0.34);
+  --well-amber-fg: #a86b12;
+  --well-muted-bg: rgba(146, 149, 160, 0.24);
+  --well-muted-fg: #686b75;
+
+  --green-text: #5f8f6a;
+  --green-tint: rgba(143, 188, 143, 0.28);
+  --orange-text: #a86b12;
+  --orange-tint: rgba(240, 190, 110, 0.34);
+  --red-text: #b71c1c;
+  --red-tint: rgba(211, 47, 47, 0.12);
+
+  color-scheme: light;
+}
+
+.dark {
+  --lavender: #b4aaf7;
+  --lavender-deep: #8b7fe0;
+  --lavender-active: #5f52c4;
+  --sage: #8fbc8f;
+  --sage-deep: #a8d5a2;
+  --sage-soft: rgba(143, 188, 143, 0.22);
+
+  --bg-canvas: radial-gradient(circle at 8% 88%, rgba(124, 108, 210, 0.28) 0%, transparent 45%),
+    radial-gradient(circle at 94% 8%, rgba(95, 143, 106, 0.18) 0%, transparent 44%),
+    linear-gradient(135deg, #121319, #181a22);
+  --bg-card: #1d1f28;
+  --bg-muted: #252834;
+  --border: rgba(255, 255, 255, 0.08);
+  --hairline: rgba(255, 255, 255, 0.08);
+
+  --text-primary: #f3f4f8;
+  --text-secondary: #a1a5b4;
+  --text-muted: #727788;
+
+  --accent: #f3f4f8;
+  --accent-fg: #14151a;
+  --accent-hover: #8b7fe0;
+  --accent-tint: rgba(180, 170, 247, 0.15);
+
+  --shadow-card: 0 14px 36px -12px rgba(0, 0, 0, 0.45),
+    0 2px 10px -2px rgba(0, 0, 0, 0.3);
+
+  --sidebar-gradient: linear-gradient(180deg, #241d2b 0%, #221f34 50%, #1b2420 100%);
+
+  --well-sky-bg: rgba(125, 184, 220, 0.22);
+  --well-sky-fg: #6eb5dc;
+  --well-lavender-bg: rgba(165, 155, 243, 0.22);
+  --well-lavender-fg: #b4aaf7;
+  --well-sage-bg: rgba(143, 188, 143, 0.22);
+  --well-sage-fg: #a8d5a2;
+  --well-peach-bg: rgba(255, 176, 140, 0.22);
+  --well-peach-fg: #e88d67;
+  --well-amber-bg: rgba(240, 190, 110, 0.22);
+  --well-amber-fg: #e0a64e;
+  --well-muted-bg: rgba(114, 119, 136, 0.24);
+  --well-muted-fg: #a1a5b4;
+
+  --green-text: #a8d5a2;
+  --green-tint: rgba(143, 188, 143, 0.22);
+  --orange-text: #e0a64e;
+  --orange-tint: rgba(240, 190, 110, 0.22);
+  --red-text: #ef5350;
+  --red-tint: rgba(239, 83, 80, 0.18);
+
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}

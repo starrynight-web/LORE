@@ -1,0 +1,82 @@
+"""DRF serializers for orchestrator models."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from rest_framework import serializers
+
+from orchestrator.models import PlanAmendment, TaskAssignment, TeamMember, TeamProject
+
+
+class TeamProjectSerializer(serializers.ModelSerializer[TeamProject]):
+    """Serializer for TeamProject."""
+
+    class Meta:
+        model = TeamProject
+        fields = ("id", "name", "master_plan", "api_schema")
+
+
+class TeamMemberSerializer(serializers.ModelSerializer[TeamMember]):
+    """Serializer for TeamMember."""
+
+    class Meta:
+        model = TeamMember
+        fields = ("id", "email", "role", "allowed_paths")
+
+    def validate_allowed_paths(self, value: Any) -> list[str]:
+        if not isinstance(value, list) or not all(isinstance(p, str) for p in value):
+            raise serializers.ValidationError("allowed_paths must be a list of glob strings.")
+        return value
+
+
+class TaskAssignmentSerializer(serializers.ModelSerializer[TaskAssignment]):
+    """Serializer for TaskAssignment with member and project details."""
+
+    project_name = serializers.CharField(source="project.name", read_only=True)
+    member_email = serializers.EmailField(source="member.email", read_only=True)
+    member_role = serializers.CharField(source="member.role", read_only=True)
+    allowed_paths = serializers.JSONField(source="member.allowed_paths", read_only=True)
+
+    class Meta:
+        model = TaskAssignment
+        fields = (
+            "id",
+            "project",
+            "project_name",
+            "member",
+            "member_email",
+            "member_role",
+            "allowed_paths",
+            "title",
+            "description",
+            "status",
+        )
+
+
+class PlanAmendmentSerializer(serializers.ModelSerializer[PlanAmendment]):
+    """Serializer for PlanAmendment with requester and project details."""
+
+    project_name = serializers.CharField(source="project.name", read_only=True)
+    requested_by_email = serializers.EmailField(source="requested_by.email", read_only=True)
+    requested_by_role = serializers.CharField(source="requested_by.role", read_only=True)
+    requested_by_allowed_paths = serializers.JSONField(
+        source="requested_by.allowed_paths",
+        read_only=True,
+    )
+
+    class Meta:
+        model = PlanAmendment
+        fields = (
+            "id",
+            "project",
+            "project_name",
+            "requested_by",
+            "requested_by_email",
+            "requested_by_role",
+            "requested_by_allowed_paths",
+            "description",
+            "status",
+            "created_at",
+        )
+        read_only_fields = ("created_at",)
