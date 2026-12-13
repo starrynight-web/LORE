@@ -255,27 +255,26 @@ def _run_join(args: argparse.Namespace) -> int:
 
 
 def _run_dev(args: argparse.Namespace) -> int:
-    root = start_for(args)
-    message = (
-        f"Reading {API_SCHEMA_REL.as_posix()}... "
-        f"Mock server running on {MOCK_SERVER_URL}"
-    )
-    if getattr(args, "json", False):
-        print_json(
-            ok(
-                {
-                    "contracts_path": API_SCHEMA_REL.as_posix(),
-                    "server": MOCK_SERVER_URL,
-                    "status": "running",
-                    "message": message,
-                },
-                command="team dev",
-                workspace=str(root),
-            )
-        )
-        return ExitCode.OK
+    from lore.services.team_mock_server import start_mock_server
 
-    print(message)
+    root = start_for(args)
+    schema_path = root / API_SCHEMA_REL
+    if not schema_path.is_file():
+        payload = fail(
+            f"No API contract found at {schema_path}.",
+            code="not_found",
+            command="team dev",
+            workspace=str(root),
+        )
+        if getattr(args, "json", False):
+            print_json(payload)
+        else:
+            print(payload["error"]["message"], file=sys.stderr)
+        return ExitCode.FAILURE
+
+    _safe_print("🚀 Starting LORE Team Auto-Mock Server on http://localhost:8080")
+    _safe_print("📖 Serving mock responses based on .lore/team/contracts/api_schema.yaml")
+    start_mock_server(8080)
     return ExitCode.OK
 
 

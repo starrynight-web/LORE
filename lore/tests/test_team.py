@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import http.server
 import importlib.util
 import json
 import subprocess
 import sys
+import threading
 from pathlib import Path
 from typing import Any
 
+import httpx
 import jsonschema
 import pytest
 import yaml
@@ -231,12 +234,60 @@ def test_team_dev_prints_mock_server_message(
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("LORE_WORKSPACE", raising=False)
 
+    assert main(["team", "dev"]) == 1
+    assert "No API contract found" in capsys.readouterr().err
+
+    contracts_dir = tmp_path / ".lore" / "team" / "contracts"
+    contracts_dir.mkdir(parents=True)
+    (contracts_dir / "api_schema.yaml").write_text(
+        "openapi: '3.1.0'\npaths:\n  /api/test:\n    get: {}\n",
+        encoding="utf-8",
+    )
+
+    started_ports: list[int] = []
+    monkeypatch.setattr(
+        "lore.services.team_mock_server.start_mock_server",
+        lambda port=8080: started_ports.append(port),
+    )
+
     assert main(["team", "dev"]) == 0
     out = capsys.readouterr().out
-    assert (
-        "Reading .lore/team/contracts/api_schema.yaml... "
-        "Mock server running on localhost:8080"
-    ) in out
+    assert "Starting LORE Team Auto-Mock Server on http://localhost:8080" in out
+    assert "Serving mock responses based on .lore/team/contracts/api_schema.yaml" in out
+    assert started_ports == [8080]
+
+
+def test_auto_mock_server_serves_schema_paths(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from lore.services.team_mock_server import LoreMockServer
+
+    monkeypatch.chdir(tmp_path)
+    contracts_dir = tmp_path / ".lore" / "team" / "contracts"
+    contracts_dir.mkdir(parents=True)
+    (contracts_dir / "api_schema.yaml").write_text(
+        "openapi: '3.1.0'\npaths:\n  /api/test:\n    get: {}\n",
+        encoding="utf-8",
+    )
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), LoreMockServer)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        ok_res = httpx.get(f"http://127.0.0.1:{port}/api/test", timeout=5.0)
+        assert ok_res.status_code == 200
+        ok_data = ok_res.json()
+        assert ok_data["mock"] is True
+        assert ok_data["path"] == "/api/test"
+
+        missing_res = httpx.get(f"http://127.0.0.1:{port}/api/unknown", timeout=5.0)
+        assert missing_res.status_code == 404
+        assert "not defined" in missing_res.json()["error"]
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2.0)
 
 
 def test_team_status_reads_member_config(
