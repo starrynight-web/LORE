@@ -46,6 +46,7 @@ export default function AdminTasksPage() {
   const [title, setTitle] = useState<string>("");
   const [description, setDescription] = useState<string>("");
   const [newStatus, setNewStatus] = useState<TaskStatus>("pending");
+  const [allowedPathsOverride, setAllowedPathsOverride] = useState<string>("");
 
   const loadTasks = useCallback(async () => {
     setLoading(true);
@@ -63,7 +64,16 @@ export default function AdminTasksPage() {
         setProjectId((prev) => prev || String(projectList[0].id));
       }
       if (memberList.length > 0) {
-        setMemberId((prev) => prev || String(memberList[0].id));
+        setMemberId((prev) => {
+          const resolvedId = prev || String(memberList[0].id);
+          const selected = memberList.find((m) => String(m.id) === resolvedId);
+          if (selected) {
+            setAllowedPathsOverride((cur) =>
+              cur || selected.allowed_paths.join(", ")
+            );
+          }
+          return resolvedId;
+        });
       }
     } catch (err) {
       setError(
@@ -106,6 +116,21 @@ export default function AdminTasksPage() {
     setCreating(true);
     setError(null);
     try {
+      const selectedMember = members.find((m) => String(m.id) === memberId);
+      const parsedOverride = allowedPathsOverride
+        .split(/[\n,]+/)
+        .map((p) => p.trim())
+        .filter((p, idx, arr) => p.length > 0 && arr.indexOf(p) === idx);
+
+      if (
+        selectedMember &&
+        allowedPathsOverride.trim().length > 0 &&
+        JSON.stringify(parsedOverride) !==
+          JSON.stringify(selectedMember.allowed_paths)
+      ) {
+        await teamApi.updateMemberPaths(selectedMember.id, parsedOverride);
+      }
+
       await teamApi.createTask({
         project: Number(projectId),
         member: Number(memberId),
@@ -409,7 +434,16 @@ export default function AdminTasksPage() {
                   <span>Assign To</span>
                   <select
                     value={memberId}
-                    onChange={(e) => setMemberId(e.target.value)}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setMemberId(nextId);
+                      const chosen = members.find(
+                        (m) => String(m.id) === nextId
+                      );
+                      setAllowedPathsOverride(
+                        chosen ? chosen.allowed_paths.join(", ") : ""
+                      );
+                    }}
                     required
                     className="w-full rounded-xl border px-3 py-2 text-sm bg-[var(--bg-muted)] text-[var(--text-primary)]"
                     style={{ borderColor: "var(--border)" }}
@@ -448,6 +482,18 @@ export default function AdminTasksPage() {
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Scope, expected endpoints, and acceptance criteria..."
                   className="w-full rounded-xl border px-3 py-2 text-sm bg-[var(--bg-muted)] text-[var(--text-primary)]"
+                  style={{ borderColor: "var(--border)" }}
+                />
+              </label>
+
+              <label className="block space-y-1 text-xs font-semibold text-[var(--text-secondary)]">
+                <span>Allowed Paths Override (updates member boundaries)</span>
+                <input
+                  type="text"
+                  value={allowedPathsOverride}
+                  onChange={(e) => setAllowedPathsOverride(e.target.value)}
+                  placeholder="frontend/**, shared/types.ts"
+                  className="w-full rounded-xl border px-3 py-2 text-xs font-mono bg-[var(--bg-muted)] text-[var(--text-primary)]"
                   style={{ borderColor: "var(--border)" }}
                 />
               </label>

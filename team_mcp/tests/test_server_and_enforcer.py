@@ -108,13 +108,39 @@ def test_lore_get_task_context_returns_config_and_schema(
     monkeypatch.chdir(tmp_path)
     _write_team_files(tmp_path)
 
-    result = lore_get_task_context()
-    jsonschema.validate(result, SCHEMA)
-    assert result["verdict"] == "ok"
-    assert result["directive"] == "proceed"
-    assert result["team_context"]["task_id"] == "task-001"
-    assert result["data"]["member_config"]["allowed_paths"] == ["frontend/**"]
-    assert "/health" in result["data"]["api_schema"]["paths"]
+    # When Brain is reachable, permissions are refreshed and verdict is "ok".
+    def fake_get_ok(url: str, **_kwargs: Any) -> httpx.Response:
+        return httpx.Response(
+            200,
+            request=httpx.Request("GET", url),
+            json={
+                "project_id": 2,
+                "task_id": "task-002",
+                "allowed_paths": ["frontend/**", "shared/**"],
+                "role": "frontend",
+            },
+        )
+
+    monkeypatch.setattr(httpx, "get", fake_get_ok)
+    refreshed = lore_get_task_context()
+    jsonschema.validate(refreshed, SCHEMA)
+    assert refreshed["verdict"] == "ok"
+    assert refreshed["directive"] == "proceed"
+    assert refreshed["team_context"]["allowed_paths"] == ["frontend/**", "shared/**"]
+    assert refreshed["data"]["refresh_status"] == "refreshed"
+
+    # When Brain is unreachable, cached local permissions are returned with "ok_with_notes".
+    def fake_get_down(url: str, **_kwargs: Any) -> httpx.Response:
+        raise httpx.ConnectError("offline", request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(httpx, "get", fake_get_down)
+    stale = lore_get_task_context()
+    jsonschema.validate(stale, SCHEMA)
+    assert stale["verdict"] == "ok_with_notes"
+    assert stale["directive"] == "proceed"
+    assert stale["team_context"]["allowed_paths"] == ["frontend/**"]
+    assert stale["data"]["refresh_status"] == "stale_local"
+    assert "/health" in stale["data"]["api_schema"]["paths"]
 
 
 def test_lore_request_amendment_posts_to_backend_and_conforms_to_schema(

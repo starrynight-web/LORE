@@ -99,6 +99,50 @@ def _resolve_project_id(raw_project_id: Any) -> int:
     return 1
 
 
+def _refresh_permissions_from_brain(
+    base_dir: Path, config: dict[str, Any]
+) -> tuple[dict[str, Any], str | None]:
+    """Attempt to refresh member permissions from Control Plane ``/api/v1/me/``."""
+    brain_url = str(config.get("brain_url") or "").strip().rstrip("/")
+    if not brain_url:
+        return config, "No brain_url configured; using cached local permissions."
+
+    email = _resolve_user_email(base_dir, config)
+    invite_token = str(config.get("invite_token") or "").strip()
+    params: dict[str, str] = {"email": email}
+    headers: dict[str, str] = {}
+    if invite_token and invite_token != "local-brain":
+        headers["X-LORE-TOKEN"] = invite_token
+        params["token"] = invite_token
+
+    try:
+        response = httpx.get(
+            f"{brain_url}/api/v1/me/",
+            params=params,
+            headers=headers,
+            timeout=5.0,
+        )
+        response.raise_for_status()
+        payload: Any = response.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        return config, f"Could not refresh permissions from Brain ({exc}); using cached local config."
+
+    if not isinstance(payload, dict) or not isinstance(payload.get("allowed_paths"), list):
+        return config, "Invalid /api/v1/me/ payload; using cached local config."
+
+    refreshed: dict[str, Any] = {
+        **config,
+        "allowed_paths": [str(item) for item in payload["allowed_paths"]],
+    }
+    if payload.get("task_id"):
+        refreshed["task_id"] = str(payload["task_id"])
+    if payload.get("role"):
+        refreshed["role"] = str(payload["role"])
+    if isinstance(payload.get("project_id"), int) and not isinstance(payload.get("project_id"), bool):
+        refreshed["project_id"] = payload["project_id"]
+    return refreshed, None
+
+
 @mcp.tool()
 def lore_get_task_context(task_id: str = "") -> dict[str, Any]:
     """Return scoped task config and shared API contract for the current team member."""
@@ -107,20 +151,30 @@ def lore_get_task_context(task_id: str = "") -> dict[str, Any]:
     if config is None:
         return _missing_config_envelope("lore_get_task_context", base_dir)
 
-    team_context = extract_team_context(config)
+    effective_config, refresh_note = _refresh_permissions_from_brain(base_dir, config)
+    team_context = extract_team_context(effective_config)
     effective_task_id = task_id or team_context["task_id"]
     api_schema = _load_api_schema(base_dir)
 
+    verdict = "ok_with_notes" if refresh_note else "ok"
+    summary = (
+        f"Loaded local team context for task {effective_task_id or 'default'} "
+        f"(note: {refresh_note})."
+        if refresh_note
+        else f"Loaded scoped team context for task {effective_task_id or 'default'}."
+    )
+
     return build_result_envelope(
         tool="lore_get_task_context",
-        verdict="ok",
+        verdict=verdict,
         directive="proceed",
-        summary=f"Loaded scoped team context for task {effective_task_id or 'default'}.",
+        summary=summary,
         task={"intent": f"task:{effective_task_id}"} if effective_task_id else None,
         team_context=team_context,
         data={
-            "member_config": config,
+            "member_config": effective_config,
             "api_schema": api_schema,
+            "refresh_status": "stale_local" if refresh_note else "refreshed",
         },
     )
 

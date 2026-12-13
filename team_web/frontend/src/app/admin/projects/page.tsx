@@ -56,11 +56,17 @@ export default function AdminProjectsPage() {
     setError(null);
     setSyncMessage(null);
     try {
-      const project = await teamApi.createProject({
-        name: "LORE Sample Project",
-        master_plan: "Build governed frontend + backend with shared API contract.",
-        api_schema: "openapi: '3.1.0'\npaths:\n  /api/v1/health/:\n    get: {}\n",
-      });
+      const existingProjects = await teamApi.listProjects();
+      const project =
+        existingProjects.find((p) => p.name === "LORE Sample Project") ??
+        (await teamApi.createProject({
+          name: "LORE Sample Project",
+          master_plan:
+            "Build governed frontend + backend with shared API contract.",
+          api_schema:
+            "openapi: '3.1.0'\npaths:\n  /api/v1/health/:\n    get: {}\n",
+        }));
+
       const existingMembers = await teamApi.listMembers();
       const byEmail = new Map(existingMembers.map((m) => [m.email, m]));
       const fe =
@@ -70,22 +76,45 @@ export default function AdminProjectsPage() {
           role: "frontend",
           allowed_paths: ["frontend/**"],
         }));
-      if (!byEmail.has("backend@lore.dev")) {
-        await teamApi.createMember({
+      const be =
+        byEmail.get("backend@lore.dev") ??
+        (await teamApi.createMember({
           email: "backend@lore.dev",
           role: "backend",
           allowed_paths: ["backend/**"],
+        }));
+
+      const existingTasks = await teamApi.listTasks();
+      const projectTaskTitles = new Set(
+        existingTasks
+          .filter((t) => t.project === project.id)
+          .map((t) => t.title)
+      );
+
+      let createdTasks = 0;
+      if (!projectTaskTitles.has("Build dashboard UI")) {
+        await teamApi.createTask({
+          project: project.id,
+          member: fe.id,
+          title: "Build dashboard UI",
+          description: "Implement frontend views within frontend/** boundaries.",
+          status: "pending",
         });
+        createdTasks += 1;
       }
-      await teamApi.createTask({
-        project: project.id,
-        member: fe.id,
-        title: "Build dashboard UI",
-        description: "Implement frontend views within frontend/** boundaries.",
-        status: "pending",
-      });
+      if (!projectTaskTitles.has("Implement API endpoints")) {
+        await teamApi.createTask({
+          project: project.id,
+          member: be.id,
+          title: "Implement API endpoints",
+          description: "Implement backend handlers within backend/** boundaries.",
+          status: "pending",
+        });
+        createdTasks += 1;
+      }
+
       setSyncMessage(
-        `Created sample project "${project.name}" with frontend/backend members and 1 task.`
+        `Sample project "${project.name}" ready with frontend/backend members (${createdTasks} new task(s) created).`
       );
       await loadProjects();
     } catch (err) {

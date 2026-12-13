@@ -182,3 +182,56 @@ def test_lan_token_permission_gates_writes(monkeypatch: pytest.MonkeyPatch) -> N
         HTTP_X_LORE_TOKEN="secret-123",
     )
     assert allowed.status_code == 201
+
+
+@pytest.mark.django_db
+def test_me_endpoint_resolves_assignment_and_enforces_token(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LORE_TEAM_TOKEN", "invite-xyz")
+    project = TeamProject.objects.create(name="Brain", master_plan="Plan", api_schema="")
+    bob = TeamMember.objects.create(
+        email="bob@example.com",
+        role="member",
+        allowed_paths=["backend/**"],
+    )
+    unassigned = TeamMember.objects.create(
+        email="idle@example.com",
+        role="member",
+        allowed_paths=[],
+    )
+    task = TaskAssignment.objects.create(
+        project=project,
+        member=bob,
+        title="Build API",
+        description="Backend models and routes",
+        status=TaskAssignment.Status.IN_PROGRESS,
+    )
+
+    client = APIClient()
+    # Invalid/missing token -> 403.
+    assert client.get("/api/v1/me/?email=bob@example.com").status_code == 403
+    assert client.get("/api/v1/me/?email=bob@example.com&token=wrong").status_code == 403
+
+    # Unknown member -> 404 (and must NOT auto-create).
+    missing_res = client.get("/api/v1/me/?email=nobody@example.com&token=invite-xyz")
+    assert missing_res.status_code == 404
+    assert not TeamMember.objects.filter(email="nobody@example.com").exists()
+
+    # Member with no assignment -> 404.
+    assert (
+        client.get(f"/api/v1/me/?email={unassigned.email}&token=invite-xyz").status_code == 404
+    )
+
+    # Valid member + assignment -> 200 with full contract payload.
+    ok_res = client.get("/api/v1/me/?email=bob@example.com&token=invite-xyz")
+    assert ok_res.status_code == 200
+    assert ok_res.data == {
+        "project_id": project.pk,
+        "task_id": str(task.pk),
+        "title": "Build API",
+        "description": "Backend models and routes",
+        "allowed_paths": ["backend/**"],
+        "role": "member",
+        "brain_contract_version": "lore.team/1",
+    }

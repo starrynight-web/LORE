@@ -178,86 +178,70 @@ def _resolve_member_email(root: Path, explicit_email: str) -> str:
     return DEFAULT_OWNER
 
 
+def _write_config_atomic(config_path: Path, config: dict[str, Any]) -> None:
+    """Atomically write ``member_config.yaml`` using a temp file + os.replace."""
+    config_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = config_path.with_name(f".{config_path.name}.tmp-{os.getpid()}")
+    tmp_path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+    os.replace(tmp_path, config_path)
+
+
 def _fetch_server_join_config(
     brain_url: str,
     email: str,
     invite_token: str,
 ) -> dict[str, Any]:
-    """Fetch member boundaries and assigned task from the Control Plane."""
+    """Fetch and validate member assignment from ``GET /api/v1/me/``."""
     base_api = f"{brain_url.rstrip('/')}/api/v1"
     headers: dict[str, str] = {}
+    params: dict[str, str] = {"email": email}
     if invite_token and invite_token != "local-brain":
         headers["X-LORE-TOKEN"] = invite_token
+        params["token"] = invite_token
 
     with httpx.Client(timeout=5.0, headers=headers) as client:
-        members_res = client.get(f"{base_api}/members/")
-        members_res.raise_for_status()
-        members_data = members_res.json()
-        member: dict[str, Any] | None = None
-        if isinstance(members_data, list):
-            for row in members_data:
-                if (
-                    isinstance(row, dict)
-                    and str(row.get("email", "")).strip().lower() == email.lower()
-                ):
-                    member = row
-                    break
-
-        if member is None:
-            create_res = client.post(
-                f"{base_api}/members/",
-                json={"email": email, "role": "member", "allowed_paths": []},
+        response = client.get(f"{base_api}/me/", params=params)
+        if response.status_code == 404:
+            detail = ""
+            try:
+                body = response.json()
+                if isinstance(body, dict):
+                    detail = str(body.get("detail") or "")
+            except ValueError:
+                pass
+            raise LookupError(
+                detail
+                or f"No member or task assignment found for {email!r}. "
+                "Ask your administrator to register you and assign a task."
             )
-            create_res.raise_for_status()
-            created = create_res.json()
-            if isinstance(created, dict):
-                member = created
+        response.raise_for_status()
+        payload = response.json()
 
-        if member is None:
-            raise ValueError("Control Plane returned an invalid member payload.")
+    if not isinstance(payload, dict):
+        raise TypeError("Invalid /api/v1/me/ response: expected a JSON object.")
 
-        member_id = member.get("id")
-        task: dict[str, Any] | None = None
-        for status_filter in ("in_progress", "pending", ""):
-            query = f"member={member_id}" + (f"&status={status_filter}" if status_filter else "")
-            tasks_res = client.get(f"{base_api}/tasks/?{query}")
-            tasks_res.raise_for_status()
-            tasks_data = tasks_res.json()
-            if isinstance(tasks_data, list) and tasks_data:
-                first = tasks_data[0]
-                if isinstance(first, dict):
-                    task = first
-                    break
+    raw_task_id = str(payload.get("task_id") or "").strip()
+    raw_allowed = payload.get("allowed_paths")
+    raw_project_id = payload.get("project_id")
+    if not raw_task_id or not isinstance(raw_allowed, list) or not all(
+        isinstance(item, str) for item in raw_allowed
+    ):
+        raise ValueError(
+            "Incomplete /api/v1/me/ response: missing required 'task_id' or 'allowed_paths'."
+        )
+    if not isinstance(raw_project_id, int) or isinstance(raw_project_id, bool):
+        raise TypeError("Incomplete /api/v1/me/ response: missing integer 'project_id'.")
 
-        raw_member_paths = member.get("allowed_paths")
-        merged_paths: list[str] = []
-        if isinstance(raw_member_paths, list):
-            for p in raw_member_paths:
-                sp = str(p)
-                if sp and sp not in merged_paths:
-                    merged_paths.append(sp)
-        if task is not None and isinstance(task.get("allowed_paths"), list):
-            for p in task["allowed_paths"]:
-                sp = str(p)
-                if sp and sp not in merged_paths:
-                    merged_paths.append(sp)
-
-        task_id = DEFAULT_TASK_ID
-        project_id = 1
-        if task is not None:
-            raw_title = str(task.get("title") or "").strip()
-            raw_id = task.get("id")
-            task_id = raw_title or (str(raw_id) if raw_id is not None else DEFAULT_TASK_ID)
-            raw_project = task.get("project")
-            if isinstance(raw_project, int) and not isinstance(raw_project, bool):
-                project_id = raw_project
-
-        return {
-            "task_id": task_id,
-            "owner": str(member.get("email") or email),
-            "project_id": project_id,
-            "allowed_paths": merged_paths,
-        }
+    return {
+        "task_id": raw_task_id,
+        "title": str(payload.get("title") or ""),
+        "description": str(payload.get("description") or ""),
+        "owner": email,
+        "project_id": raw_project_id,
+        "allowed_paths": list(raw_allowed),
+        "role": str(payload.get("role") or "member"),
+        "brain_contract_version": str(payload.get("brain_contract_version") or "lore.team/1"),
+    }
 
 
 def _setup_git_isolation(root: Path, config: dict[str, Any]) -> dict[str, Any]:
@@ -346,30 +330,51 @@ def _run_join(args: argparse.Namespace) -> int:
         return ExitCode.FAILURE
 
     member_email = _resolve_member_email(root, str(getattr(args, "email", "")))
+    offline = bool(getattr(args, "offline", False))
     unmanaged_warning: str | None = None
 
     config: dict[str, Any] = {
         "task_id": DEFAULT_TASK_ID,
         "owner": member_email,
+        "role": "member",
         "invite_token": invite_token,
         "allowed_paths": list(DEFAULT_ALLOWED_PATHS),
     }
     if brain_url is not None:
         config["brain_url"] = brain_url
-        try:
-            server_data = _fetch_server_join_config(brain_url, member_email, invite_token)
-            config["task_id"] = server_data["task_id"]
-            config["owner"] = server_data["owner"]
-            config["project_id"] = server_data["project_id"]
-            config["allowed_paths"] = server_data["allowed_paths"]
-        except (httpx.HTTPError, ValueError, TypeError) as exc:
+        if offline:
             unmanaged_warning = (
-                f"⚠️ Could not reach Control Plane; using local defaults (unmanaged mode). ({exc})"
+                "⚠️ --offline specified; using local defaults (unmanaged mode)."
             )
+        else:
+            try:
+                server_data = _fetch_server_join_config(brain_url, member_email, invite_token)
+                config["task_id"] = server_data["task_id"]
+                config["owner"] = server_data["owner"]
+                config["project_id"] = server_data["project_id"]
+                config["allowed_paths"] = server_data["allowed_paths"]
+                config["role"] = server_data["role"]
+                config["brain_contract_version"] = server_data["brain_contract_version"]
+            except (httpx.HTTPError, LookupError, ValueError, TypeError) as exc:
+                payload = fail(
+                    "Could not fetch your assignment from the Control Plane "
+                    f"({brain_url}/api/v1/me/). An administrator must register {member_email!r} "
+                    "and assign a task first (or pass --offline for local defaults). "
+                    f"Detail: {exc}",
+                    code="assignment_unavailable",
+                    command="team join",
+                    workspace=str(root),
+                )
+                if getattr(args, "json", False):
+                    print_json(payload)
+                else:
+                    print(payload["error"]["message"], file=sys.stderr)
+                return ExitCode.FAILURE
+    elif offline:
+        unmanaged_warning = "⚠️ --offline specified; using local defaults (unmanaged mode)."
 
     config_path = _member_config_path(root)
-    config_path.parent.mkdir(parents=True, exist_ok=True)
-    config_path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+    _write_config_atomic(config_path, config)
 
     git_result = _setup_git_isolation(root, config)
     mcp_result = write_team_mcp_config(root, [])
@@ -599,6 +604,11 @@ def run(argv: list[str] | None = None) -> int:
         default="",
         help="Developer email for Control Plane lookup (defaults to git config user.email)",
     )
+    join_p.add_argument(
+        "--offline",
+        action="store_true",
+        help="Intentionally bypass Control Plane lookup and write local defaults",
+    )
     join_p.set_defaults(func=_run_join)
 
     serve_p = sub.add_parser(
@@ -641,8 +651,118 @@ def run(argv: list[str] | None = None) -> int:
     )
     connect_p.set_defaults(func=_run_connect)
 
+    sync_p = sub.add_parser(
+        "sync",
+        parents=common,
+        help="Refresh .lore/team/member_config.yaml from Control Plane /api/v1/me/",
+    )
+    sync_p.add_argument(
+        "--email",
+        default="",
+        help="Optional email override (defaults to config owner or git config user.email)",
+    )
+    sync_p.set_defaults(func=_run_sync)
+
     args = parser.parse_args(argv)
     return int(args.func(args))
+
+
+def _run_sync(args: argparse.Namespace) -> int:
+    root = start_for(args)
+    config_path = _member_config_path(root)
+    if not config_path.is_file():
+        payload = fail(
+            f"No team config found at {config_path}. Run `lore-solo team join <url>` first.",
+            code="not_found",
+            command="team sync",
+            workspace=str(root),
+        )
+        if getattr(args, "json", False):
+            print_json(payload)
+        else:
+            print(payload["error"]["message"], file=sys.stderr)
+        return ExitCode.FAILURE
+
+    try:
+        existing = _load_member_config(config_path)
+    except (OSError, yaml.YAMLError, TypeError, ValueError) as exc:
+        payload = fail(
+            str(exc),
+            code="invalid_config",
+            command="team sync",
+            workspace=str(root),
+        )
+        if getattr(args, "json", False):
+            print_json(payload)
+        else:
+            print(payload["error"]["message"], file=sys.stderr)
+        return ExitCode.FAILURE
+
+    brain_url = str(existing.get("brain_url") or "").strip().rstrip("/")
+    if not brain_url:
+        payload = fail(
+            "No brain_url configured in member_config.yaml. Run `lore-solo team join <url>`.",
+            code="missing_brain_url",
+            command="team sync",
+            workspace=str(root),
+        )
+        if getattr(args, "json", False):
+            print_json(payload)
+        else:
+            print(payload["error"]["message"], file=sys.stderr)
+        return ExitCode.FAILURE
+
+    explicit_email = str(getattr(args, "email", "") or "").strip()
+    owner_email = explicit_email or str(existing.get("owner") or "").strip()
+    if not owner_email or owner_email == DEFAULT_OWNER:
+        owner_email = _resolve_member_email(root, explicit_email)
+    invite_token = str(existing.get("invite_token") or "")
+
+    try:
+        server_data = _fetch_server_join_config(brain_url, owner_email, invite_token)
+    except (httpx.HTTPError, LookupError, ValueError, TypeError) as exc:
+        payload = fail(
+            f"Failed to sync from {brain_url}/api/v1/me/: {exc}",
+            code="sync_failed",
+            command="team sync",
+            workspace=str(root),
+        )
+        if getattr(args, "json", False):
+            print_json(payload)
+        else:
+            print(payload["error"]["message"], file=sys.stderr)
+        return ExitCode.FAILURE
+
+    updated: dict[str, Any] = {
+        **existing,
+        "task_id": server_data["task_id"],
+        "owner": server_data["owner"],
+        "project_id": server_data["project_id"],
+        "allowed_paths": server_data["allowed_paths"],
+        "role": server_data["role"],
+        "brain_contract_version": server_data["brain_contract_version"],
+    }
+    _write_config_atomic(config_path, updated)
+
+    if getattr(args, "json", False):
+        print_json(
+            ok(
+                {**updated, "config_path": str(config_path)},
+                command="team sync",
+                workspace=str(root),
+            )
+        )
+        return ExitCode.OK
+
+    print(f"Synced team config: {config_path}")
+    print(f"task_id: {updated['task_id']}")
+    print("allowed_paths:")
+    if updated["allowed_paths"]:
+        for pattern in updated["allowed_paths"]:
+            print(f"- {pattern}")
+    else:
+        print("- (none)")
+    return ExitCode.OK
 
 
 def _run_connect(args: argparse.Namespace) -> int:

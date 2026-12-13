@@ -10,6 +10,7 @@ from orchestrator.views import (
     TaskAssignmentViewSet,
     TeamMemberViewSet,
     TeamProjectViewSet,
+    me_assignment_view,
     sync_team_state_view,
 )
 
@@ -20,6 +21,7 @@ router.register("tasks", TaskAssignmentViewSet, basename="task-assignment")
 router.register("amendments", PlanAmendmentViewSet, basename="plan-amendment")
 
 urlpatterns = [
+    path("me/", me_assignment_view, name="me-assignment"),
     path("sync_team_state/", sync_team_state_view, name="sync-team-state-underscore"),
     path("sync-team-state/", sync_team_state_view, name="sync-team-state"),
     path("", include(router.urls)),

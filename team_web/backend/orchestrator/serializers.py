@@ -105,3 +105,15 @@ class PlanAmendmentSerializer(serializers.ModelSerializer[PlanAmendment]):
         data = super().to_representation(instance)
         data["requested_by_email"] = instance.requested_by.email
         return data
+
+
+class MemberAssignmentSerializer(serializers.Serializer[dict[str, Any]]):
+    """Read-only assignment payload returned by GET /api/v1/me/."""
+
+    project_id = serializers.IntegerField()
+    task_id = serializers.CharField()
+    title = serializers.CharField()
+    description = serializers.CharField(allow_blank=True)
+    allowed_paths = serializers.ListField(child=serializers.CharField())
+    role = serializers.CharField()
+    brain_contract_version = serializers.CharField()

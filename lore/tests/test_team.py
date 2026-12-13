@@ -75,7 +75,7 @@ def test_team_join_creates_member_config(
     assert loaded["invite_token"] == "tok-123"
 
 
-def test_team_join_url_saves_brain_url(
+def test_team_join_url_requires_assignment_unless_offline(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.chdir(tmp_path)
@@ -86,7 +86,13 @@ def test_team_join_url_saves_brain_url(
 
     monkeypatch.setattr(httpx.Client, "get", fail_connect)
 
-    assert main(["team", "join", "http://192.168.1.42:8000/"]) == 0
+    # Without --offline, network failure or 404 must fail loudly and NOT write defaults.
+    assert main(["team", "join", "http://192.168.1.42:8000/"]) == 1
+    assert "register" in capsys.readouterr().err.lower()
+    assert not (tmp_path / ".lore" / "team" / "member_config.yaml").exists()
+
+    # With --offline, intentional local defaults are written.
+    assert main(["team", "join", "http://192.168.1.42:8000/", "--offline"]) == 0
     out = capsys.readouterr().out
     assert "brain_url: http://192.168.1.42:8000" in out
     assert "unmanaged mode" in out
@@ -208,7 +214,7 @@ def test_team_join_checks_out_branch_and_installs_hook(
 
     monkeypatch.setattr(httpx.Client, "get", fail_connect)
 
-    assert main(["team", "join", "http://192.168.1.50:8000"]) == 0
+    assert main(["team", "join", "http://192.168.1.50:8000", "--offline"]) == 0
     out = capsys.readouterr().out
     assert "Automatically created and switched to branch: lore/task-task-001-tester" in out
     assert "Installed LORE Git pre-commit hook to enforce team boundaries." in out
@@ -241,33 +247,23 @@ def test_team_join_fetches_member_and_task_from_server(
     monkeypatch.delenv("LORE_WORKSPACE", raising=False)
 
     seen_headers: list[str] = []
+    seen_emails: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen_headers.append(request.headers.get("X-LORE-TOKEN", ""))
-        if request.url.path == "/api/v1/members/":
+        if request.url.path == "/api/v1/me/":
+            seen_emails.append(request.url.params.get("email", ""))
             return httpx.Response(
                 200,
-                json=[
-                    {
-                        "id": 11,
-                        "email": "alice@lore.dev",
-                        "role": "frontend",
-                        "allowed_paths": ["web/src/**", "shared/types.ts"],
-                    }
-                ],
-            )
-        if request.url.path == "/api/v1/tasks/":
-            return httpx.Response(
-                200,
-                json=[
-                    {
-                        "id": 42,
-                        "project": 7,
-                        "member": 11,
-                        "title": "build-checkout",
-                        "status": "in_progress",
-                    }
-                ],
+                json={
+                    "project_id": 7,
+                    "task_id": "build-checkout",
+                    "title": "Build Checkout",
+                    "description": "UI checkout",
+                    "allowed_paths": ["web/src/**", "shared/types.ts"],
+                    "role": "frontend",
+                    "brain_contract_version": "lore.team/1",
+                },
             )
         return httpx.Response(404, json={"detail": "not found"})
 
@@ -282,6 +278,7 @@ def test_team_join_fetches_member_and_task_from_server(
 
     assert main(["team", "join", "http://192.168.1.42:8000?token=secret-tok"]) == 0
     assert "secret-tok" in seen_headers
+    assert seen_emails == ["alice@lore.dev"]
 
     loaded = yaml.safe_load(
         (tmp_path / ".lore" / "team" / "member_config.yaml").read_text(encoding="utf-8")
@@ -289,6 +286,7 @@ def test_team_join_fetches_member_and_task_from_server(
     assert loaded["task_id"] == "build-checkout"
     assert loaded["owner"] == "alice@lore.dev"
     assert loaded["project_id"] == 7
+    assert loaded["role"] == "frontend"
     assert loaded["allowed_paths"] == ["web/src/**", "shared/types.ts"]
     assert loaded["brain_url"] == "http://192.168.1.42:8000"
     assert loaded["invite_token"] == "secret-tok"
@@ -301,6 +299,132 @@ def test_team_join_fetches_member_and_task_from_server(
         text=True,
     ).stdout.strip()
     assert branch == "lore/task-build-checkout-alice"
+
+
+def test_bob_backend_regression_join_branch_and_enforcer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression test: Bob's backend/** assignment rejects frontend/x.tsx and allows backend/models.py."""
+    from team_mcp.enforcer import check_boundary
+
+    _init_git_repo(tmp_path)
+    subprocess.run(
+        ["git", "config", "user.email", "bob@example.com"],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+    )
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("LORE_WORKSPACE", raising=False)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/v1/me/":
+            assert request.url.params.get("email") == "bob@example.com"
+            return httpx.Response(
+                200,
+                json={
+                    "project_id": 12,
+                    "task_id": "88",
+                    "title": "Implement Models",
+                    "description": "Backend database models",
+                    "allowed_paths": ["backend/**"],
+                    "role": "member",
+                    "brain_contract_version": "lore.team/1",
+                },
+            )
+        return httpx.Response(404)
+
+    transport = httpx.MockTransport(handler)
+    real_client = httpx.Client
+    monkeypatch.setattr(
+        "lore.team_cmd.httpx.Client",
+        lambda *a, **kw: real_client(*a, transport=transport, **kw),
+    )
+
+    assert main(["team", "join", "http://192.168.1.10:8000?token=bob-tok"]) == 0
+
+    loaded = yaml.safe_load(
+        (tmp_path / ".lore" / "team" / "member_config.yaml").read_text(encoding="utf-8")
+    )
+    assert loaded["allowed_paths"] == ["backend/**"]
+    assert loaded["owner"] == "bob@example.com"
+    assert loaded["task_id"] == "88"
+
+    branch = subprocess.run(
+        ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    assert "88" in branch and "bob" in branch
+
+    denied = check_boundary("frontend/x.tsx")
+    assert denied["verdict"] == "denied"
+    assert denied["directive"] == "stop"
+
+    allowed = check_boundary("backend/models.py")
+    assert allowed["verdict"] == "ok"
+    assert allowed["directive"] == "proceed"
+
+
+def test_team_sync_updates_atomically_and_preserves_fields(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("LORE_WORKSPACE", raising=False)
+
+    config_path = tmp_path / ".lore" / "team" / "member_config.yaml"
+    config_path.parent.mkdir(parents=True)
+    initial = {
+        "task_id": "10",
+        "owner": "bob@example.com",
+        "brain_url": "http://192.168.1.10:8000",
+        "invite_token": "tok-sync",
+        "allowed_paths": ["backend/**"],
+        "custom_local_note": "keep-me",
+    }
+    config_path.write_text(yaml.safe_dump(initial, sort_keys=False), encoding="utf-8")
+
+    # Incomplete server response must NOT overwrite existing valid config.
+    bad_transport = httpx.MockTransport(
+        lambda _req: httpx.Response(200, json={"task_id": "", "allowed_paths": "bad"})
+    )
+    real_client = httpx.Client
+    monkeypatch.setattr(
+        "lore.team_cmd.httpx.Client",
+        lambda *a, **kw: real_client(*a, transport=bad_transport, **kw),
+    )
+    assert main(["team", "sync"]) == 1
+    capsys.readouterr()
+    assert yaml.safe_load(config_path.read_text(encoding="utf-8")) == initial
+
+    # Valid server response updates assignment while preserving custom_local_note.
+    good_transport = httpx.MockTransport(
+        lambda _req: httpx.Response(
+            200,
+            json={
+                "project_id": 5,
+                "task_id": "99",
+                "title": "Refined task",
+                "description": "",
+                "allowed_paths": ["backend/**", "shared/**"],
+                "role": "backend",
+                "brain_contract_version": "lore.team/1",
+            },
+        )
+    )
+    monkeypatch.setattr(
+        "lore.team_cmd.httpx.Client",
+        lambda *a, **kw: real_client(*a, transport=good_transport, **kw),
+    )
+    assert main(["team", "sync"]) == 0
+    out = capsys.readouterr().out
+    assert "Synced team config" in out
+    synced = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    assert synced["task_id"] == "99"
+    assert synced["allowed_paths"] == ["backend/**", "shared/**"]
+    assert synced["custom_local_note"] == "keep-me"
 
 
 def test_pre_commit_hook_allows_solo_and_allowed_and_blocks_violations(

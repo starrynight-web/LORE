@@ -108,6 +108,15 @@ export const teamApi = {
       body: JSON.stringify(payload),
     }),
 
+  updateMemberPaths: (
+    id: number,
+    allowed_paths: string[]
+  ): Promise<TeamMember> =>
+    requestJson<TeamMember>(`/members/${id}/`, {
+      method: "PATCH",
+      body: JSON.stringify({ allowed_paths }),
+    }),
+
   listTasks: (status?: TaskStatus): Promise<TaskAssignment[]> => {
     const query = status ? `?status=${encodeURIComponent(status)}` : "";
     return requestJson<TaskAssignment[]>(`/tasks/${query}`);
