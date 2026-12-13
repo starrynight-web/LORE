@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -66,6 +67,53 @@ def test_team_join_creates_member_config(
     assert loaded["task_id"] == "task-001"
     assert loaded["allowed_paths"] == ["frontend/**"]
     assert loaded["invite_token"] == "tok-123"
+
+
+def test_team_join_url_saves_brain_url(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("LORE_WORKSPACE", raising=False)
+
+    assert main(["team", "join", "http://192.168.1.42:8000/"]) == 0
+    out = capsys.readouterr().out
+    assert "brain_url: http://192.168.1.42:8000" in out
+
+    config_file = tmp_path / ".lore" / "team" / "member_config.yaml"
+    loaded = yaml.safe_load(config_file.read_text(encoding="utf-8"))
+    assert loaded["brain_url"] == "http://192.168.1.42:8000"
+
+    assert main(["team", "status"]) == 0
+    status_out = capsys.readouterr().out
+    assert "brain_url: http://192.168.1.42:8000" in status_out
+
+
+def test_team_serve_prints_lan_url_and_runs_django(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    manage_py = tmp_path / "team_web" / "backend" / "manage.py"
+    manage_py.parent.mkdir(parents=True)
+    manage_py.write_text("# stub manage.py\n", encoding="utf-8")
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("LORE_WORKSPACE", raising=False)
+    monkeypatch.setattr("lore.team_cmd._detect_local_ip", lambda: "192.168.1.77")
+
+    captured: dict[str, Any] = {}
+
+    def fake_run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        captured["cmd"] = cmd
+        captured["kwargs"] = kwargs
+        return subprocess.CompletedProcess(args=cmd, returncode=0)
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    assert main(["team", "serve"]) == 0
+    out = capsys.readouterr().out
+    assert "LORE Local Brain is starting..." in out
+    assert "http://192.168.1.77:8000" in out
+    assert "lore-solo team join http://192.168.1.77:8000" in out
+    assert captured["cmd"][1:] == [str(manage_py), "runserver", "0.0.0.0:8000"]
 
 
 def test_team_dev_prints_mock_server_message(

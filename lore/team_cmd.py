@@ -1,11 +1,14 @@
-"""CLI: lore-solo team join|dev|status — local team execution plane."""
+"""CLI: lore-solo team join|dev|status|serve — local team execution plane."""
 
 from __future__ import annotations
 
 import argparse
+import socket
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlparse, urlunparse
 
 import yaml
 
@@ -19,6 +22,7 @@ DEFAULT_TASK_ID = "task-001"
 DEFAULT_OWNER = "member"
 DEFAULT_ALLOWED_PATHS = ["frontend/**"]
 MOCK_SERVER_URL = "localhost:8080"
+DEFAULT_SERVE_PORT = 8000
 
 
 def _member_config_path(root: Path) -> Path:
@@ -32,16 +36,97 @@ def _load_member_config(path: Path) -> dict[str, Any]:
     return {str(key): value for key, value in raw.items()}
 
 
+def _safe_print(text: str) -> None:
+    try:
+        print(text)
+    except UnicodeEncodeError:
+        encoding = sys.stdout.encoding or "utf-8"
+        print(text.encode(encoding, errors="replace").decode(encoding))
+
+
+def _detect_local_ip() -> str:
+    """Detect the host machine's LAN IPv4 address using built-in ``socket``."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.connect(("8.8.8.8", 80))
+            ip = str(sock.getsockname()[0])
+            if ip and not ip.startswith("127."):
+                return ip
+    except OSError:
+        pass
+    try:
+        hostname_ip = socket.gethostbyname(socket.gethostname())
+        if hostname_ip and not hostname_ip.startswith("127."):
+            return hostname_ip
+    except OSError:
+        pass
+    return "127.0.0.1"
+
+
+def _parse_join_target(raw_target: str) -> tuple[str | None, str]:
+    """Parse ``lore-solo team join <url-or-token>`` into ``(brain_url, invite_token)``."""
+    target = raw_target.strip()
+    parsed = urlparse(target)
+    if parsed.scheme in {"http", "https"}:
+        if not parsed.netloc:
+            raise ValueError(f"Invalid team URL: {raw_target!r}")
+        normalized_path = parsed.path.rstrip("/")
+        brain_url = urlunparse((parsed.scheme, parsed.netloc, normalized_path, "", "", ""))
+        query_token = parse_qs(parsed.query).get("token", [""])[0].strip()
+        invite_token = query_token or "local-brain"
+        return brain_url, invite_token
+    if "://" in target:
+        raise ValueError(f"Unsupported URL scheme in {raw_target!r}. Expected http:// or https://.")
+    return None, target
+
+
+def _resolve_backend_manage_py(root: Path) -> Path | None:
+    candidates = (
+        root / "team_web" / "backend" / "manage.py",
+        Path(__file__).resolve().parents[1] / "team_web" / "backend" / "manage.py",
+    )
+    return next((candidate for candidate in candidates if candidate.is_file()), None)
+
+
+def _resolve_backend_python(manage_py: Path) -> str:
+    backend_dir = manage_py.parent
+    venv_candidates = (
+        backend_dir / ".venv" / "Scripts" / "python.exe",
+        backend_dir / ".venv" / "bin" / "python",
+    )
+    for candidate in venv_candidates:
+        if candidate.is_file():
+            return str(candidate)
+    return sys.executable
+
+
 def _run_join(args: argparse.Namespace) -> int:
     root = start_for(args)
+    try:
+        brain_url, invite_token = _parse_join_target(str(args.target))
+    except ValueError as exc:
+        payload = fail(
+            str(exc),
+            code="invalid_target",
+            command="team join",
+            workspace=str(root),
+        )
+        if getattr(args, "json", False):
+            print_json(payload)
+        else:
+            print(payload["error"]["message"], file=sys.stderr)
+        return ExitCode.FAILURE
+
     config_path = _member_config_path(root)
     config_path.parent.mkdir(parents=True, exist_ok=True)
     config: dict[str, Any] = {
         "task_id": DEFAULT_TASK_ID,
         "owner": DEFAULT_OWNER,
-        "invite_token": str(args.invite_token),
+        "invite_token": invite_token,
         "allowed_paths": list(DEFAULT_ALLOWED_PATHS),
     }
+    if brain_url is not None:
+        config["brain_url"] = brain_url
     config_path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
 
     payload_data: dict[str, Any] = {
@@ -54,6 +139,8 @@ def _run_join(args: argparse.Namespace) -> int:
 
     print(f"Joined team workspace: {config_path}")
     print(f"task_id: {config['task_id']}")
+    if brain_url is not None:
+        print(f"brain_url: {brain_url}")
     print("allowed_paths:")
     for pattern in DEFAULT_ALLOWED_PATHS:
         print(f"- {pattern}")
@@ -90,7 +177,7 @@ def _run_status(args: argparse.Namespace) -> int:
     config_path = _member_config_path(root)
     if not config_path.is_file():
         payload = fail(
-            f"No team config found at {config_path}. Run `lore-solo team join <invite-token>` first.",
+            f"No team config found at {config_path}. Run `lore-solo team join <url>` first.",
             code="not_found",
             command="team status",
             workspace=str(root),
@@ -118,12 +205,14 @@ def _run_status(args: argparse.Namespace) -> int:
 
     task_id = str(config.get("task_id", ""))
     owner = str(config.get("owner", ""))
+    brain_url = str(config.get("brain_url", ""))
     raw_paths = config.get("allowed_paths")
     allowed_paths = [str(item) for item in raw_paths] if isinstance(raw_paths, list) else []
 
     data: dict[str, Any] = {
         "task_id": task_id,
         "owner": owner,
+        "brain_url": brain_url,
         "allowed_paths": allowed_paths,
         "config_path": str(config_path),
     }
@@ -134,6 +223,8 @@ def _run_status(args: argparse.Namespace) -> int:
     print(f"task_id: {task_id or '(unset)'}")
     if owner:
         print(f"owner: {owner}")
+    if brain_url:
+        print(f"brain_url: {brain_url}")
     print("allowed_paths:")
     if allowed_paths:
         for pattern in allowed_paths:
@@ -143,11 +234,52 @@ def _run_status(args: argparse.Namespace) -> int:
     return ExitCode.OK
 
 
+def _run_serve(args: argparse.Namespace) -> int:
+    root = start_for(args)
+    port = int(getattr(args, "port", DEFAULT_SERVE_PORT))
+    manage_py = _resolve_backend_manage_py(root)
+    if manage_py is None:
+        payload = fail(
+            "Could not locate team_web/backend/manage.py.",
+            code="not_found",
+            command="team serve",
+            workspace=str(root),
+        )
+        if getattr(args, "json", False):
+            print_json(payload)
+        else:
+            print(payload["error"]["message"], file=sys.stderr)
+        return ExitCode.FAILURE
+
+    local_ip = _detect_local_ip()
+    brain_url = f"http://{local_ip}:{port}"
+    python_exe = _resolve_backend_python(manage_py)
+    cmd = [python_exe, str(manage_py), "runserver", f"0.0.0.0:{port}"]
+
+    _safe_print("🧠 LORE Local Brain is starting...")
+    _safe_print(f"🌐 Your team can connect using this URL: {brain_url}")
+    _safe_print(
+        f"📋 Copy this invite link and send it to your team: lore-solo team join {brain_url}"
+    )
+
+    try:
+        proc = subprocess.run(cmd, check=False)
+    except KeyboardInterrupt:
+        return ExitCode.OK
+    except OSError as exc:
+        print(f"Failed to start Local Brain server: {exc}", file=sys.stderr)
+        return ExitCode.FAILURE
+    return int(proc.returncode)
+
+
 def run(argv: list[str] | None = None) -> int:
     """Entry point for `lore-solo team`."""
     parser = argparse.ArgumentParser(
         prog="lore-solo team",
-        description="Local team execution plane: join a team, run mock dev server, or view boundaries.",
+        description=(
+            "Local team execution plane: join a team, serve Local Brain, "
+            "run mock dev server, or view boundaries."
+        ),
     )
     parser.add_argument(
         "--workspace",
@@ -161,10 +293,27 @@ def run(argv: list[str] | None = None) -> int:
     join_p = sub.add_parser(
         "join",
         parents=common,
-        help="Join a team workspace and create .lore/team/member_config.yaml",
+        help="Join a team workspace via Local Brain URL or invite token",
     )
-    join_p.add_argument("invite_token", metavar="invite-token", help="Team invite token")
+    join_p.add_argument(
+        "target",
+        metavar="url-or-token",
+        help="Admin Local Brain URL (e.g. http://192.168.1.10:8000) or invite token",
+    )
     join_p.set_defaults(func=_run_join)
+
+    serve_p = sub.add_parser(
+        "serve",
+        parents=common,
+        help="Start the Local Brain Django Control Plane server on 0.0.0.0",
+    )
+    serve_p.add_argument(
+        "--port",
+        type=int,
+        default=DEFAULT_SERVE_PORT,
+        help=f"Port to bind (default: {DEFAULT_SERVE_PORT})",
+    )
+    serve_p.set_defaults(func=_run_serve)
 
     dev_p = sub.add_parser(
         "dev",

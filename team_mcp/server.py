@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -20,13 +19,7 @@ from team_mcp.enforcer import (
     load_member_config,
 )
 
-DEFAULT_BACKEND_URL = "http://localhost:8000"
-
 mcp = FastMCP("lore-team")
-
-
-def _backend_url() -> str:
-    return os.environ.get("LORE_TEAM_API_URL", DEFAULT_BACKEND_URL).rstrip("/")
 
 
 def _git_user_email(cwd: Path | None = None) -> str:
@@ -147,6 +140,24 @@ def lore_request_amendment(change_description: str) -> dict[str, Any]:
         return _missing_config_envelope("lore_request_amendment", base_dir)
 
     team_context = extract_team_context(config)
+    raw_brain_url = str(config.get("brain_url") or "").strip().rstrip("/")
+    if not raw_brain_url:
+        return build_result_envelope(
+            tool="lore_request_amendment",
+            verdict="violation",
+            directive="stop",
+            summary="No brain_url configured. Ask your admin to run 'lore-solo team serve'.",
+            team_context=team_context,
+            violations=[
+                {
+                    "rule_id": "team-brain-url-missing",
+                    "severity": "high",
+                    "evidence": [str(base_dir / ".lore/team/member_config.yaml")],
+                    "p": 1.0,
+                }
+            ],
+        )
+
     user_email = _resolve_user_email(base_dir, config)
     project_id = _resolve_project_id(config.get("project_id", 1))
 
@@ -156,7 +167,7 @@ def lore_request_amendment(change_description: str) -> dict[str, Any]:
         "description": change_description,
         "status": "pending",
     }
-    endpoint = f"{_backend_url()}/api/amendments/"
+    endpoint = f"{raw_brain_url}/api/amendments/"
 
     try:
         response = httpx.post(endpoint, json=payload, timeout=10.0)

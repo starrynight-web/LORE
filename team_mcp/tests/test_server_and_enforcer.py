@@ -27,15 +27,18 @@ def _write_team_files(
     *,
     allowed_paths: list[str] | None = None,
     api_schema: str | None = "openapi: '3.1.0'\npaths:\n  /health:\n    get: {}\n",
+    brain_url: str | None = "http://192.168.1.42:8000",
 ) -> None:
     team_dir = root / ".lore" / "team"
     team_dir.mkdir(parents=True, exist_ok=True)
-    config = {
+    config: dict[str, Any] = {
         "task_id": "task-001",
         "owner": "alice@lore.dev",
         "invite_token": "tok-123",
         "allowed_paths": allowed_paths if allowed_paths is not None else ["frontend/**"],
     }
+    if brain_url is not None:
+        config["brain_url"] = brain_url
     (team_dir / "member_config.yaml").write_text(
         yaml.safe_dump(config, sort_keys=False),
         encoding="utf-8",
@@ -156,7 +159,7 @@ def test_lore_request_amendment_posts_to_backend_and_conforms_to_schema(
     result = lore_request_amendment("Allow reading backend/contracts.py")
     jsonschema.validate(result, SCHEMA)
     assert captured["git_cmd"] == ["git", "config", "user.email"]
-    assert captured["url"] == "http://localhost:8000/api/amendments/"
+    assert captured["url"] == "http://192.168.1.42:8000/api/amendments/"
     assert captured["payload"] == {
         "project": 1,
         "requested_by_email": "dev@lore.dev",
@@ -194,6 +197,7 @@ def test_email_fallback_and_project_id_parsing(
                 "task_id": "task-001",
                 "owner": "member",
                 "project_id": "3",
+                "brain_url": "https://demo.ngrok.io",
                 "allowed_paths": ["frontend/**"],
             },
             sort_keys=False,
@@ -208,6 +212,7 @@ def test_email_fallback_and_project_id_parsing(
 
     def fake_post(url: str, *, json: dict[str, Any], timeout: float) -> httpx.Response:
         _ = timeout
+        captured["url"] = url
         captured["payload"] = json
         return httpx.Response(201, request=httpx.Request("POST", url), json={"id": 9})
 
@@ -216,5 +221,21 @@ def test_email_fallback_and_project_id_parsing(
 
     result = lore_request_amendment("Need shared schema update")
     jsonschema.validate(result, SCHEMA)
+    assert captured["url"] == "https://demo.ngrok.io/api/amendments/"
     assert captured["payload"]["project"] == 3
     assert captured["payload"]["requested_by_email"] == "member@lore.local"
+
+
+def test_missing_brain_url_returns_violation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    _write_team_files(tmp_path, brain_url=None)
+
+    result = lore_request_amendment("Need shared schema update")
+    jsonschema.validate(result, SCHEMA)
+    assert result["verdict"] == "violation"
+    assert (
+        result["summary"]
+        == "No brain_url configured. Ask your admin to run 'lore-solo team serve'."
+    )
