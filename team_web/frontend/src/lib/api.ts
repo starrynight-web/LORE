@@ -72,6 +72,10 @@ if (!envApiUrl) {
 const API_BASE = (envApiUrl || DEFAULT_API_URL).replace(/\/+$/, "");
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  if (process.env.NEXT_PUBLIC_DEMO_MODE === "true") {
+    const { demoTeamApi } = await import("@/lib/demo/router")
+    return demoTeamApi<T>(path, init)
+  }
   const token = process.env.NEXT_PUBLIC_TEAM_TOKEN?.trim();
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,

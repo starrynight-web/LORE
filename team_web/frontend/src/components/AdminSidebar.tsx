@@ -31,6 +31,7 @@ const GROUPS: Array<{ title: string; items: NavItem[] }> = [
       { href: "/admin/projects", label: "Projects", icon: FolderKanban },
       { href: "/admin/members", label: "Team members", icon: Users },
       { href: "/admin/connect", label: "Connect IDE", icon: Plug },
+      { href: "/admin/playground", label: "Boundary playground", icon: Plug },
     ],
   },
   {

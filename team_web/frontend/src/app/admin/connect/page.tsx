@@ -67,6 +67,11 @@ export default function AdminConnectPage() {
     setVerifying(true);
     setVerifyError(null);
     setHealth(null);
+    if (process.env.NEXT_PUBLIC_DEMO_MODE === "true") {
+      setHealth({ status: "healthy", service: "lore-team-demo" });
+      setVerifying(false);
+      return;
+    }
     try {
       const res = await fetch(`${apiBase}/health/`, { cache: "no-store" });
       if (!res.ok) {

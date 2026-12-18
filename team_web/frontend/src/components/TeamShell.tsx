@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Menu, X } from "lucide-react";
 import { AdminSidebar } from "@/components/AdminSidebar";
+import { resetTeamDemo } from "@/lib/demo/store";
 
 export function TeamShell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -25,6 +26,16 @@ export function TeamShell({ children }: { children: React.ReactNode }) {
       )}
       <AdminSidebar mobileOpen={open} onNavigate={() => setOpen(false)} />
       <div className="flex min-w-0 flex-1 flex-col">
+        {process.env.NEXT_PUBLIC_DEMO_MODE === "true" ? (
+          <div className="flex h-9 shrink-0 items-center gap-3 px-3 text-[12px]">
+            <a href="/">← LORE</a>
+            <a href="/demo/solo/playground" className="text-[var(--ag-text-muted)]">Solo</a>
+            <span className="rounded-full bg-[var(--ag-bg-control)] px-2 py-0.5">Team</span>
+            <a href="/demo/enterprise" className="text-[var(--ag-text-muted)]">Enterprise</a>
+            <span className="text-[var(--ag-text-muted)]">Interactive demo · in-browser sandbox</span>
+            <button type="button" className="ml-auto" onClick={() => { resetTeamDemo(); window.location.reload() }}>Reset demo</button>
+          </div>
+        ) : null}
         <header
           className="flex h-11 shrink-0 items-center gap-2 border-b px-3 md:hidden"
           style={{ borderColor: "var(--ag-border-subtle)" }}
