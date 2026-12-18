@@ -17,6 +17,7 @@
 </p>
 
 <p align="center">
+  <a href="https://lore.unleft.space/demo/solo/playground"><strong>Live Solo demo</strong></a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#what-the-agent-receives">Agent surface</a> ·
   <a href="#documentation">Docs</a> ·
