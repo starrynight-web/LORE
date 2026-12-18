@@ -1,6 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 export function middleware(request: NextRequest) {
+  if (process.env.NEXT_PUBLIC_DEMO_MODE === "true") {
+    return NextResponse.next();
+  }
   const key = request.nextUrl.searchParams.get("key");
   if (key) {
     const path = request.nextUrl.pathname || "/";

@@ -26,6 +26,19 @@ export function clearApiCache(prefix?: string) {
 }
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  if (process.env.NEXT_PUBLIC_DEMO_MODE === "true") {
+    const { demoApi } = await import("@/lib/demo/router")
+    try {
+      return await demoApi<T>(path, init)
+    } catch (exc) {
+      const row = exc as Error & { demoStatus?: number; demoBody?: Record<string, unknown> }
+      if (typeof row.demoStatus === "number") {
+        throw new ApiError(row.message, row.demoStatus, row.demoBody || {})
+      }
+      throw exc
+    }
+  }
+
   const method = (init?.method ?? "GET").toUpperCase()
   const useCache = method === "GET" && init?.cache !== "no-store"
 

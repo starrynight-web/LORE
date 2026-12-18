@@ -36,6 +36,26 @@ export function TelemetryExport({ className }: { className?: string }) {
   const download = async (period: Period, format: Format) => {
     setBusy(true)
     try {
+      if (process.env.NEXT_PUBLIC_DEMO_MODE === "true") {
+        const { loadDemoState } = await import("@/lib/demo/store")
+        const rows = loadDemoState().decisions
+        const name = `lore-telemetry-${period}.${format}`
+        const text =
+          format === "json"
+            ? JSON.stringify(rows, null, 2)
+            : ["id,time,persona,tokens_used,token_budget,client", ...rows.map((row) => [row.id, row.time, row.persona, row.tokens_used, row.token_budget, row.client].join(","))].join("\n")
+        const blob = new Blob([text], { type: format === "json" ? "application/json" : "text/csv" })
+        const url = URL.createObjectURL(blob)
+        const link = document.createElement("a")
+        link.href = url
+        link.download = name
+        document.body.appendChild(link)
+        link.click()
+        link.remove()
+        URL.revokeObjectURL(url)
+        toast.success(`Exported ${name}`)
+        return
+      }
       const response = await fetch(`/api/stats/export?period=${period}&format=${format}`)
       if (!response.ok) {
         let message = "Could not export telemetry."

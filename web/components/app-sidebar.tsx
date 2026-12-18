@@ -12,6 +12,7 @@ import {
   LayersIcon,
   LibraryIcon,
   MoonIcon,
+  PlayIcon,
   PlusIcon,
   ScrollTextIcon,
   SearchIcon,
@@ -258,7 +259,10 @@ function SidebarBody({
 
       <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col">
         <div className="flex flex-col gap-0.5">
-          {primary.map((item) => (
+          {(process.env.NEXT_PUBLIC_DEMO_MODE === "true"
+            ? [{ href: "/playground", title: "Playground", icon: PlayIcon }, ...primary]
+            : primary
+          ).map((item) => (
             <NavLink
               key={item.href}
               item={item}

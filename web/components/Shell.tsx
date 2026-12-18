@@ -7,6 +7,7 @@ import { AppSidebar } from "@/components/app-sidebar"
 import { Onboarding } from "@/components/onboarding"
 import { SiteHeader } from "@/components/site-header"
 import { api, type Onboarding as OnboardingState } from "@/lib/api"
+import { resetDemoStore } from "@/lib/demo/store"
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
@@ -28,10 +29,30 @@ export function Shell({ children }: { children: React.ReactNode }) {
     return <>{children}</>
   }
 
-  const showWelcome = setup !== null && setup.completed === false
+  const showWelcome = setup !== null && setup.completed === false && process.env.NEXT_PUBLIC_DEMO_MODE !== "true"
+  const demo = process.env.NEXT_PUBLIC_DEMO_MODE === "true"
 
   return (
     <div className="relative flex h-screen w-full flex-col overflow-hidden bg-[var(--ag-bg-shell)] text-[var(--ag-text-primary)]">
+      {demo ? (
+        <div className="flex h-9 shrink-0 items-center gap-3 border-b border-[var(--ag-border-subtle)] bg-[var(--ag-bg-surface)] px-3 text-[12px]">
+          <a href="/" className="font-medium text-[var(--ag-text-link)]">← LORE</a>
+          <a href="/demo/solo/playground" className="rounded-full bg-[var(--ag-bg-control)] px-2 py-0.5">Solo</a>
+          <a href="/demo/team" className="text-[var(--ag-text-muted)]">Team</a>
+          <a href="/demo/enterprise" className="text-[var(--ag-text-muted)]">Enterprise</a>
+          <span className="text-[var(--ag-text-muted)]">Interactive demo · in-browser sandbox</span>
+          <button
+            type="button"
+            className="ml-auto rounded-md border border-[var(--ag-border-control)] px-2 py-0.5"
+            onClick={() => {
+              resetDemoStore()
+              window.location.reload()
+            }}
+          >
+            Reset demo
+          </button>
+        </div>
+      ) : null}
       <a
         href="#content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-[var(--ag-bg-surface)] focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow-lg"

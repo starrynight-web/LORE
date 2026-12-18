@@ -228,7 +228,11 @@ export default function CodebaseDetailPage() {
                 ref={iframeRef}
                 onLoad={syncGraphTheme}
                 title="Codebase map"
-                src={`/api/codebases/${encodeURIComponent(id)}/graph`}
+                src={
+                  process.env.NEXT_PUBLIC_DEMO_MODE === "true"
+                    ? `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/demo/graph.html`
+                    : `/api/codebases/${encodeURIComponent(id)}/graph`
+                }
                 className="h-[540px] w-full rounded-2xl border border-border bg-background"
               />
             </Card>
