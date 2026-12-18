@@ -576,6 +576,10 @@ class ApiClient {
   }
 
   private async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+    if (process.env.NEXT_PUBLIC_DEMO_MODE === "true") {
+      const { demoEnterpriseRequest } = await import("@/lib/demo/router")
+      return demoEnterpriseRequest<T>(endpoint, options)
+    }
     const url = `${API_BASE}${endpoint}`;
     const headers = new Headers(options.headers || {});
 

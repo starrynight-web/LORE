@@ -238,6 +238,15 @@ export default function Home() {
         color: 'var(--text-primary)',
       }}
     >
+      {process.env.NEXT_PUBLIC_DEMO_MODE === "true" ? (
+        <div className="flex h-9 shrink-0 items-center gap-3 px-3 text-[12px]">
+          <a href="/">← LORE</a>
+          <a href="/demo/solo/playground" className="text-[var(--ag-text-muted)]">Solo</a>
+          <a href="/demo/team" className="text-[var(--ag-text-muted)]">Team</a>
+          <span className="rounded-full bg-[var(--ag-bg-control)] px-2 py-0.5">Enterprise</span>
+          <span className="text-[var(--ag-text-muted)]">Interactive demo · in-browser sandbox</span>
+        </div>
+      ) : null}
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:px-3 focus:py-2 focus:bg-[var(--bg-card)] focus:text-[var(--text-primary)] focus:border focus:border-[var(--border)] focus:rounded-lg focus:shadow-md text-xs font-semibold"
