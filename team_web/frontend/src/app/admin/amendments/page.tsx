@@ -240,14 +240,31 @@ export default function PendingAmendmentsPage() {
                       </span>
                     </div>
 
-                    <div className="p-3.5 rounded-xl bg-[var(--bg-muted)] border border-[var(--border)]">
-                      <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
-                        <FileCode2 className="w-3.5 h-3.5" />
-                        <span>Proposed Contract / Boundary Change</span>
+                    <div className="grid gap-3 md:grid-cols-2">
+                      <div className="rounded-[var(--ag-radius-lg)] border p-3" style={{ borderColor: "var(--ag-border-default)", backgroundColor: "var(--ag-bg-control-subtle)" }}>
+                        <div className="mb-1.5 text-[11px] font-semibold tracking-wide text-[var(--ag-text-muted)] uppercase">
+                          Proposed change
+                        </div>
+                        <pre className="font-mono text-xs whitespace-pre-wrap text-[var(--ag-text-primary)]">
+                          {item.description}
+                        </pre>
+                        <p className="mt-2 text-[11px] text-[var(--ag-text-muted)]">
+                          {item.requested_by_role} · {item.requested_by_allowed_paths.join(", ") || "no extra paths"}
+                        </p>
                       </div>
-                      <pre className="text-xs font-mono whitespace-pre-wrap text-[var(--text-primary)] leading-relaxed">
-                        {item.description}
-                      </pre>
+                      <div className="rounded-[var(--ag-radius-lg)] border p-3" style={{ borderColor: "var(--ag-border-default)", backgroundColor: "var(--ag-bg-surface)" }}>
+                        <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-[var(--ag-text-muted)] uppercase">
+                          <FileCode2 className="h-3.5 w-3.5" />
+                          Existing boundary
+                        </div>
+                        <p className="text-[13px] text-[var(--ag-text-secondary)]">
+                          Current member globs stay in force until this amendment is approved and synced to{" "}
+                          <span className="font-mono text-[12px]">.lore/team/contracts/api_schema.yaml</span>.
+                        </p>
+                        <p className="mt-2 font-mono text-[12px] text-[var(--ag-text-code)]">
+                          {item.requested_by_allowed_paths.join("\n") || "(no paths on file)"}
+                        </p>
+                      </div>
                     </div>
                   </div>
 

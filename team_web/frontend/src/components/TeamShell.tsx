@@ -1,0 +1,50 @@
+"use client";
+
+import React, { useState } from "react";
+import { Menu, X } from "lucide-react";
+import { AdminSidebar } from "@/components/AdminSidebar";
+
+export function TeamShell({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="flex h-screen w-full overflow-hidden bg-[var(--ag-bg-shell)] text-[var(--ag-text-primary)]">
+      <a
+        href="#content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-[var(--ag-bg-surface)] focus:px-3 focus:py-2"
+      >
+        Skip to content
+      </a>
+      {open && (
+        <button
+          type="button"
+          aria-label="Close navigation"
+          className="fixed inset-0 z-30 bg-black/30 md:hidden"
+          onClick={() => setOpen(false)}
+        />
+      )}
+      <AdminSidebar mobileOpen={open} onNavigate={() => setOpen(false)} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header
+          className="flex h-11 shrink-0 items-center gap-2 border-b px-3 md:hidden"
+          style={{ borderColor: "var(--ag-border-subtle)" }}
+        >
+          <button
+            type="button"
+            aria-label={open ? "Close menu" : "Open menu"}
+            onClick={() => setOpen((value) => !value)}
+            className="grid h-8 w-8 place-items-center rounded-md"
+          >
+            {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
+          <span className="text-[13px] font-medium">LORE Team</span>
+        </header>
+        <div className="ag-main-canvas mx-2 mb-2 min-h-0 flex-1 overflow-y-auto md:my-2.5 md:mr-2.5 md:ml-0">
+          <div className="mx-auto w-full max-w-[1116px] px-4 py-5 sm:px-6">
+            <main id="content">{children}</main>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

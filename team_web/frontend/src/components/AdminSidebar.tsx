@@ -10,179 +10,137 @@ import {
   Layers,
   Moon,
   Plug,
+  Settings,
   Sun,
   Users,
   type LucideIcon,
 } from "lucide-react";
 
-type WellTone = "sky" | "lavender" | "sage" | "amber";
-
 interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
-  tone: WellTone;
   badge?: string;
 }
 
-const WELL_STYLES: Record<WellTone, { bg: string; fg: string }> = {
-  sky: { bg: "var(--well-sky-bg)", fg: "var(--well-sky-fg)" },
-  lavender: { bg: "var(--well-lavender-bg)", fg: "var(--well-lavender-fg)" },
-  sage: { bg: "var(--well-sage-bg)", fg: "var(--well-sage-fg)" },
-  amber: { bg: "var(--well-amber-bg)", fg: "var(--well-amber-fg)" },
-};
-
-const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
+const GROUPS: Array<{ title: string; items: NavItem[] }> = [
   {
-    title: "CONTROL PLANE",
+    title: "Control plane",
     items: [
-      { href: "/", label: "Overview", icon: Layers, tone: "sky" },
-      {
-        href: "/admin/projects",
-        label: "Projects",
-        icon: FolderKanban,
-        tone: "lavender",
-      },
-      {
-        href: "/admin/members",
-        label: "Team Members",
-        icon: Users,
-        tone: "sage",
-      },
-      {
-        href: "/admin/connect",
-        label: "Connect IDE",
-        icon: Plug,
-        tone: "sage",
-      },
+      { href: "/", label: "Overview", icon: Layers },
+      { href: "/admin/projects", label: "Projects", icon: FolderKanban },
+      { href: "/admin/members", label: "Team members", icon: Users },
+      { href: "/admin/connect", label: "Connect IDE", icon: Plug },
     ],
   },
   {
-    title: "ORCHESTRATION",
+    title: "Orchestration",
     items: [
-      {
-        href: "/admin/tasks",
-        label: "Task Assignments",
-        icon: CheckSquare,
-        tone: "sky",
-      },
+      { href: "/admin/tasks", label: "Task assignments", icon: CheckSquare },
       {
         href: "/admin/amendments",
-        label: "Pending Amendments",
+        label: "Amendments",
         icon: AlertTriangle,
-        tone: "amber",
-        badge: "Bridge",
+        badge: "Review",
       },
     ],
   },
 ];
 
-export function AdminSidebar() {
+export function AdminSidebar({
+  mobileOpen = false,
+  onNavigate,
+}: {
+  mobileOpen?: boolean;
+  onNavigate?: () => void;
+}) {
   const pathname = usePathname();
   const [dark, setDark] = useState(false);
 
   useEffect(() => {
     setDark(document.documentElement.classList.contains("dark"));
+    const stored = localStorage.getItem("lore_theme");
+    if (stored === "dark") {
+      document.documentElement.classList.add("dark");
+      setDark(true);
+    }
   }, []);
 
   const setTheme = (nextDark: boolean) => {
     setDark(nextDark);
-    if (nextDark) {
-      document.documentElement.classList.add("dark");
-      localStorage.setItem("lore_theme", "dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-      localStorage.setItem("lore_theme", "light");
-    }
+    document.documentElement.classList.toggle("dark", nextDark);
+    localStorage.setItem("lore_theme", nextDark ? "dark" : "light");
   };
 
   return (
     <aside
-      className="w-[268px] min-w-[268px] max-w-[268px] flex flex-col h-screen sticky top-0 select-none border-r z-20 shrink-0 transition-colors duration-200"
-      style={{
-        background: "var(--sidebar-gradient)",
-        borderColor: "var(--hairline)",
-      }}
+      className={[
+        "flex w-[260px] min-w-[260px] max-w-[260px] shrink-0 flex-col select-none",
+        "fixed inset-y-0 left-0 z-40 md:static md:z-20 md:translate-x-0",
+        mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0",
+      ].join(" ")}
+      style={{ backgroundColor: "var(--ag-bg-shell)" }}
+      aria-label="LORE Team navigation"
     >
-      <div className="p-3 pb-2 shrink-0">
+      <div className="px-3 pt-3 pb-2">
         <div
-          className="w-full text-left p-2.5 rounded-xl border flex items-center gap-2.5"
+          className="flex h-9 items-center gap-2 rounded-[var(--ag-radius-md)] border px-2.5"
           style={{
-            backgroundColor: "rgba(255, 255, 255, 0.45)",
-            borderColor: "rgba(255, 255, 255, 0.60)",
+            borderColor: "var(--ag-border-subtle)",
+            backgroundColor: "var(--ag-bg-surface)",
           }}
         >
-          <div
-            className="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 shadow-xs"
-            style={{
-              backgroundColor: "var(--lavender-deep)",
-              color: "#ffffff",
-            }}
+          <span
+            className="grid h-6 w-6 place-items-center rounded-md text-[11px] font-bold text-white"
+            style={{ backgroundColor: "#5f52c4" }}
           >
             L
-          </div>
-          <div className="min-w-0">
-            <div className="text-[13px] font-bold text-[var(--text-primary)] truncate leading-tight">
-              LORE Control Plane
-            </div>
-            <div className="text-[11px] text-[var(--text-secondary)] truncate leading-tight mt-0.5">
-              Phase 2 · Team Orchestrator
-            </div>
-            <span
-              className="inline-block mt-1 text-[9px] font-bold tracking-wider px-1.5 py-0.5 rounded"
-              style={{
-                backgroundColor: "var(--well-lavender-bg)",
-                color: "var(--well-lavender-fg)",
-              }}
-            >
-              ADMIN
-            </span>
-          </div>
+          </span>
+          <span className="min-w-0 truncate text-[13px] font-medium">LORE Team</span>
+          <span
+            className="ml-auto rounded-full px-2 py-0.5 text-[10px] font-medium"
+            style={{
+              backgroundColor: "var(--ag-bg-control)",
+              color: "var(--ag-text-secondary)",
+            }}
+          >
+            Team
+          </span>
         </div>
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-2 space-y-5">
-        {NAV_GROUPS.map((group) => (
+      <nav className="flex-1 space-y-4 overflow-y-auto px-3 py-2">
+        {GROUPS.map((group) => (
           <div key={group.title}>
-            <div className="px-2.5 mb-1.5 text-[10px] font-bold tracking-[0.08em] text-[var(--text-muted)] uppercase">
+            <div className="mb-1 px-2.5 text-[10px] font-semibold tracking-[0.06em] text-[var(--ag-text-muted)] uppercase">
               {group.title}
             </div>
-            <div className="space-y-1">
+            <div className="space-y-0.5">
               {group.items.map((item) => {
                 const Icon = item.icon;
-                const well = WELL_STYLES[item.tone];
-                const isActive =
+                const active =
                   item.href === "/"
                     ? pathname === "/"
                     : pathname.startsWith(item.href);
-
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`flex items-center justify-between px-2.5 py-2 rounded-xl text-[13px] font-medium transition-all ${
-                      isActive
-                        ? "bg-white/75 dark:bg-white/10 text-[var(--text-primary)] shadow-xs"
-                        : "text-[var(--text-secondary)] hover:bg-white/40 dark:hover:bg-white/5 hover:text-[var(--text-primary)]"
-                    }`}
+                    onClick={onNavigate}
+                    aria-current={active ? "page" : undefined}
+                    className={[
+                      "ag-nav-item flex items-center justify-between text-[13px]",
+                      active
+                        ? "ag-nav-item-active text-[var(--ag-text-primary)]"
+                        : "text-[var(--ag-text-secondary)] hover:bg-[var(--ag-bg-control-subtle)]",
+                    ].join(" ")}
                   >
-                    <span className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className="w-6 h-6 rounded-lg flex items-center justify-center shrink-0"
-                        style={{ backgroundColor: well.bg, color: well.fg }}
-                      >
-                        <Icon className="w-3.5 h-3.5" />
-                      </span>
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <Icon className="h-4 w-4 shrink-0 stroke-[1.75]" aria-hidden />
                       <span className="truncate">{item.label}</span>
                     </span>
                     {item.badge && (
-                      <span
-                        className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md"
-                        style={{
-                          backgroundColor: well.bg,
-                          color: well.fg,
-                        }}
-                      >
+                      <span className="text-[10px] font-medium text-[var(--ag-status-warning-fg)]">
                         {item.badge}
                       </span>
                     )}
@@ -194,61 +152,54 @@ export function AdminSidebar() {
         ))}
       </nav>
 
-      <div className="p-3 space-y-2.5 shrink-0">
-        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-black/5 dark:bg-white/5">
-          <button
-            type="button"
-            onClick={() => setTheme(false)}
-            className="flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer"
-            style={{
-              backgroundColor: !dark ? "var(--bg-card)" : "transparent",
-              color: !dark ? "var(--text-primary)" : "var(--text-muted)",
-              boxShadow: !dark ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
-            }}
-          >
-            <Sun className="w-3.5 h-3.5 text-[var(--well-amber-fg)]" />
-            <span>Light</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setTheme(true)}
-            className="flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer"
-            style={{
-              backgroundColor: dark ? "var(--bg-card)" : "transparent",
-              color: dark ? "var(--text-primary)" : "var(--text-muted)",
-              boxShadow: dark ? "0 1px 3px rgba(0,0,0,0.25)" : "none",
-            }}
-          >
-            <Moon className="w-3.5 h-3.5 text-[var(--well-lavender-fg)]" />
-            <span>Dark</span>
-          </button>
-        </div>
-
+      <div
+        className="space-y-2 border-t px-3 py-3"
+        style={{ borderColor: "var(--ag-border-subtle)" }}
+      >
         <div
-          className="p-2.5 rounded-xl border select-none"
+          className="flex items-center justify-between rounded-[var(--ag-radius-lg)] border p-2"
           style={{
-            backgroundColor: "rgba(255, 255, 255, 0.45)",
-            borderColor: "rgba(255, 255, 255, 0.60)",
+            borderColor: "var(--ag-border-subtle)",
+            backgroundColor: "var(--ag-bg-surface)",
           }}
         >
-          <div className="flex items-center gap-2 mb-1">
-            <span className="relative flex h-2 w-2">
-              <span
-                className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
-                style={{ backgroundColor: "var(--sage)" }}
-              />
-              <span
-                className="relative inline-flex rounded-full h-2 w-2"
-                style={{ backgroundColor: "var(--sage-deep)" }}
-              />
-            </span>
-            <span className="text-[11px] font-semibold text-[var(--text-primary)]">
-              State bridge active
-            </span>
+          <span className="px-1 text-[12px] text-[var(--ag-text-secondary)]">Theme</span>
+          <div
+            className="inline-flex rounded-lg border p-0.5"
+            style={{
+              borderColor: "var(--ag-border-subtle)",
+              backgroundColor: "var(--ag-bg-control-subtle)",
+            }}
+          >
+            <button
+              type="button"
+              aria-pressed={!dark}
+              onClick={() => setTheme(false)}
+              className="grid h-6 w-7 place-items-center rounded-md"
+              style={{
+                backgroundColor: !dark ? "var(--ag-bg-surface)" : "transparent",
+                color: "var(--ag-text-primary)",
+              }}
+            >
+              <Sun className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              aria-pressed={dark}
+              onClick={() => setTheme(true)}
+              className="grid h-6 w-7 place-items-center rounded-md"
+              style={{
+                backgroundColor: dark ? "var(--ag-bg-surface)" : "transparent",
+                color: "var(--ag-text-primary)",
+              }}
+            >
+              <Moon className="h-3.5 w-3.5" />
+            </button>
           </div>
-          <p className="text-[10px] text-[var(--text-secondary)] leading-tight pl-4 font-mono">
-            .lore/team/contracts/api_schema.yaml
-          </p>
+        </div>
+        <div className="ag-nav-item flex items-center gap-2 text-[13px] text-[var(--ag-text-secondary)]">
+          <Settings className="h-4 w-4" aria-hidden />
+          <span>Team settings</span>
         </div>
       </div>
     </aside>

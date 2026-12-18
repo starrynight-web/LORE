@@ -1,19 +1,19 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
-import { AdminSidebar } from "@/components/AdminSidebar";
+import { TeamShell } from "@/components/TeamShell";
 
-const plusJakartaSans = Plus_Jakarta_Sans({
+const sans = Plus_Jakarta_Sans({
   variable: "--font-sans",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   display: "swap",
 });
 
-const ibmPlexMono = IBM_Plex_Mono({
+const mono = JetBrains_Mono({
   variable: "--font-mono",
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: ["400", "500"],
   display: "swap",
 });
 
@@ -31,14 +31,11 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${plusJakartaSans.variable} ${ibmPlexMono.variable} h-full antialiased`}
+      className={`${sans.variable} ${mono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
-      <body className="min-h-screen flex transition-colors duration-200">
-        <AdminSidebar />
-        <main className="flex-1 min-w-0 overflow-y-auto p-6 md:p-8">
-          <div className="max-w-6xl mx-auto">{children}</div>
-        </main>
+      <body className="h-full">
+        <TeamShell>{children}</TeamShell>
       </body>
     </html>
   );
