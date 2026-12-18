@@ -13,7 +13,7 @@ export default function IdeMcpPage() {
     <DocShell
       eyebrow="Documentation"
       title="IDE & Agent Setup"
-      description="Lore Solo v1.0.1 is 100% CLI-first (standing rules + SKILL.md). LORE Enterprise runs as a local MCP server over stdio (lore-enterprise-mcp)."
+      description="Lore Solo v1.1.0 is 100% CLI-first (standing rules + SKILL.md). LORE Enterprise runs as a local MCP server over stdio (lore-enterprise-mcp)."
       githubHref="https://github.com/starrynight-web/LORE/blob/main/docs/ide/README.md"
     >
       <div className="doc-meta">
@@ -24,7 +24,7 @@ export default function IdeMcpPage() {
       <h2>Lore Solo (100% CLI-First)</h2>
       <ul>
         <li>
-          Install: <code>uvx --managed-python --python 3.12 --no-build lore-solo==1.0.1 install</code>
+          Install: <code>uvx --managed-python --python 3.12 --no-build lore-solo==1.1.0 install</code>
         </li>
         <li>
           Auto-connect: <code>lore-solo connect</code> (installs always-on standing rules &amp; <code>SKILL.md</code> — no MCP server needed)

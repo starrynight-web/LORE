@@ -24,6 +24,7 @@
 </p>
 
 <p align="center">
+  <a href="https://lore.unleft.space/demo"><strong>Live interactive demo</strong></a> ·
   <a href="#platform-tiers">Tiers</a> ·
   <a href="#1-lore-solo-solo-branch">Solo</a> ·
   <a href="#3-lore-enterprise-enterprise-branch">Enterprise</a> ·
@@ -50,15 +51,15 @@
 
 | Tier | Branch / status | Audience | Architecture & storage | Agent interface | Capabilities |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Lore Solo** | [`solo`](https://github.com/starrynight-web/LORE/tree/solo) · **Built (`v1.0.1`)** | Individual developers & coding agents | Python 3.12 (`uvx`), local `.lore/` Markdown/OKF, OS persona library, Next.js full-screen setup wizard, optional Graphify map | 100% CLI-first (`lore-solo` + `SKILL.md` + standing rules) | Persona-routed skills & conventions, draft-vs-approved governance, SkillSpector scan, decision receipts, auto-connect to IDEs |
-| **Lore Team** | **Event Day showcase** *(in progress)* | Engineering teams & reviewers | Shared `.lore/` conventions + Git commit / PR comment adapter (`git_derived` drafts) + team activity feed | — | Collaborative conflict review, shared conventions, PR-derived rule/decision drafts — showcasing on Event Day |
+| **Lore Solo** | [`solo`](https://github.com/starrynight-web/LORE/tree/solo) · **Built (`v1.1.0`)** | Individual developers & coding agents | Python 3.12 (`uvx`), local `.lore/` Markdown/OKF, OS persona library, Next.js full-screen setup wizard, optional Graphify map | 100% CLI-first (`lore-solo` + `SKILL.md` + standing rules) | Persona-routed skills & conventions, draft-vs-approved governance, SkillSpector scan, decision receipts, auto-connect to IDEs |
+| **Lore Team** | [`team`](https://github.com/starrynight-web/LORE/tree/team) · **Built** | Engineering teams | Django control plane, Next.js admin, MCP boundary enforcer | `lore-solo team` + `team_mcp` | Scoped tasks, `allowed_paths`, contract amendments, browser demo |
 | **LORE Enterprise** | [`enterprise`](https://github.com/starrynight-web/LORE/tree/enterprise) · **Built** | Enterprises & regulated engineering orgs | Django 4.2 + DRF, Next.js 16 + React 19, Qdrant Hybrid RRF + Bounded GraphRAG, PostgreSQL 16, Redis + Celery, MinIO | `lore-enterprise-mcp` (stdio MCP) | 9-layer fail-closed governance, 7-rank authority ladder, `as_of` temporal queries, dual-stream OCR + Bengali font repair, 11 MCP tools, audit lineage & RBAC |
 
 ---
 
 ## 1. Lore Solo (`solo` branch)
 
-**Lore Solo** (`v1.0.1`) fixes skill overload for one developer's coding agent — **100% CLI-first (MCP removed)**. Collect skills, file them under personas, add team conventions, and wire Lore into your editors with `lore-solo connect`. Always-on standing rules and `SKILL.md` tell the agent to call `lore-solo context` over the shell unprompted, returning task-fit skill summaries, active conventions, and a `decision_id` for receipt logging. The product promise is **better-guided work**, not guaranteed token savings.
+**Lore Solo** (`v1.1.0`) fixes skill overload for one developer's coding agent — **100% CLI-first (MCP removed)**. Collect skills, file them under personas, add team conventions, and wire Lore into your editors with `lore-solo connect`. Always-on standing rules and `SKILL.md` tell the agent to call `lore-solo context` over the shell unprompted, returning task-fit skill summaries, active conventions, and a `decision_id` for receipt logging. The product promise is **better-guided work**, not guaranteed token savings.
 
 ### Capabilities
 
@@ -71,8 +72,8 @@
 ### Quick start
 
 ```bash
-uvx --managed-python --python 3.12 --no-build lore-solo==1.0.1 doctor
-uvx --managed-python --python 3.12 --no-build lore-solo==1.0.1 install
+uvx --managed-python --python 3.12 --no-build lore-solo==1.1.0 doctor
+uvx --managed-python --python 3.12 --no-build lore-solo==1.1.0 install
 lore-solo setup
 lore-solo connect
 ```
@@ -81,11 +82,9 @@ Full CLI, Docker, and development instructions: [`solo` branch README](https://g
 
 ---
 
-## 2. Lore Team *(Event Day showcase)*
+## 2. Lore Team (`team` branch)
 
-**Lore Team** bridges individual developer workflows and full enterprise governance: shared team conventions, a Git commit / PR comment adapter (`git_derived` rule and decision drafts), and a team activity feed for collaborative conflict resolution.
-
-> **Congress Day preview** — The Team approach will be showcased live on Event Day at the International AI Builders Congress 2026 by CloudCamp BD.
+**Lore Team** assigns scoped work across people and agents. The control plane stores projects, members, tasks, and contract amendments. `team_mcp` refuses file access outside a member's `allowed_paths`. The browser demo is at [https://lore.unleft.space/demo/team](https://lore.unleft.space/demo/team).
 
 ---
 
@@ -117,7 +116,7 @@ Full API, MCP, testing, and disaster-recovery docs: [`enterprise` branch README]
 
 ## Connecting your IDE
 
-**Lore Solo (`v1.0.1`)** is 100% CLI-first: `lore-solo connect` installs standing rules and `SKILL.md` for **Cursor**, **VS Code**, **Google Antigravity**, **Claude Code**, **OpenAI Codex**, **Devin**, and more — no MCP server configuration required.
+**Lore Solo (`v1.1.0`)** is 100% CLI-first: `lore-solo connect` installs standing rules and `SKILL.md` for **Cursor**, **VS Code**, **Google Antigravity**, **Claude Code**, **OpenAI Codex**, **Devin**, and more — no MCP server configuration required.
 
 **LORE Enterprise** speaks standard MCP over stdio (`lore-enterprise-mcp`) across **Cursor**, **VS Code**, **Google Antigravity**, **Claude Desktop / Claude Code**, **OpenAI Codex**, **Devin**, **JetBrains**, and **Zed**.
 

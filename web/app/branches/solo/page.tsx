@@ -5,7 +5,7 @@ import { DocShell } from "@/components/doc-shell"
 
 export const metadata: Metadata = {
   title: "solo branch — Lore Solo",
-  description: "Lore Solo v1.0.1: 100% CLI-first, local .lore/ OKF store, Graphify map, and full-screen setup wizard for coding agents.",
+  description: "Lore Solo v1.1.0: 100% CLI-first, local .lore/ OKF store, Graphify map, and full-screen setup wizard for coding agents.",
 }
 
 export default function SoloBranchPage() {
@@ -17,13 +17,13 @@ export default function SoloBranchPage() {
       githubHref="https://github.com/starrynight-web/LORE/tree/solo"
     >
       <div className="doc-meta">
-        <span className="icon-box lime">v1.0.1</span>
+        <span className="icon-box lime">v1.1.0</span>
         <span className="icon-box">CLI-first</span>
         <span className="icon-box lime">Built</span>
       </div>
       <h2>What you get</h2>
       <ul>
-        <li>Python 3.12 CLI via <code>uvx</code> / <code>lore-solo==1.0.1</code> (binary wheels, no compiler needed)</li>
+        <li>Python 3.12 CLI via <code>uvx</code> / <code>lore-solo==1.1.0</code> (binary wheels, no compiler needed)</li>
         <li>Project-as-database: plain Markdown &amp; YAML skills, personas, and conventions under <code>.lore/</code></li>
         <li>100% CLI-first agent surface: <code>context</code>, <code>skill</code>, <code>convention</code>, <code>map</code>, <code>decision</code>, <code>govern</code>, and <code>stats</code></li>
         <li><code>lore-solo connect</code> installs standing rules (<code>AGENTS.md</code>, <code>.cursor/rules/lore.mdc</code>, <code>CLAUDE.md</code>, etc.) and <code>SKILL.md</code></li>

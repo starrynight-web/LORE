@@ -71,6 +71,9 @@ export function SiteHeader({ banner }: { banner?: React.ReactNode } = {}) {
           >
             GitHub
           </a>
+          <a href="/demo" className="btn btn-outline nav-desktop-cta">
+            Live Demo
+          </a>
           <HashLink href="/#quickstart" className="btn btn-lavender nav-desktop-cta">
             Get Started →
           </HashLink>
@@ -107,6 +110,9 @@ export function SiteHeader({ banner }: { banner?: React.ReactNode } = {}) {
             onClick={closeMenu}
           >
             GitHub
+          </a>
+          <a href="/demo" className="btn btn-outline" onClick={closeMenu}>
+            Live Demo
           </a>
           <HashLink href="/#quickstart" className="btn btn-lavender" onClick={closeMenu}>
             Get Started →

@@ -13,8 +13,8 @@ import { cn } from "@/lib/utils"
 
 const CODE_SNIPPETS = {
   solo: `# 1. Verify toolchain & install Lore Solo (Python 3.12 binary wheels)
-uvx --managed-python --python 3.12 --no-build lore-solo==1.0.1 doctor
-uvx --managed-python --python 3.12 --no-build lore-solo==1.0.1 install
+uvx --managed-python --python 3.12 --no-build lore-solo==1.1.0 doctor
+uvx --managed-python --python 3.12 --no-build lore-solo==1.1.0 install
 
 # 2. Launch the full-screen setup wizard & auto-connect your IDEs
 lore-solo setup
@@ -41,7 +41,7 @@ const PROOF = {
   solo: {
     title: "CLI-First Persona & Skill Routing",
     desc: "Instead of flooding the context window with MCP schemas or full skill binders, lore-solo context returns task-fit summaries, active conventions, and a decision_id over the shell, then logs a receipt via lore-solo decision log.",
-    chips: ["lore-solo v1.0.1", "CLI-first + SKILL.md", ".lore/ OKF"],
+    chips: ["lore-solo v1.1.0", "CLI-first + SKILL.md", ".lore/ OKF"],
     json: `{
   "ok": true,
   "schema": "lore.agent/1",
@@ -152,14 +152,14 @@ const TIERS = {
     ],
   },
   team: {
-    ctaText: "View Congress Day Charter →",
-    ctaHref: "/congress/charter",
+    ctaText: "Open the Team demo →",
+    ctaHref: "/demo/team",
     cards: [
       {
         badge: "EVENT",
         sage: true,
-        title: "Showcasing on Event Day",
-        desc: "The Team tier is still in progress and will be showcased live at the International AI Builders Congress 2026 by CloudCamp BD.",
+        title: "Control plane is live",
+        desc: "Assign scoped tasks, enforce allowed_paths, and approve contract amendments. The browser demo needs no local install.",
       },
       {
         badge: "GIT",
@@ -308,8 +308,7 @@ export function LandingPage() {
   const banner = !bannerHidden ? (
     <div className="announcement-bar" id="congressBanner">
       <span>
-        <strong>International AI Builders Congress 2026 · CloudCamp BD:</strong> Lore Team tier will be showcased
-        live on Event Day.
+        <strong>International AI Builders Congress 2026 · CloudCamp BD:</strong> Try Solo, Team, and Enterprise in the browser.
       </span>
       <HashLink href="/#tiers" className="announcement-pill">
         See Tier Roadmap →
@@ -342,8 +341,11 @@ export function LandingPage() {
             verdicts, and traceable receipts.
           </p>
           <div className="hero-ctas">
-            <HashLink href="/#quickstart" className="btn btn-lavender">
-              Run Lore Solo →
+            <a href="/demo/solo/playground" className="btn btn-lavender">
+              Live Demo →
+            </a>
+            <HashLink href="/#quickstart" className="btn btn-outline">
+              Run Lore Solo
             </HashLink>
             <HashLink href="/#tiers" className="btn btn-outline">
               Explore Enterprise
@@ -496,8 +498,7 @@ export function LandingPage() {
           <div className="section-head">
             <h2>Built for one developer, scaling to regulated enterprises</h2>
             <p>
-              Solo and Enterprise are live on dedicated branches. Team will be showcased on Event Day at the
-              International AI Builders Congress by CloudCamp BD.
+              Solo, Team, and Enterprise each have a live branch and a browser demo with pre-seeded data.
             </p>
           </div>
 
@@ -505,7 +506,7 @@ export function LandingPage() {
             {(
               [
                 ["solo", "Lore Solo (solo branch)"],
-                ["team", "Lore Team (Event Day Showcase)"],
+                ["team", "Lore Team"],
                 ["enterprise", "LORE Enterprise (enterprise branch)"],
               ] as const
             ).map(([id, label]) => (

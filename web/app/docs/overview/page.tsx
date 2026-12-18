@@ -32,7 +32,7 @@ export default function OverviewPage() {
           <strong>Lore Solo</strong> (<Link href="/branches/solo">solo</Link>) — personal .lore/ skills, conventions &amp; 100% CLI-first agent surface (standing rules + SKILL.md)
         </li>
         <li>
-          <strong>Lore Team</strong> — Event Day showcase for Git/PR-derived drafts and shared conflict workflow
+          <strong>Lore Team</strong> — control plane for scoped tasks, path boundaries, and contract amendments
         </li>
         <li>
           <strong>LORE Enterprise</strong> (<Link href="/branches/enterprise">enterprise</Link>) — 9-layer

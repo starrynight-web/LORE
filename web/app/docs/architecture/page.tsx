@@ -24,7 +24,7 @@ export default function ArchitecturePage() {
       <h2>As built (2026-12-05)</h2>
       <ul>
         <li>
-          <strong>Solo:</strong> Python 3.12 CLI-first (v1.0.1, MCP removed), Next.js full-screen setup wizard, .lore/
+          <strong>Solo:</strong> Python 3.12 CLI-first (v1.1.0, MCP removed), Next.js full-screen setup wizard, .lore/
           Markdown OKF, optional Graphify map
         </li>
         <li>
