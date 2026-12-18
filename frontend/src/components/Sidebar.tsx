@@ -1,54 +1,31 @@
 'use client';
 
-import React from 'react';
-import { 
-  FileText, 
-  Cpu, 
-  Search, 
-  AlertTriangle, 
-  ShieldCheck, 
-  Layers, 
-  Scan, 
-  Building2, 
-  Zap, 
-  Server, 
-  Shield, 
-  Mail, 
-  Network, 
-  Globe, 
-  ChevronRight, 
-  Copy, 
-  Sun, 
-  Moon, 
+import React, { useEffect, useRef } from 'react';
+import {
+  Search,
+  ChevronDown,
+  Settings,
+  Upload,
+  Moon,
+  Sun,
+  LogOut,
+  LogIn,
   Cloud,
-  LucideIcon 
+  LucideIcon,
 } from 'lucide-react';
-import { motion } from 'motion/react';
-import { Organization, Workspace } from '@/lib/api';
+import { motion, AnimatePresence } from 'motion/react';
+import { Organization, Workspace, User as UserType } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
-
-type WellTone = 'sky' | 'lavender' | 'sage' | 'peach' | 'amber' | 'muted';
-
-interface NavItemDef {
-  id: string;
-  label: string;
-  icon: LucideIcon;
-  tone: WellTone;
-  badge?: string | number;
-  isWarning?: boolean;
-}
-
-interface NavGroupDef {
-  title: string;
-  items: NavItemDef[];
-}
+import { SidebarWorkspaceSwitcher } from '@/components/SidebarWorkspaceSwitcher';
+import { DESTINATIONS, SETTINGS_TABS, destinationForTab, type NavDestination } from '@/lib/navigation';
 
 interface SidebarProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
   reviewCount?: number;
   activeJobsCount?: number;
+  connectorCount?: number;
   isOpen?: boolean;
   onClose?: () => void;
   currentOrg?: Organization | null;
@@ -56,18 +33,19 @@ interface SidebarProps {
   workspaces?: Workspace[];
   onSelectWorkspace?: (ws: Workspace) => void;
   onOpenCommandPalette?: () => void;
-  onOpenWorkspaceSwitcher?: () => void;
+  isWorkspaceMenuOpen?: boolean;
+  onWorkspaceMenuOpenChange?: (open: boolean) => void;
+  onWorkspaceCreated?: (ws: Workspace) => void;
+  onOpenUpload?: () => void;
+  currentUser?: UserType | null;
+  isGuestMode?: boolean;
+  onLogout?: () => void;
+  onOpenAuthModal?: () => void;
+  /** When true, drawer starts under the mobile SiteHeader (solo pattern). */
+  mobileInsetTop?: boolean;
 }
 
-const WELL_STYLES: Record<WellTone, { bg: string; fg: string }> = {
-  sky: { bg: 'var(--well-sky-bg)', fg: 'var(--well-sky-fg)' },
-  lavender: { bg: 'var(--well-lavender-bg)', fg: 'var(--well-lavender-fg)' },
-  sage: { bg: 'var(--well-sage-bg)', fg: 'var(--well-sage-fg)' },
-  peach: { bg: 'var(--well-peach-bg)', fg: 'var(--well-peach-fg)' },
-  amber: { bg: 'var(--well-amber-bg)', fg: 'var(--well-amber-fg)' },
-  muted: { bg: 'var(--well-muted-bg)', fg: 'var(--well-muted-fg)' },
-};
-
+/** Antigravity Sidebar Nav Item — 36px / 8px radius / hairline active control fill */
 export const Sidebar: React.FC<SidebarProps> = ({
   activeTab,
   setActiveTab,
@@ -79,320 +57,394 @@ export const Sidebar: React.FC<SidebarProps> = ({
   currentWorkspace,
   workspaces = [],
   onSelectWorkspace,
+  isWorkspaceMenuOpen = false,
+  onWorkspaceMenuOpenChange,
+  onWorkspaceCreated,
+  onOpenUpload,
   onOpenCommandPalette,
-  onOpenWorkspaceSwitcher
+  mobileInsetTop = true,
+  currentUser = null,
+  isGuestMode = false,
+  onLogout,
+  onOpenAuthModal,
 }) => {
-  const { t } = useI18n();
+  const { t, language, setLanguage } = useI18n();
   const { theme, setTheme } = useTheme();
+  const isDark = theme === 'dark';
 
-  const navGroups: NavGroupDef[] = [
-    {
-      title: 'WORKSPACE',
-      items: [
-        { id: 'overview', label: t('nav.workspace_overview') || 'Overview', icon: Layers, tone: 'sky' },
-        { id: 'rag', label: t('nav.governed_rag') || 'Governed Search & RAG', icon: Search, tone: 'sky' },
-      ]
-    },
-    {
-      title: 'KNOWLEDGE',
-      items: [
-        { id: 'knowledge_grid', label: 'Knowledge Grid & RAPTOR v2.0', icon: Network, tone: 'lavender', badge: 'v2.0' },
-        { id: 'documents', label: t('nav.all_documents') || 'All Documents', icon: FileText, tone: 'lavender' },
-        { id: 'ocr', label: t('nav.live_ocr') || 'Live OCR Studio (Live)', icon: Scan, tone: 'sage', badge: 'Live' },
-      ]
-    },
-    {
-      title: 'SOURCES',
-      items: [
-        { id: 'connectors', label: 'Enterprise Connectors (5)', icon: Globe, tone: 'peach', badge: '5' },
-        { id: 'email_connect', label: 'Email Connectors (Gmail)', icon: Mail, tone: 'peach', badge: 'Gmail' },
-        { id: 'activity', label: t('nav.ingestion_activity') || 'Ingestion Activity', icon: Cpu, tone: 'muted', badge: activeJobsCount > 0 ? activeJobsCount : undefined },
-      ]
-    },
-    {
-      title: 'GOVERNANCE',
-      items: [
-        { id: 'governance_layers', label: '9 Governance Layers 9/9', icon: Shield, tone: 'lavender', badge: '9/9' },
-        { id: 'review', label: t('nav.review_queue') || 'Review Queue', icon: AlertTriangle, tone: 'amber', badge: reviewCount > 0 ? reviewCount : undefined, isWarning: true },
-        { id: 'audit', label: t('nav.audit_ledger') || 'Audit Ledger', icon: ShieldCheck, tone: 'muted' },
-      ]
-    },
-    {
-      title: 'PLATFORM',
-      items: [
-        { id: 'connect_lore', label: 'Connect LORE', icon: Cloud, tone: 'sky', badge: 'Cloud' },
-        { id: 'api_connect', label: 'AI Connect (Groq)', icon: Zap, tone: 'sky', badge: 'Groq' },
-        { id: 'mcp_server', label: 'MCP Server Hub', icon: Server, tone: 'lavender', badge: 'Active' },
-        { id: 'settings', label: t('nav.settings') || 'Organization Settings', icon: Building2, tone: 'muted' },
-      ]
+  const lastViewRef = useRef<Record<string, string>>({});
+  const activeDestination = destinationForTab(activeTab);
+  useEffect(() => {
+    if (activeDestination) lastViewRef.current[activeDestination.id] = activeTab;
+  }, [activeDestination, activeTab]);
+
+  const destinationBadge = (id: NavDestination['id']) => {
+    if (id === 'governance' && reviewCount > 0) return { value: reviewCount, warning: true };
+    if (id === 'sources' && activeJobsCount > 0) return { value: activeJobsCount, warning: false };
+    return undefined;
+  };
+
+  const orgName = currentOrg?.name || currentWorkspace?.organization_name || 'Northstar Org';
+
+  const selectLeaf = (tabId: string) => {
+    setActiveTab(tabId);
+    if (typeof window !== 'undefined' && window.innerWidth < 768 && onClose) {
+      onClose();
     }
-  ];
-
-  const orgName = currentOrg?.name || currentWorkspace?.organization_name || 'Northstar Enterprise';
-  const wsName = currentWorkspace?.name || 'Default Workspace';
-  const roleName = currentWorkspace?.role || currentOrg?.role || 'admin';
+  };
 
   return (
-    <aside 
-      className="w-[268px] min-w-[268px] max-w-[268px] flex flex-col h-screen sticky top-0 select-none border-r z-20 shrink-0 transition-colors duration-200"
-      style={{
-        background: 'var(--sidebar-gradient)',
-        borderColor: 'var(--hairline)',
-      }}
-    >
-      {/* 1 · TENANT CARD */}
-      <div className="p-3 pb-2 shrink-0">
+    <>
+      {isOpen && (
         <button
-          onClick={onOpenWorkspaceSwitcher}
-          className="w-full text-left p-2.5 rounded-xl border flex items-center justify-between cursor-pointer transition-all hover:bg-white/40 dark:hover:bg-white/10 active:scale-[0.98]"
-          style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.45)',
-            borderColor: 'rgba(255, 255, 255, 0.60)',
-          }}
-          title="Click to switch workspace"
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            {/* Org Glyph */}
-            <div 
-              className="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 shadow-xs"
-              style={{
-                backgroundColor: 'var(--lavender-deep)',
-                color: '#ffffff',
-              }}
+          type="button"
+          aria-label="Close navigation"
+          className="fixed inset-x-0 top-11 bottom-0 z-40 bg-black/20 backdrop-blur-[1px] md:hidden"
+          onClick={onClose}
+        />
+      )}
+
+      <aside
+        className={[
+          'w-[260px] min-w-[260px] max-w-[260px] flex flex-col select-none shrink-0 transition-transform duration-200 ease-out',
+          // Mobile drawer under SiteHeader; desktop always sticky (solo pattern)
+          'fixed left-0 z-50 md:static md:sticky md:top-0 md:bottom-auto md:z-20 md:h-auto md:self-stretch md:translate-x-0 md:pointer-events-auto',
+          mobileInsetTop ? 'top-11 bottom-0' : 'inset-y-0',
+          isOpen
+            ? 'translate-x-0 pointer-events-auto'
+            : '-translate-x-full pointer-events-none md:translate-x-0 md:pointer-events-auto',
+        ].join(' ')}
+        style={{
+          backgroundColor: 'var(--ag-bg-shell)',
+        }}
+        aria-label="LORE Enterprise navigation"
+      >
+        <div className="flex flex-col gap-2 h-full overflow-clip pt-3 pb-3 px-3">
+          {/* Brand row — org switcher + search (solo pattern) */}
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => onWorkspaceMenuOpenChange?.(!isWorkspaceMenuOpen)}
+              aria-expanded={isWorkspaceMenuOpen}
+              aria-label="Switch workspace"
+              className="min-w-0 flex-1 h-10 px-1.5 rounded-lg flex items-center gap-2 cursor-pointer transition-colors hover:bg-[var(--ag-bg-control-subtle)]"
+              title="Switch workspace"
             >
-              {orgName.charAt(0).toUpperCase()}
-            </div>
-            <div className="min-w-0 pr-1">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[13px] font-bold text-[var(--text-primary)] truncate leading-tight">
-                  {orgName}
-                </span>
+              <div
+                className="relative rounded-[6px] size-[24px] shrink-0 overflow-hidden flex items-center justify-center text-[10px] font-bold"
+                style={{
+                  background: 'linear-gradient(135deg, #7c6fd6 0%, #5f52c4 100%)',
+                  color: '#fff',
+                }}
+                aria-hidden="true"
+              >
+                L
               </div>
-              <div className="text-[12px] text-[var(--text-secondary)] truncate leading-tight mt-0.5">
-                {wsName}
-              </div>
-              <div className="flex items-center gap-1 mt-1">
-                <span className="text-[9px] font-semibold uppercase px-1 py-0.2 rounded bg-black/5 dark:bg-white/10 text-[var(--text-primary)]">
-                  {roleName}
+              <span className="min-w-0 flex-1 flex flex-col text-left leading-tight">
+                <span className="text-[13px] font-semibold text-[var(--ag-text-primary)] truncate">
+                  {currentWorkspace?.name || orgName}
                 </span>
-                <span 
-                  className="text-[9px] font-bold tracking-wider px-1 py-0.2 rounded"
-                  style={{
-                    backgroundColor: 'var(--well-lavender-bg)',
-                    color: 'var(--well-lavender-fg)',
-                  }}
-                >
-                  ENTERPRISE
-                </span>
-              </div>
-              {currentWorkspace?.id && (
-                <div 
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    navigator.clipboard.writeText(currentWorkspace.id);
-                  }}
-                  className="flex items-center gap-1 mt-1 text-[10px] font-mono text-[var(--text-muted)] hover:text-[var(--lavender-deep)] transition-colors cursor-pointer group"
-                  title={`Workspace UUID: ${currentWorkspace.id} (Click to copy)`}
-                >
-                  <span className="truncate">UUID: {currentWorkspace.id.slice(0, 8)}...</span>
-                  <Copy className="w-2.5 h-2.5 opacity-60 group-hover:opacity-100 shrink-0" />
-                </div>
-              )}
-            </div>
+                {currentWorkspace && (
+                  <span className="text-[11px] text-[var(--ag-text-muted)] truncate">{orgName}</span>
+                )}
+              </span>
+              <ChevronDown
+                className={[
+                  'w-3.5 h-3.5 text-[var(--ag-text-muted)] shrink-0 transition-transform',
+                  isWorkspaceMenuOpen ? 'rotate-180' : '',
+                ].join(' ')}
+                aria-hidden="true"
+              />
+            </button>
+            {onOpenCommandPalette && (
+              <button
+                type="button"
+                onClick={onOpenCommandPalette}
+                className="grid size-7 shrink-0 place-items-center rounded-md text-[var(--ag-text-muted)] transition-colors hover:bg-[var(--ag-bg-control-subtle)] hover:text-[var(--ag-text-primary)] cursor-pointer"
+                title="Search (⌘K)"
+                aria-label="Search and commands"
+              >
+                <Search className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
           </div>
-          <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
-        </button>
-      </div>
 
-      {/* 2 · SEARCH 28px (Opens ⌘K palette) */}
-      <div className="px-3 pb-3 shrink-0">
-        <button
-          onClick={onOpenCommandPalette}
-          className="w-full h-8 px-2.5 rounded-lg border flex items-center justify-between text-xs text-[var(--text-secondary)] cursor-pointer transition-colors hover:bg-white/70 dark:hover:bg-white/20"
-          style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.55)',
-            borderColor: 'rgba(255, 255, 255, 0.70)',
-          }}
-        >
-          <div className="flex items-center gap-2">
-            <Search className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-            <span className="text-[12px]">Search & Commands...</span>
-          </div>
-          <kbd className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-white/60 dark:bg-white/20 border border-black/5 dark:border-white/10 text-[var(--text-muted)]">
-            ⌘K
-          </kbd>
-        </button>
-      </div>
+          <AnimatePresence initial={false}>
+            {isWorkspaceMenuOpen && onSelectWorkspace && (
+              <motion.div
+                key="workspace-menu"
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.16, ease: 'easeOut' }}
+                className="overflow-hidden shrink-0"
+              >
+                <SidebarWorkspaceSwitcher
+                  workspaces={workspaces}
+                  currentWorkspace={currentWorkspace ?? null}
+                  currentOrg={currentOrg ?? null}
+                  onSelectWorkspace={onSelectWorkspace}
+                  onWorkspaceCreated={onWorkspaceCreated}
+                  onClose={() => onWorkspaceMenuOpenChange?.(false)}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-      {/* 3 · FIVE NAVIGATION GROUPS */}
-      <nav className="flex-1 px-3 overflow-y-auto space-y-4 py-1" aria-label="Main Navigation">
-        {navGroups.map((group) => (
-          <div key={group.title} className="space-y-0.5">
-            {/* Overline Label */}
-            <div className="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-[var(--text-muted)] select-none">
-              {group.title}
-            </div>
+          {/* Upload Document CTA — control surface, not lavender tint */}
+          <button
+            type="button"
+            onClick={onOpenUpload}
+            className="ag-control-btn w-full h-[38px] px-3.5 flex items-center justify-center gap-2 text-[13px] font-medium cursor-pointer transition-opacity hover:opacity-90 active:scale-[0.99]"
+            style={{ color: 'var(--ag-text-primary)' }}
+          >
+            <Upload className="w-4 h-4" aria-hidden="true" />
+            Upload Document
+          </button>
 
-            {group.items.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              const wellStyle = WELL_STYLES[item.tone] || WELL_STYLES.muted;
+          <nav className="flex-1 overflow-y-auto flex flex-col gap-px py-1" aria-label="Main Navigation">
+            {DESTINATIONS.map((dest) => {
+              const Icon = dest.icon;
+              const isActive = activeDestination?.id === dest.id;
+              const badge = destinationBadge(dest.id);
 
               return (
                 <button
-                  key={item.id}
-                  onClick={() => {
-                    setActiveTab(item.id);
-                    if (typeof window !== 'undefined' && window.innerWidth < 768 && onClose) {
-                      onClose();
-                    }
-                  }}
+                  key={dest.id}
+                  type="button"
+                  onClick={() => selectLeaf(lastViewRef.current[dest.id] ?? dest.views[0].tab)}
                   aria-current={isActive ? 'page' : undefined}
-                  className="w-full h-10 min-h-[40px] relative flex items-center justify-between px-2.5 rounded-xl text-left cursor-pointer transition-colors select-none"
-                  style={{
-                    color: isActive ? '#ffffff' : 'var(--text-secondary)',
-                  }}
+                  className={[
+                    'ag-nav-item w-full relative flex items-center justify-between text-left cursor-pointer transition-colors select-none',
+                    isActive ? 'ag-nav-item-active' : 'hover:bg-[var(--ag-bg-control-subtle)] border border-transparent',
+                  ].join(' ')}
+                  style={{ color: 'var(--ag-text-primary)' }}
                 >
-                  {/* Active sliding pill */}
-                  {isActive && (
-                    <motion.div
-                      layoutId="sidebar-active-pill"
-                      className="absolute inset-0 rounded-xl pointer-events-none"
-                      style={{
-                        backgroundColor: 'var(--lavender-active)',
-                      }}
-                      transition={{ duration: 0.14, ease: 'easeOut' }}
-                    />
-                  )}
-
-                  {/* Row content */}
-                  <div className="relative z-10 flex items-center gap-2.5 min-w-0 pr-1">
-                    {/* Icon Well: 28px rounded square */}
-                    <div 
-                      className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors"
+                  <span className="relative z-10 flex items-center gap-2.5 min-w-0 pr-1">
+                    <Icon
+                      className="w-4 h-4 shrink-0 stroke-[1.75]"
+                      style={{ color: isActive ? 'var(--ag-text-primary)' : 'var(--ag-text-secondary)' }}
                       aria-hidden="true"
-                      style={{
-                        backgroundColor: isActive ? 'rgba(255, 255, 255, 0.20)' : wellStyle.bg,
-                        color: isActive ? '#ffffff' : wellStyle.fg,
-                      }}
-                    >
-                      <Icon className="w-3.5 h-3.5 stroke-[2]" />
-                    </div>
-                    {/* Label */}
-                    <span 
-                      className="text-[12.5px] truncate"
-                      style={{ 
-                        fontWeight: isActive ? 600 : 500,
-                        color: isActive ? '#ffffff' : undefined
-                      }}
-                    >
-                      {item.label}
+                    />
+                    <span className="text-[13px] truncate" style={{ fontWeight: isActive ? 500 : 400 }}>
+                      {t(dest.labelKey, dest.fallback)}
                     </span>
-                  </div>
-
-                  {/* Mono Badge */}
-                  {item.badge !== undefined && (
-                    <span 
+                  </span>
+                  {badge && (
+                    <span
                       className="relative z-10 text-[10px] font-mono font-medium px-1.5 py-0.5 rounded-md shrink-0 tabular-nums"
                       style={{
-                        backgroundColor: isActive 
-                          ? 'rgba(255, 255, 255, 0.20)' 
-                          : item.isWarning 
-                            ? 'var(--well-amber-bg)'
-                            : item.badge === 'Live'
-                              ? 'var(--well-sage-bg)'
-                              : (item.badge === 'Active' || item.badge === '9/9' || item.badge === 'v2.0')
-                                ? 'var(--well-lavender-bg)'
-                                : 'rgba(0, 0, 0, 0.06)',
-                        color: isActive 
-                          ? '#ffffff' 
-                          : item.isWarning 
-                            ? 'var(--well-amber-fg)'
-                            : item.badge === 'Live'
-                              ? 'var(--well-sage-fg)'
-                              : (item.badge === 'Active' || item.badge === '9/9' || item.badge === 'v2.0')
-                                ? 'var(--well-lavender-fg)'
-                                : 'var(--text-secondary)',
+                        backgroundColor: badge.warning ? 'var(--well-amber-bg)' : 'var(--ag-bg-control-subtle)',
+                        color: badge.warning ? 'var(--well-amber-fg)' : 'var(--ag-text-secondary)',
                       }}
                     >
-                      {item.badge}
+                      {badge.value}
                     </span>
                   )}
                 </button>
               );
             })}
-          </div>
-        ))}
-      </nav>
+            {activeTab === 'rag' && (
+              <div
+                id="ask-history-slot"
+                className="mt-3 border-t pt-2"
+                style={{ borderColor: 'var(--ag-border-subtle)' }}
+              />
+            )}
+          </nav>
 
-      {/* 4 · FOOTER: Segmented Theme Toggle + Operational Status */}
-      <div className="p-3 shrink-0 space-y-2">
-        {/* Segmented Moon/Sun Theme Toggle */}
-        <div 
-          className="flex items-center justify-between p-1 rounded-lg border"
-          style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.35)',
-            borderColor: 'rgba(255, 255, 255, 0.50)',
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => setTheme('light')}
-            aria-pressed={theme === 'light'}
-            className="flex-1 flex items-center justify-center gap-1.5 py-1 px-2 rounded-md text-xs font-medium transition-all cursor-pointer"
+          {/* Appearance — theme + language */}
+          <div
+            className="shrink-0 rounded-xl border p-2.5 space-y-2"
             style={{
-              backgroundColor: theme === 'light' ? 'var(--bg-card)' : 'transparent',
-              color: theme === 'light' ? 'var(--text-primary)' : 'var(--text-muted)',
-              boxShadow: theme === 'light' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+              borderColor: 'var(--ag-border-subtle)',
+              backgroundColor: 'var(--ag-bg-surface)',
             }}
           >
-            <Sun className="w-3.5 h-3.5 text-[var(--well-amber-fg)]" />
-            <span>Light</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setTheme('dark')}
-            aria-pressed={theme === 'dark'}
-            className="flex-1 flex items-center justify-center gap-1.5 py-1 px-2 rounded-md text-xs font-medium transition-all cursor-pointer"
-            style={{
-              backgroundColor: theme === 'dark' ? 'var(--bg-card)' : 'transparent',
-              color: theme === 'dark' ? 'var(--text-primary)' : 'var(--text-muted)',
-              boxShadow: theme === 'dark' ? '0 1px 3px rgba(0,0,0,0.25)' : 'none',
-            }}
-          >
-            <Moon className="w-3.5 h-3.5 text-[var(--well-lavender-fg)]" />
-            <span>Dark</span>
-          </button>
-        </div>
-
-        {/* Operational Status Card */}
-        <div 
-          className="p-2.5 rounded-xl border transition-colors select-none"
-          style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.45)',
-            borderColor: 'rgba(255, 255, 255, 0.60)',
-          }}
-        >
-          <div className="flex items-center gap-2 mb-1">
-            <span className="relative flex h-2 w-2">
-              <span 
-                className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
-                style={{ backgroundColor: 'var(--sage)' }}
+            <div className="text-[10px] font-semibold tracking-[0.04em] uppercase text-[var(--ag-text-muted)] px-0.5">
+              Appearance
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] text-[var(--ag-text-secondary)] px-0.5">Theme</span>
+              <SegmentedControl
+                label="Color theme"
+                options={[
+                  { id: 'light', label: 'Light theme', icon: Sun },
+                  { id: 'dark', label: 'Dark theme', icon: Moon },
+                ]}
+                value={isDark ? 'dark' : 'light'}
+                onChange={(v) => setTheme(v as 'light' | 'dark')}
               />
-              <span 
-                className="relative inline-flex rounded-full h-2 w-2"
-                style={{ backgroundColor: 'var(--sage-deep)' }}
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] text-[var(--ag-text-secondary)] px-0.5">Language</span>
+              <SegmentedControl
+                label="Interface language"
+                options={[
+                  { id: 'en', label: 'English', text: 'EN' },
+                  { id: 'bn', label: 'বাংলা (Bengali)', text: 'বাং' },
+                ]}
+                value={language}
+                onChange={(v) => setLanguage(v as 'en' | 'bn')}
               />
-            </span>
-            <span className="text-[11px] font-semibold text-[var(--text-primary)]">
-              All systems operational
-            </span>
+            </div>
           </div>
-          <p className="text-[10px] text-[var(--text-secondary)] leading-tight pl-4">
-            Fail-closed evidence · 9/9 active.
-          </p>
+
+          {/* Footer — Settings + account */}
+          <div
+            className="pt-2.5 shrink-0 border-t space-y-1"
+            style={{ borderColor: 'var(--ag-border-subtle)' }}
+          >
+            <button
+              type="button"
+              onClick={() => selectLeaf('connect_lore')}
+              aria-current={activeTab === 'connect_lore' ? 'page' : undefined}
+              className={[
+                'ag-nav-item w-full flex items-center gap-2.5 cursor-pointer transition-colors min-w-0',
+                activeTab === 'connect_lore'
+                  ? 'ag-nav-item-active'
+                  : 'hover:bg-[var(--ag-bg-control-subtle)] border border-transparent',
+              ].join(' ')}
+              style={{ color: 'var(--ag-text-primary)' }}
+            >
+              <Cloud className="w-4 h-4 shrink-0 stroke-[1.75]" aria-hidden="true" />
+              <span className="text-[13px] font-normal truncate">{t('nav.view.connect_lore', 'Connect LORE')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => selectLeaf('settings')}
+              aria-current={SETTINGS_TABS.includes(activeTab) && activeTab !== 'connect_lore' ? 'page' : undefined}
+              className={[
+                'ag-nav-item w-full flex items-center gap-2.5 cursor-pointer transition-colors min-w-0',
+                SETTINGS_TABS.includes(activeTab) && activeTab !== 'connect_lore'
+                  ? 'ag-nav-item-active'
+                  : 'hover:bg-[var(--ag-bg-control-subtle)] border border-transparent',
+              ].join(' ')}
+              style={{ color: 'var(--ag-text-primary)' }}
+            >
+              <Settings className="w-4 h-4 shrink-0 stroke-[1.75]" aria-hidden="true" />
+              <span className="text-[13px] font-normal truncate">Settings</span>
+            </button>
+            <AccountRow
+              user={currentUser}
+              isGuestMode={isGuestMode}
+              role={currentWorkspace?.role || currentOrg?.role}
+              onLogout={onLogout}
+              onOpenAuthModal={onOpenAuthModal}
+            />
+          </div>
         </div>
-      </div>
-    </aside>
+      </aside>
+    </>
   );
 };
+
+interface SegmentOption {
+  id: string;
+  label: string;
+  icon?: LucideIcon;
+  text?: string;
+}
+
+function SegmentedControl({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: SegmentOption[];
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  return (
+    <div
+      className="inline-flex items-center rounded-lg border p-0.5 shrink-0"
+      style={{
+        borderColor: 'var(--ag-border-subtle)',
+        backgroundColor: 'var(--ag-bg-control-subtle)',
+      }}
+      role="group"
+      aria-label={label}
+    >
+      {options.map((opt) => {
+        const selected = opt.id === value;
+        const Icon = opt.icon;
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={() => onChange(opt.id)}
+            title={opt.label}
+            aria-label={opt.label}
+            aria-pressed={selected}
+            className={[
+              'h-6 min-w-6 px-1.5 grid place-items-center rounded-md text-[11px] font-medium transition-colors cursor-pointer',
+              selected
+                ? 'bg-[var(--ag-bg-surface)] text-[var(--ag-text-primary)] shadow-xs'
+                : 'text-[var(--ag-text-muted)] hover:text-[var(--ag-text-primary)]',
+            ].join(' ')}
+          >
+            {Icon ? <Icon className="w-3.5 h-3.5" aria-hidden="true" /> : opt.text}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function AccountRow({
+  user,
+  isGuestMode,
+  role,
+  onLogout,
+  onOpenAuthModal,
+}: {
+  user: UserType | null;
+  isGuestMode: boolean;
+  role?: string;
+  onLogout?: () => void;
+  onOpenAuthModal?: () => void;
+}) {
+  const fullName = user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : '';
+  const displayName = user ? fullName || user.username : isGuestMode ? 'Guest Admin' : 'Enterprise User';
+  const initials = user
+    ? user.first_name && user.last_name
+      ? `${user.first_name[0]}${user.last_name[0]}`.toUpperCase()
+      : user.username.slice(0, 2).toUpperCase()
+    : isGuestMode
+      ? 'GS'
+      : 'EU';
+  const roleLabel = (role || (isGuestMode ? 'Demo Admin' : 'Member')).replace(/_/g, ' ');
+  const showSignIn = isGuestMode && !user;
+  const action = showSignIn ? onOpenAuthModal : onLogout;
+  const ActionIcon = showSignIn ? LogIn : LogOut;
+  const actionLabel = showSignIn ? 'Sign in' : 'Sign out';
+
+  return (
+    <div className="flex items-center gap-2.5 h-11 px-2 rounded-lg" title={user?.email || displayName}>
+      <div
+        className="size-7 rounded-full grid place-items-center text-[11px] font-bold text-white shrink-0"
+        style={{ backgroundColor: isGuestMode ? 'var(--well-muted-fg)' : 'var(--lavender-deep)' }}
+        aria-hidden="true"
+      >
+        {initials}
+      </div>
+      <div className="min-w-0 flex-1 leading-tight">
+        <div className="text-[12.5px] font-medium text-[var(--ag-text-primary)] truncate">{displayName}</div>
+        <div className="text-[11px] text-[var(--ag-text-muted)] truncate capitalize">{roleLabel}</div>
+      </div>
+      {action && (
+        <button
+          type="button"
+          onClick={action}
+          title={actionLabel}
+          aria-label={actionLabel}
+          className="grid size-7 place-items-center rounded-md text-[var(--ag-text-muted)] hover:text-[var(--ag-text-primary)] hover:bg-[var(--ag-bg-control-subtle)] transition-colors cursor-pointer shrink-0"
+        >
+          <ActionIcon className="w-3.5 h-3.5" aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  );
+}

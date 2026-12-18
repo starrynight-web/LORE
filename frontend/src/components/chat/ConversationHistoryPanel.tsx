@@ -1,26 +1,19 @@
 'use client';
 
 import React, { useState } from 'react';
-import { 
-  MessageSquare, 
-  Plus, 
-  Search, 
-  Trash2, 
-  Edit3, 
-  Check, 
-  X, 
-  Clock, 
-  FileText, 
-  ChevronRight,
-  PanelLeftClose,
-  PanelLeftOpen,
+import {
+  Search,
+  Trash2,
+  Edit3,
+  Check,
+  X,
+  FileText,
   AlertCircle,
-  Download
+  Download,
 } from 'lucide-react';
 import { ConversationSummary } from '@/lib/api';
 
 interface ConversationHistoryPanelProps {
-  workspaceId: string;
   conversations: ConversationSummary[];
   activeConversationId: string | null;
   isLoading: boolean;
@@ -31,27 +24,20 @@ interface ConversationHistoryPanelProps {
   onRenameConversation: (id: string, newTitle: string) => Promise<void>;
   onDeleteConversation: (id: string) => Promise<void>;
   onExportConversation?: (id: string, e: React.MouseEvent) => void;
-  isOpen: boolean;
-  onToggleOpen: () => void;
-  isMobile?: boolean;
 }
 
 export const ConversationHistoryPanel: React.FC<ConversationHistoryPanelProps> = ({
-  workspaceId,
   conversations,
   activeConversationId,
   isLoading,
   searchQuery,
   onSearchChange,
   onSelectConversation,
-  onNewConversation,
   onRenameConversation,
   onDeleteConversation,
   onExportConversation,
-  isOpen,
-  onToggleOpen,
-  isMobile = false
 }) => {
+  const [isSearching, setIsSearching] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -79,12 +65,6 @@ export const ConversationHistoryPanel: React.FC<ConversationHistoryPanelProps> =
     }
   };
 
-  const cancelRename = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setEditingId(null);
-    setEditTitle('');
-  };
-
   const handleDelete = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     if (confirmDeleteId !== id) {
@@ -102,358 +82,196 @@ export const ConversationHistoryPanel: React.FC<ConversationHistoryPanelProps> =
     }
   };
 
-  const formatRelativeTime = (isoString?: string) => {
-    if (!isoString) return '';
-    try {
-      const date = new Date(isoString);
-      const now = new Date();
-      const diffMs = now.getTime() - date.getTime();
-      const diffMins = Math.floor(diffMs / (1000 * 60));
-      const diffHours = Math.floor(diffMins / 60);
-      const diffDays = Math.floor(diffHours / 24);
+  const groups = groupByRecency(conversations);
 
-      if (diffMins < 1) return 'Just now';
-      if (diffMins < 60) return `${diffMins}m ago`;
-      if (diffHours < 24) return `${diffHours}h ago`;
-      if (diffDays === 1) return 'Yesterday';
-      if (diffDays < 7) return `${diffDays}d ago`;
-      return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-    } catch (e) {
-      return '';
-    }
-  };
-
-  // Content of panel
-  const panelContent = (
-    <div 
-      className="flex flex-col h-full rounded-2xl border overflow-hidden shadow-sm transition-all duration-200"
-      style={{
-        backgroundColor: 'var(--bg-surface)',
-        borderColor: 'var(--border-color)',
-      }}
-    >
-      {/* Top Header */}
-      <div 
-        className="p-3.5 border-b flex items-center justify-between gap-2"
-        style={{ borderColor: 'var(--border-color)' }}
-      >
-        <div className="flex items-center gap-2">
-          <MessageSquare className="w-4 h-4 text-[var(--brand-accent)]" />
-          <span className="text-xs font-bold text-[var(--text-primary)] uppercase tracking-wider">
-            Conversations ({conversations.length})
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <button
-            id="lore-new-conversation-btn"
-            onClick={onNewConversation}
-            className="px-2.5 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition active:scale-95 cursor-pointer shadow-xs"
-            style={{
-              backgroundColor: 'var(--brand-accent)',
-              borderColor: 'var(--brand-accent)',
-              color: 'var(--cta-text)',
-            }}
-            title="Start a new governed inquiry conversation"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>New</span>
-          </button>
-
-          <button
-            onClick={onToggleOpen}
-            className="p-1.5 rounded-lg border text-[var(--text-muted)] hover:text-[var(--text-primary)] transition"
-            style={{
-              borderColor: 'var(--border-color)',
-              backgroundColor: 'var(--bg-surface-soft)'
-            }}
-            title="Collapse history"
-          >
-            <PanelLeftClose className="w-4 h-4" />
-          </button>
-        </div>
+  return (
+    <div className="space-y-1">
+      <div className="flex h-7 items-center justify-between gap-2 pl-2.5 pr-1">
+        <span className="text-[11px] font-medium text-[var(--ag-text-muted)]">Recent questions</span>
+        <button
+          type="button"
+          onClick={() => {
+            if (isSearching) onSearchChange('');
+            setIsSearching(!isSearching);
+          }}
+          className="grid h-6 w-6 cursor-pointer place-items-center rounded-md text-[var(--ag-text-muted)] hover:bg-[var(--ag-bg-control-subtle)] hover:text-[var(--ag-text-primary)]"
+          aria-label={isSearching ? 'Close search' : 'Search history'}
+          aria-expanded={isSearching}
+        >
+          {isSearching ? <X className="h-3.5 w-3.5" /> : <Search className="h-3.5 w-3.5" />}
+        </button>
       </div>
 
-      {/* Search Input */}
-      <div className="p-3 border-b" style={{ borderColor: 'var(--border-color)' }}>
-        <div 
-          className="flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs"
-          style={{
-            backgroundColor: 'var(--bg-surface-soft)',
-            borderColor: 'var(--border-color)',
-          }}
-        >
-          <Search className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+      {isSearching && (
+        <label className="mx-1 mb-1 flex h-8 items-center gap-2 rounded-lg px-2.5" style={{ backgroundColor: 'var(--ag-bg-control-subtle)' }}>
+          <span className="sr-only">Search history</span>
           <input
             id="lore-search-conversations-input"
             type="text"
+            autoFocus
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search history or queries..."
-            className="w-full bg-transparent focus:outline-none text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)]"
+            placeholder="Search questions"
+            className="w-full bg-transparent text-[12px] text-[var(--ag-text-primary)] placeholder-[var(--ag-text-muted)] focus:outline-none"
           />
-          {searchQuery && (
-            <button
-              onClick={() => onSearchChange('')}
-              className="text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-            >
-              <X className="w-3 h-3" />
-            </button>
-          )}
-        </div>
-      </div>
+        </label>
+      )}
 
-      {/* Conversation List */}
-      <div className="flex-1 overflow-y-auto p-2 space-y-1.5 scrollbar-thin">
-        {isLoading && conversations.length === 0 ? (
-          <div className="p-6 text-center space-y-2 text-[var(--text-muted)]">
-            <div 
-              className="w-5 h-5 border-2 border-t-transparent rounded-full animate-spin mx-auto"
-              style={{
-                borderColor: 'var(--brand-accent)',
-                borderTopColor: 'transparent',
-              }}
-            />
-            <div className="text-xs">Loading conversations...</div>
-          </div>
-        ) : conversations.length === 0 ? (
-          <div className="p-6 text-center space-y-2 text-[var(--text-muted)]">
-            <MessageSquare className="w-8 h-8 mx-auto opacity-30 text-[var(--brand-accent)]" />
-            <div className="text-xs font-semibold text-[var(--text-secondary)]">
-              {searchQuery ? 'No matching conversations' : 'No previous conversations'}
+      {isLoading && conversations.length === 0 ? (
+        <p className="px-2.5 py-2 text-[12px] text-[var(--ag-text-muted)]">Loading…</p>
+      ) : conversations.length === 0 ? (
+        <p className="px-2.5 py-2 text-[12px] leading-relaxed text-[var(--ag-text-muted)]">
+          {searchQuery ? 'No matching questions.' : 'Questions you ask are saved here with their audit trail.'}
+        </p>
+      ) : (
+        groups.map((group) => (
+          <div key={group.label} className="pt-1">
+            <div className="px-2.5 pb-0.5 pt-1.5 text-[10px] font-medium uppercase tracking-[0.04em] text-[var(--ag-text-muted)]">
+              {group.label}
             </div>
-            <p className="text-[11px] leading-relaxed">
-              {searchQuery ? 'Try a different search term.' : 'Every question you ask is saved with full governance audit trails.'}
-            </p>
-          </div>
-        ) : (
-          conversations.map((conv) => {
-            const isActive = conv.id === activeConversationId;
-            const isEditing = conv.id === editingId;
-            const isConfirming = conv.id === confirmDeleteId;
+            {group.items.map((conv) => {
+              const isActive = conv.id === activeConversationId;
+              const isEditing = conv.id === editingId;
+              const isConfirming = conv.id === confirmDeleteId;
 
-            return (
-              <div
-                key={conv.id}
-                onClick={() => !isEditing && onSelectConversation(conv.id)}
-                className={`group relative p-2.5 rounded-xl border text-xs cursor-pointer transition-all duration-150 flex flex-col gap-1.5 ${
-                  isActive ? 'shadow-xs' : 'hover:border-[var(--brand-accent)]/40'
-                }`}
-                style={{
-                  backgroundColor: isActive ? 'var(--accent-light)' : 'var(--bg-surface-soft)',
-                  borderColor: isActive ? 'var(--brand-accent)' : 'var(--border-color)',
-                }}
-              >
-                {/* Title or Edit Input */}
-                {isEditing ? (
-                  <form 
-                    onSubmit={(e) => handleSaveRename(conv.id, e)}
-                    onClick={(e) => e.stopPropagation()}
-                    className="flex items-center gap-1.5"
-                  >
+              if (isEditing) {
+                return (
+                  <form key={conv.id} onSubmit={(e) => handleSaveRename(conv.id, e)} className="flex items-center gap-1 px-1 py-0.5">
                     <input
                       type="text"
                       autoFocus
                       value={editTitle}
                       onChange={(e) => setEditTitle(e.target.value)}
                       onKeyDown={(e) => {
-                        if (e.key === 'Escape') cancelRename(e as any);
+                        if (e.key === 'Escape') {
+                          setEditingId(null);
+                          setEditTitle('');
+                        }
                       }}
-                      className="w-full px-2 py-1 rounded border text-xs bg-[var(--bg-surface)] text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-accent)]"
-                      style={{ borderColor: 'var(--border-color)' }}
+                      aria-label="Question title"
+                      className="h-8 w-full rounded-md border bg-[var(--ag-bg-surface)] px-2 text-[12px] text-[var(--ag-text-primary)] focus:outline-none"
+                      style={{ borderColor: 'var(--ag-border-default)' }}
                     />
                     <button
                       type="submit"
                       disabled={isSubmittingRename}
-                      className="p-1 rounded bg-[var(--brand-accent)] text-[var(--cta-text)] hover:opacity-90 transition shrink-0"
-                      title="Save title"
+                      className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-[var(--ag-bg-cta-primary)] text-[var(--ag-text-on-cta)]"
+                      aria-label="Save title"
                     >
-                      <Check className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={cancelRename}
-                      className="p-1 rounded border bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition shrink-0"
-                      style={{ borderColor: 'var(--border-color)' }}
-                      title="Cancel"
-                    >
-                      <X className="w-3.5 h-3.5" />
+                      <Check className="h-3.5 w-3.5" />
                     </button>
                   </form>
-                ) : (
-                  <div className="flex items-start justify-between gap-1.5">
-                    <span 
-                      className={`font-semibold line-clamp-2 leading-snug ${
-                        isActive ? 'text-[var(--brand-accent)]' : 'text-[var(--text-primary)]'
-                      }`}
-                      title={conv.title}
-                    >
-                      {conv.title}
-                    </span>
+                );
+              }
 
-                    {/* Action buttons (Export, Rename, Delete) */}
-                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition shrink-0">
+              return (
+                <div key={conv.id}>
+                  <div
+                    className={`group relative flex h-8 items-center rounded-lg transition-colors ${
+                      isActive ? 'bg-[var(--ag-bg-control)]' : 'hover:bg-[var(--ag-bg-control-subtle)]'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onSelectConversation(conv.id)}
+                      aria-current={isActive ? 'page' : undefined}
+                      title={conv.title}
+                      className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1.5 pl-2.5 pr-1 text-left"
+                    >
+                      <span
+                        className={`truncate text-[13px] ${isActive ? 'font-medium text-[var(--ag-text-primary)]' : 'text-[var(--ag-text-secondary)] group-hover:text-[var(--ag-text-primary)]'}`}
+                      >
+                        {conv.title}
+                      </span>
+                      {conv.document_id && <FileText className="h-3 w-3 shrink-0 text-[var(--ag-text-muted)]" aria-label="Scoped to one document" />}
+                    </button>
+                    <div className="hidden shrink-0 items-center pr-1 group-focus-within:flex group-hover:flex">
                       {onExportConversation && (
                         <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onExportConversation(conv.id, e);
-                          }}
-                          className="p-1 rounded hover:bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--brand-accent)] transition"
-                          title="Export full conversation"
+                          type="button"
+                          onClick={(e) => onExportConversation(conv.id, e)}
+                          className="grid h-6 w-6 place-items-center rounded text-[var(--ag-text-muted)] hover:text-[var(--ag-text-primary)]"
+                          aria-label="Export"
+                          title="Export"
                         >
-                          <Download className="w-3 h-3" />
+                          <Download className="h-3 w-3" />
                         </button>
                       )}
-
                       <button
+                        type="button"
                         onClick={(e) => startRename(conv, e)}
-                        className="p-1 rounded hover:bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition"
-                        title="Rename conversation"
+                        className="grid h-6 w-6 place-items-center rounded text-[var(--ag-text-muted)] hover:text-[var(--ag-text-primary)]"
+                        aria-label="Rename"
+                        title="Rename"
                       >
-                        <Edit3 className="w-3 h-3" />
+                        <Edit3 className="h-3 w-3" />
                       </button>
-
                       <button
+                        type="button"
                         onClick={(e) => handleDelete(conv.id, e)}
-                        className={`p-1 rounded transition ${
-                          isConfirming 
-                            ? 'bg-[var(--error-bg)] text-[var(--error)] border border-[var(--error)]' 
-                            : 'hover:bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--error)]'
-                        }`}
-                        title={isConfirming ? 'Click again to confirm delete' : 'Delete conversation'}
+                        className="grid h-6 w-6 place-items-center rounded text-[var(--ag-text-muted)] hover:text-[var(--error)]"
+                        aria-label="Delete"
+                        title="Delete"
                       >
-                        <Trash2 className="w-3 h-3" />
+                        <Trash2 className="h-3 w-3" />
                       </button>
                     </div>
                   </div>
-                )}
 
-                {/* Confirm Delete Warning Banner */}
-                {isConfirming && (
-                  <div 
-                    onClick={(e) => e.stopPropagation()}
-                    className="p-1.5 rounded-lg border flex items-center justify-between text-[11px] animate-in fade-in"
-                    style={{
-                      backgroundColor: 'var(--error-bg)',
-                      borderColor: 'var(--border-color)',
-                      color: 'var(--error)',
-                    }}
-                  >
-                    <span className="flex items-center gap-1 font-semibold">
-                      <AlertCircle className="w-3 h-3" />
-                      Delete conversation?
-                    </span>
-                    <div className="flex items-center gap-1">
-                      <button
-                        onClick={(e) => handleDelete(conv.id, e)}
-                        disabled={isDeleting}
-                        className="px-1.5 py-0.5 rounded font-bold uppercase text-[10px] bg-[var(--error)] text-white hover:opacity-90"
-                      >
-                        Yes
-                      </button>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setConfirmDeleteId(null);
-                        }}
-                        className="px-1.5 py-0.5 rounded text-[10px] border border-[var(--border-color)] bg-[var(--bg-surface)] text-[var(--text-muted)]"
-                      >
-                        No
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* Metadata Row: Time & Message Count */}
-                <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)] font-mono pt-0.5">
-                  <span className="flex items-center gap-1">
-                    <Clock className="w-3 h-3 opacity-60" />
-                    <span>{formatRelativeTime(conv.last_activity_at || conv.updated_at)}</span>
-                  </span>
-
-                  <div className="flex items-center gap-1.5">
-                    {conv.document_id && (
-                      <span 
-                        className="flex items-center gap-0.5 px-1.5 py-0.2 rounded border bg-[var(--bg-surface)]"
-                        style={{ borderColor: 'var(--border-color)' }}
-                        title="Scoped to single document"
-                      >
-                        <FileText className="w-2.5 h-2.5 text-[var(--brand-accent)]" />
-                        <span>PDF</span>
-                      </span>
-                    )}
-
-                    <span 
-                      className="px-1.5 py-0.2 rounded border"
-                      style={{
-                        backgroundColor: 'var(--bg-surface)',
-                        borderColor: 'var(--border-color)',
-                      }}
+                  {isConfirming && (
+                    <div
+                      className="mx-1 my-1 flex items-center justify-between gap-2 rounded-md px-2 py-1 text-[11px]"
+                      style={{ backgroundColor: 'var(--error-bg)', color: 'var(--error)' }}
                     >
-                      {conv.message_count} {conv.message_count === 1 ? 'msg' : 'msgs'}
-                    </span>
-                  </div>
+                      <span className="flex items-center gap-1 font-medium">
+                        <AlertCircle className="h-3 w-3" />
+                        Delete?
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={(e) => handleDelete(conv.id, e)}
+                          disabled={isDeleting}
+                          className="rounded px-1.5 py-0.5 font-medium text-white"
+                          style={{ backgroundColor: 'var(--error)' }}
+                        >
+                          Delete
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="rounded px-1.5 py-0.5 text-[var(--ag-text-secondary)]"
+                        >
+                          Cancel
+                        </button>
+                      </span>
+                    </div>
+                  )}
                 </div>
-              </div>
-            );
-          })
-        )}
-      </div>
+              );
+            })}
+          </div>
+        ))
+      )}
     </div>
   );
-
-  // If mobile drawer
-  if (isMobile) {
-    if (!isOpen) return null;
-    return (
-      <div className="fixed inset-0 z-50 flex">
-        <div 
-          className="fixed inset-0 bg-black/50 backdrop-blur-xs transition-opacity" 
-          onClick={onToggleOpen} 
-        />
-        <div className="relative w-80 max-w-[85vw] h-full z-10 p-3 flex flex-col">
-          {panelContent}
-        </div>
-      </div>
-    );
-  }
-
-  // Desktop view
-  if (!isOpen) {
-    return (
-      <div className="shrink-0 flex items-start">
-        <button
-          id="lore-open-history-sidebar-btn"
-          onClick={onToggleOpen}
-          className="p-2.5 rounded-xl border flex items-center gap-2 text-xs font-bold transition shadow-xs cursor-pointer active:scale-95"
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-color)',
-            color: 'var(--text-primary)',
-          }}
-          title="Open Conversation History"
-        >
-          <PanelLeftOpen className="w-4 h-4 text-[var(--brand-accent)]" />
-          <span className="hidden xl:inline">History</span>
-          <span 
-            className="text-[10px] font-mono px-1.5 py-0.2 rounded-full border"
-            style={{
-              backgroundColor: 'var(--accent-light)',
-              borderColor: 'var(--border-color)',
-              color: 'var(--brand-accent)',
-            }}
-          >
-            {conversations.length}
-          </span>
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <aside className="w-72 xl:w-80 shrink-0 h-[640px] sticky top-4">
-      {panelContent}
-    </aside>
-  );
 };
+
+function groupByRecency(conversations: ConversationSummary[]) {
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  const day = 24 * 60 * 60 * 1000;
+  const buckets: { label: string; items: ConversationSummary[] }[] = [
+    { label: 'Today', items: [] },
+    { label: 'Yesterday', items: [] },
+    { label: 'Previous 7 days', items: [] },
+    { label: 'Older', items: [] },
+  ];
+  for (const conv of conversations) {
+    const ts = new Date(conv.last_activity_at || conv.updated_at || 0).getTime();
+    const bucket =
+      ts >= startOfToday.getTime() ? 0 : ts >= startOfToday.getTime() - day ? 1 : ts >= startOfToday.getTime() - 7 * day ? 2 : 3;
+    buckets[bucket].items.push(conv);
+  }
+  return buckets.filter((b) => b.items.length > 0);
+}

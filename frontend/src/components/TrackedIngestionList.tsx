@@ -44,9 +44,9 @@ export const TrackedIngestionList: React.FC<TrackedIngestionListProps> = ({
 
   return (
     <div className="space-y-2.5">
-      <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)] px-1">
+      <div className="flex items-center justify-between text-xs font-semibold text-[var(--ag-text-secondary)] px-1">
         <span>Tracked Background Ingestion Jobs ({records.length})</span>
-        <span className="text-[10px] font-mono text-[var(--text-muted)]">
+        <span className="text-[10px] font-mono text-[var(--ag-text-muted)]">
           Persisted across modal close
         </span>
       </div>
@@ -80,23 +80,23 @@ export const TrackedIngestionList: React.FC<TrackedIngestionListProps> = ({
               key={rec.jobId || rec.id}
               className="p-3 rounded-xl border space-y-2 text-xs"
               style={{
-                backgroundColor: 'var(--bg-surface)',
+                backgroundColor: 'var(--ag-bg-surface)',
                 borderColor: isStalled
                   ? 'var(--warning)'
                   : isFailed
                   ? 'var(--error)'
                   : isReady
                   ? 'var(--success)'
-                  : 'var(--border-color)',
+                  : 'var(--ag-border-default)',
               }}
             >
               {/* Title & status pill */}
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="font-bold text-[var(--text-primary)] truncate" title={rec.filename}>
+                  <div className="font-bold text-[var(--ag-text-primary)] truncate" title={rec.filename}>
                     {rec.title || rec.filename}
                   </div>
-                  <div className="text-[10px] font-mono text-[var(--text-muted)] flex flex-wrap gap-x-2 gap-y-0.5 mt-0.5">
+                  <div className="text-[10px] font-mono text-[var(--ag-text-muted)] flex flex-wrap gap-x-2 gap-y-0.5 mt-0.5">
                     <span>Doc: {rec.docId.slice(0, 8)}</span>
                     {rec.jobId && <span>Job: {rec.jobId.slice(0, 8)}</span>}
                     <span>Trace: {traceId}</span>
@@ -106,37 +106,37 @@ export const TrackedIngestionList: React.FC<TrackedIngestionListProps> = ({
 
                 <div className="flex items-center gap-1.5 flex-shrink-0">
                   {isReady && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--success-bg)] text-[var(--success)] border border-[var(--border-color)]">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--success-bg)] text-[var(--success)] border border-[var(--ag-border-default)]">
                       <CheckCircle2 className="w-3 h-3" />
                       <span>Ready</span>
                     </span>
                   )}
                   {isFailed && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--error-bg)] text-[var(--error)] border border-[var(--border-color)]">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--error-bg)] text-[var(--error)] border border-[var(--ag-border-default)]">
                       <XCircle className="w-3 h-3" />
                       <span>{rec.dispatchStatus === 'dispatch_failed' && !liveJob?.started_at ? 'Dispatch Failed' : 'Failed'}</span>
                     </span>
                   )}
                   {isCancelled && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--bg-surface-soft)] text-[var(--text-muted)] border border-[var(--border-color)]">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--ag-bg-control-subtle)] text-[var(--ag-text-muted)] border border-[var(--ag-border-default)]">
                       <Ban className="w-3 h-3" />
                       <span>Cancelled</span>
                     </span>
                   )}
                   {isNeedsReview && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--warning-bg)] text-[var(--warning)] border border-[var(--border-color)]">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--warning-bg)] text-[var(--warning)] border border-[var(--ag-border-default)]">
                       <ShieldAlert className="w-3 h-3" />
                       <span>{status === 'quarantined' ? 'Quarantined' : 'Needs Review'}</span>
                     </span>
                   )}
                   {isStalled && !isTerminal && !isFailed && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--warning-bg)] text-[var(--warning)] border border-[var(--border-color)]">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--warning-bg)] text-[var(--warning)] border border-[var(--ag-border-default)]">
                       <AlertTriangle className="w-3 h-3" />
                       <span>Stalled</span>
                     </span>
                   )}
                   {isActive && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--accent-light)] text-[var(--brand-accent)] border border-[var(--border-color)]">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--accent-light)] text-[var(--brand-accent)] border border-[var(--ag-border-default)]">
                       <Clock className="w-3 h-3 animate-spin" />
                       <span>{getStageDisplayLabel(stageKey)}</span>
                     </span>
@@ -145,7 +145,7 @@ export const TrackedIngestionList: React.FC<TrackedIngestionListProps> = ({
                     <button
                       type="button"
                       onClick={() => onDismissRecord(rec.jobId || rec.id)}
-                      className="p-0.5 rounded hover:bg-[var(--bg-surface-soft)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                      className="p-0.5 rounded hover:bg-[var(--ag-bg-control-subtle)] text-[var(--ag-text-muted)] hover:text-[var(--ag-text-primary)] cursor-pointer"
                       title="Dismiss from tracker"
                     >
                       <X className="w-3.5 h-3.5" />
@@ -166,12 +166,12 @@ export const TrackedIngestionList: React.FC<TrackedIngestionListProps> = ({
                       key={st.key}
                       className={`px-1.5 py-0.5 rounded text-[9px] font-mono border ${
                         isDoneStep
-                          ? 'bg-[var(--success-bg)] text-[var(--success)] border-[var(--border-color)]'
+                          ? 'bg-[var(--success-bg)] text-[var(--success)] border-[var(--ag-border-default)]'
                           : isCurrentStep
                           ? isStalled
                             ? 'bg-[var(--warning-bg)] text-[var(--warning)] border-[var(--warning)] font-bold'
                             : 'bg-[var(--accent-light)] text-[var(--brand-accent)] border-[var(--brand-accent)] font-bold'
-                          : 'bg-[var(--bg-surface-soft)] text-[var(--text-muted)] border-[var(--border-color)] opacity-60'
+                          : 'bg-[var(--ag-bg-control-subtle)] text-[var(--ag-text-muted)] border-[var(--ag-border-default)] opacity-60'
                       }`}
                     >
                       {st.label}
@@ -181,13 +181,13 @@ export const TrackedIngestionList: React.FC<TrackedIngestionListProps> = ({
               </div>
 
               {/* Live telemetry row */}
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[var(--text-muted)]">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[var(--ag-text-muted)]">
                 <div className="flex flex-wrap gap-x-3 gap-y-0.5">
-                  <span>Stage: <strong className="text-[var(--text-primary)]">{getStageDisplayLabel(stageKey)}</strong></span>
+                  <span>Stage: <strong className="text-[var(--ag-text-primary)]">{getStageDisplayLabel(stageKey)}</strong></span>
                   {totalPages > 0 && stageKey === 'extraction' && (
-                    <span>Pages: <strong className="text-[var(--text-primary)]">{processedPages}/{totalPages}</strong></span>
+                    <span>Pages: <strong className="text-[var(--ag-text-primary)]">{processedPages}/{totalPages}</strong></span>
                   )}
-                  <span>Elapsed: <strong className="text-[var(--text-primary)]">{formatDurationSeconds(elapsedSec)}</strong></span>
+                  <span>Elapsed: <strong className="text-[var(--ag-text-primary)]">{formatDurationSeconds(elapsedSec)}</strong></span>
                   {hbAgeSec !== null && hbAgeSec !== undefined && (
                     <span className={isStalled ? 'text-[var(--warning)] font-bold' : ''}>
                       Last heartbeat: {formatDurationSeconds(hbAgeSec)} ago
@@ -238,7 +238,7 @@ export const TrackedIngestionList: React.FC<TrackedIngestionListProps> = ({
 
               {/* Useful failure reason */}
               {errMsg && (isFailed || isStalled || isCancelled) && (
-                <div className="p-2 rounded-lg border bg-[var(--error-bg)] border-[var(--border-color)] text-[var(--error)] text-[11px] font-mono flex items-start gap-1.5">
+                <div className="p-2 rounded-lg border bg-[var(--error-bg)] border-[var(--ag-border-default)] text-[var(--error)] text-[11px] font-mono flex items-start gap-1.5">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                   <span className="break-words">{errMsg}</span>
                 </div>

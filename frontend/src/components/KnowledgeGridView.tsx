@@ -79,6 +79,7 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
   const [isPanning, setIsPanning] = useState(false);
   const panStartRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const canvasRef = useRef<SVGSVGElement | null>(null);
+  const dragOffsetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
 
   // Interactive Node Drag State
   const [draggedNodeId, setDraggedNodeId] = useState<string | null>(null);
@@ -582,36 +583,57 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
     });
   }, [rawVisualEdges, displayNodeIds, selectedEdgeType]);
 
+  // Map client (CSS) coords into SVG viewBox space, accounting for stretched viewBox.
+  const clientToViewBox = (clientX: number, clientY: number) => {
+    const svg = canvasRef.current;
+    if (!svg) return null;
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return null;
+    const pt = svg.createSVGPoint();
+    pt.x = clientX;
+    pt.y = clientY;
+    const p = pt.matrixTransform(ctm.inverse());
+    return { x: p.x, y: p.y };
+  };
+
+  // ViewBox → local graph space (inside the pan/zoom <g>).
+  const viewBoxToLocal = (vb: { x: number; y: number }, p = pan, z = zoom) => ({
+    x: (vb.x - p.x) / z,
+    y: (vb.y - p.y) / z,
+  });
+
   // --- Interactive Drag & Pan Handlers ---
   const handleCanvasMouseDown = (e: React.MouseEvent<SVGSVGElement>) => {
     // If clicking directly on SVG canvas (not on a node), start canvas pan
     if ((e.target as HTMLElement).tagName === 'svg' || (e.target as HTMLElement).id === 'canvas-bg') {
+      const vb = clientToViewBox(e.clientX, e.clientY);
+      if (!vb) return;
       setIsPanning(true);
-      panStartRef.current = { x: e.clientX - pan.x, y: e.clientY - pan.y };
+      panStartRef.current = { x: vb.x - pan.x, y: vb.y - pan.y };
     }
   };
 
   const handleCanvasMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
     if (isPanning) {
+      const vb = clientToViewBox(e.clientX, e.clientY);
+      if (!vb) return;
       setPan({
-        x: e.clientX - panStartRef.current.x,
-        y: e.clientY - panStartRef.current.y
+        x: vb.x - panStartRef.current.x,
+        y: vb.y - panStartRef.current.y,
       });
       return;
     }
 
-    if (draggedNodeId && canvasRef.current) {
-      const rect = canvasRef.current.getBoundingClientRect();
-      // Convert screen coordinates to SVG transformed coordinates
-      const svgX = (e.clientX - rect.left - pan.x) / zoom;
-      const svgY = (e.clientY - rect.top - pan.y) / zoom;
+    if (draggedNodeId) {
+      const vb = clientToViewBox(e.clientX, e.clientY);
+      if (!vb) return;
+      const local = viewBoxToLocal(vb);
+      const x = local.x + dragOffsetRef.current.x;
+      const y = local.y + dragOffsetRef.current.y;
 
-      setSimulationNodes(prev => prev.map(node => {
-        if (node.id === draggedNodeId) {
-          return { ...node, x: svgX, y: svgY };
-        }
-        return node;
-      }));
+      setSimulationNodes((prev) =>
+        prev.map((node) => (node.id === draggedNodeId ? { ...node, x, y } : node)),
+      );
     }
   };
 
@@ -622,6 +644,14 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
 
   const handleNodeMouseDown = (e: React.MouseEvent, nodeId: string) => {
     e.stopPropagation();
+    const vb = clientToViewBox(e.clientX, e.clientY);
+    const node = simulationNodes.find((n) => n.id === nodeId);
+    if (vb && node) {
+      const local = viewBoxToLocal(vb);
+      dragOffsetRef.current = { x: node.x - local.x, y: node.y - local.y };
+    } else {
+      dragOffsetRef.current = { x: 0, y: 0 };
+    }
     setDraggedNodeId(nodeId);
   };
 
@@ -702,11 +732,11 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
           </div>
           <div className="p-3 rounded-xl border" style={{ backgroundColor: 'var(--bg-surface-soft)', borderColor: 'var(--border-color)' }}>
             <span className="text-[10px] uppercase font-mono tracking-wider text-secondary block">RAPTOR Communities</span>
-            <span className="text-lg font-bold text-emerald-400 font-mono">{communitiesList.length}</span>
+            <span className="text-lg font-bold text-[var(--well-sage-fg)] font-mono">{communitiesList.length}</span>
           </div>
           <div className="p-3 rounded-xl border" style={{ backgroundColor: 'var(--bg-surface-soft)', borderColor: 'var(--border-color)' }}>
             <span className="text-[10px] uppercase font-mono tracking-wider text-secondary block">Ceiling Invariant</span>
-            <span className="text-xs font-mono font-bold text-emerald-400 flex items-center gap-1 mt-1">
+            <span className="text-xs font-mono font-bold text-[var(--well-sage-fg)] flex items-center gap-1 mt-1">
               <CheckCircle2 className="w-3.5 h-3.5" /> ≤ 800 Tokens Bound
             </span>
           </div>
@@ -725,7 +755,7 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b pb-4" style={{ borderColor: 'var(--border-color)' }}>
           <div>
             <h3 className="text-base font-bold text-primary flex items-center gap-2">
-              <Network className="w-4 h-4 text-emerald-400" />
+              <Network className="w-4 h-4 text-[var(--well-sage-fg)]" />
               Graphify Interactive Knowledge Topology & Neighborhood Lineage
             </h3>
             <p className="text-xs text-secondary mt-0.5">
@@ -766,7 +796,7 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
                     onClick={() => setHopDepth(h)}
                     className={`px-2.5 py-1 text-xs font-mono font-bold transition-all cursor-pointer ${
                       hopDepth === h
-                        ? 'bg-emerald-500/20 text-emerald-400'
+                        ? 'bg-[var(--well-sage-bg)] text-[var(--well-sage-fg)]'
                         : 'text-secondary hover:text-primary'
                     }`}
                   >

@@ -19,8 +19,8 @@ import { KnowledgeGridView } from '@/components/KnowledgeGridView';
 import { EnterpriseConnectorsView } from '@/components/EnterpriseConnectorsView';
 import { ConnectLoreView } from '@/components/ConnectLoreView';
 import { CommandPalette } from '@/components/CommandPalette';
-import { WorkspaceSwitcherSheet } from '@/components/WorkspaceSwitcherSheet';
 import { StatusBar } from '@/components/StatusBar';
+import { DestinationTabs } from '@/components/DestinationTabs';
 import { isActiveJobStatus } from '@/lib/ingestionTracker';
 import { 
   api, 
@@ -61,6 +61,16 @@ export default function Home() {
 
   useEffect(() => {
     setLastSyncedDate(new Date());
+  }, []);
+
+  // Narrow: drawer closed. Desktop: sidebar always open (solo pattern).
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const onChange = () => setIsSidebarOpen(!mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
   }, []);
 
   // Authenticate and load initial data
@@ -115,6 +125,17 @@ export default function Home() {
       console.error("Post-auth error:", err);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleWorkspaceCreated = async (newWs: Workspace) => {
+    try {
+      const wsList = await api.getWorkspaces();
+      setWorkspaces(wsList);
+      setCurrentWorkspace(newWs);
+      await loadWorkspaceData(newWs.id);
+    } catch (err) {
+      console.error('Failed to reload workspaces after creation:', err);
     }
   };
 
@@ -210,22 +231,48 @@ export default function Home() {
   const activeJobsCount = jobs.filter(j => isActiveJobStatus(j.status)).length;
 
   return (
-    <div 
-      className="flex h-screen overflow-hidden transition-colors duration-200 select-none relative"
+    <div
+      className="ag-shell flex h-screen flex-col overflow-hidden transition-colors duration-200 select-none relative"
       style={{
-        backgroundColor: 'var(--bg-card)',
+        backgroundColor: 'var(--ag-bg-shell)',
         color: 'var(--text-primary)',
       }}
     >
-      <a 
-        href="#main-content" 
+      <a
+        href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:px-3 focus:py-2 focus:bg-[var(--bg-card)] focus:text-[var(--text-primary)] focus:border focus:border-[var(--border)] focus:rounded-lg focus:shadow-md text-xs font-semibold"
       >
         Skip to main content
       </a>
 
-      {/* 1 · macOS Sonoma 264px Gradient Sidebar */}
-      {isSidebarOpen && (
+      {/* Mobile-only SiteHeader (solo: desktop has no dense top bar) */}
+      <div className="md:hidden shrink-0">
+        <Header
+          currentUser={currentUser}
+          currentOrg={currentOrg}
+          currentWorkspace={currentWorkspace}
+          workspaces={workspaces}
+          isGuestMode={isGuestMode}
+          onSelectWorkspace={(ws) => {
+            setCurrentWorkspace(ws);
+            loadWorkspaceData(ws.id);
+          }}
+          onOpenUpload={handleOpenUploadWithMode}
+          onSearchClick={() => setIsCommandPaletteOpen(true)}
+          onLogout={handleLogout}
+          onOpenAuthModal={() => setIsAuthModalOpen(true)}
+          isSidebarOpen={isSidebarOpen}
+          onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
+          onNavigateTab={setActiveTab}
+          onOpenWorkspaceSwitcher={() => {
+            setIsSidebarOpen(true);
+            setIsWorkspaceSwitcherOpen(true);
+          }}
+        />
+      </div>
+
+      <div className="flex min-h-0 w-full flex-1 md:py-2.5 md:pr-2.5 md:pl-0">
+        {/* Accordion sidebar — drawer under mobile header */}
         <Sidebar
           activeTab={activeTab}
           setActiveTab={(tab) => {
@@ -246,40 +293,23 @@ export default function Home() {
             loadWorkspaceData(ws.id);
           }}
           onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
-          onOpenWorkspaceSwitcher={() => setIsWorkspaceSwitcherOpen(true)}
-        />
-      )}
-
-      {/* 2 · Main Workspace Frame */}
-      <div className="flex-1 flex flex-col h-screen overflow-hidden">
-        {/* 52px Sonoma Frosted Toolbar */}
-        <Header
+          isWorkspaceMenuOpen={isWorkspaceSwitcherOpen}
+          onWorkspaceMenuOpenChange={setIsWorkspaceSwitcherOpen}
+          onWorkspaceCreated={handleWorkspaceCreated}
+          onOpenUpload={() => handleOpenUploadWithMode('files')}
           currentUser={currentUser}
-          currentOrg={currentOrg}
-          currentWorkspace={currentWorkspace}
-          workspaces={workspaces}
           isGuestMode={isGuestMode}
-          onSelectWorkspace={(ws) => {
-            setCurrentWorkspace(ws);
-            loadWorkspaceData(ws.id);
-          }}
-          onOpenUpload={handleOpenUploadWithMode}
-          onSearchClick={() => setIsCommandPaletteOpen(true)}
           onLogout={handleLogout}
           onOpenAuthModal={() => setIsAuthModalOpen(true)}
-          isSidebarOpen={isSidebarOpen}
-          onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
-          onNavigateTab={setActiveTab}
-          onOpenWorkspaceSwitcher={() => setIsWorkspaceSwitcherOpen(true)}
+          mobileInsetTop
         />
 
-        {/* 3 · Canvas Content Viewport with design.md atmosphere */}
-        <main 
+        {/* Floating rounded canvas (solo Shell pattern) */}
+        <div className="ag-main-canvas mx-2 mb-2 flex min-w-0 flex-1 flex-col overflow-hidden md:mx-0 md:mb-0 md:ml-0 md:mr-0">
+        {/* Canvas content */}
+        <main
           id="main-content"
-          className="flex-1 overflow-y-auto p-6 md:p-8 transition-colors duration-200"
-          style={{
-            background: 'var(--bg-canvas)',
-          }}
+          className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 md:px-8 md:py-6 transition-colors duration-200"
         >
           {isLoading ? (
             <div className="flex flex-col items-center justify-center h-full space-y-3">
@@ -294,6 +324,15 @@ export default function Home() {
             </div>
           ) : (
             <>
+              <DestinationTabs
+                activeTab={activeTab}
+                onSelect={setActiveTab}
+                counts={{
+                  review: { value: reviewDocs.length, warning: true },
+                  activity: { value: activeJobsCount },
+                }}
+              />
+
               {activeTab === 'overview' && (
                 <OverviewView
                   documents={documents}
@@ -368,6 +407,7 @@ export default function Home() {
                   workspaceId={currentWorkspace.id}
                   documents={documents}
                   initialDocumentId={ragScopedDocId}
+                  onNavigate={setActiveTab}
                 />
               )}
 
@@ -390,26 +430,39 @@ export default function Home() {
                 <ConnectLoreView workspaceId={currentWorkspace?.id} />
               )}
 
-              {(activeTab === 'settings' || activeTab === 'api_connect' || activeTab === 'mcp_server' || activeTab === 'governance_layers') && (
+              {(activeTab === 'settings' || activeTab === 'api_connect' || activeTab === 'mcp_server') && (
                 <OrganizationSettingsView
                   currentOrg={currentOrg}
                   currentWorkspace={currentWorkspace}
                   userRole={currentOrg?.role}
                   onRefreshOrg={handleRefreshCurrentWorkspace}
-                  initialSection={activeTab === 'api_connect' ? 'api' : activeTab === 'mcp_server' ? 'mcp' : activeTab === 'governance_layers' ? 'layers' : 'all'}
+                  initialSection={activeTab === 'api_connect' ? 'api' : activeTab === 'mcp_server' ? 'mcp' : 'all'}
+                />
+              )}
+
+              {activeTab === 'governance_layers' && (
+                <OrganizationSettingsView
+                  mode="layers"
+                  currentOrg={currentOrg}
+                  currentWorkspace={currentWorkspace}
+                  userRole={currentOrg?.role}
+                  onRefreshOrg={handleRefreshCurrentWorkspace}
                 />
               )}
             </>
           )}
         </main>
 
-        {/* 4 · 24px Sonoma Status Bar */}
-        <StatusBar
-          isSyncing={isSyncing}
-          lastSynced={lastSyncedDate}
-          layersCount={9}
-          totalLayers={9}
-        />
+        {/* Quiet status strip — desktop only (solo has none on mobile) */}
+        <div className="hidden md:block shrink-0">
+          <StatusBar
+            isSyncing={isSyncing}
+            lastSynced={lastSyncedDate}
+            layersCount={9}
+            totalLayers={9}
+          />
+        </div>
+        </div>
       </div>
 
       {/* 5 · ⌘K Command Palette (560px centered sheet) */}
@@ -425,29 +478,6 @@ export default function Home() {
         }}
         onNavigate={(tab) => setActiveTab(tab)}
         onOpenUpload={() => handleOpenUploadWithMode('files')}
-      />
-
-      {/* 6 · Workspace Switcher Sheet */}
-      <WorkspaceSwitcherSheet
-        isOpen={isWorkspaceSwitcherOpen}
-        onClose={() => setIsWorkspaceSwitcherOpen(false)}
-        workspaces={workspaces}
-        currentWorkspace={currentWorkspace}
-        currentOrg={currentOrg}
-        onSelectWorkspace={(ws) => {
-          setCurrentWorkspace(ws);
-          loadWorkspaceData(ws.id);
-        }}
-        onWorkspaceCreated={async (newWs) => {
-          try {
-            const wsList = await api.getWorkspaces();
-            setWorkspaces(wsList);
-            setCurrentWorkspace(newWs);
-            await loadWorkspaceData(newWs.id);
-          } catch (err) {
-            console.error('Failed to reload workspaces after creation:', err);
-          }
-        }}
       />
 
       {/* 7 · Auth Modal */}
