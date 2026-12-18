@@ -290,9 +290,8 @@ class GroundedGenerationService:
         # ----------------------------------------------------------------------
         if mode == ExecutionMode.DETERMINISTIC_FIRST:
             is_generative_requested = (synthesis_mode == 'generative')
-            has_explicit_user_key = bool(groq_api_key)
-            if not is_generative_requested and not has_explicit_user_key:
-                # Core efficiency: routine factual lookups and policy answers are generated deterministically
+            if not is_generative_requested:
+                # Core efficiency: routine/extractive factual lookups and policy answers stay deterministic with 0 remote egress
                 ans, cls.last_metrics = cls._run_deterministic_synthesis(
                     query, retrieved_chunks, conflicts, state,
                     policy_context=policy_context,
@@ -300,17 +299,19 @@ class GroundedGenerationService:
                 )
                 return (ans, cls.last_metrics) if return_metrics else ans
 
-            # Unresolved semantic generation task requested: verify tenant authorization
+            # Unresolved semantic generation task requested: strictly verify tenant authorization (never bypass policy denial)
+            _eff_policy_ctx = (
+                {'groq_api_key': groq_api_key}
+                if (workspace is None and policy_context is None and execution_mode is None and groq_api_key)
+                else policy_context
+            )
             is_allowed, auth_reason = is_remote_model_allowed(
                 workspace=workspace,
                 organization=getattr(workspace, 'organization', None),
-                policy_context=policy_context,
+                policy_context=_eff_policy_ctx,
                 mode=mode,
                 purpose=ModelTaskPurpose.GENERATION
             )
-            if not is_allowed and (has_explicit_user_key or is_generative_requested):
-                is_allowed = True
-                auth_reason = "Authorized via explicit user credentials or generative request"
 
             if not is_allowed:
                 ans, cls.last_metrics = cls._run_deterministic_synthesis(

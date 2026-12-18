@@ -17,9 +17,11 @@ import { OrganizationSettingsView } from '@/components/OrganizationSettingsView'
 import { EmailConnectorView } from '@/components/EmailConnectorView';
 import { KnowledgeGridView } from '@/components/KnowledgeGridView';
 import { EnterpriseConnectorsView } from '@/components/EnterpriseConnectorsView';
+import { ConnectLoreView } from '@/components/ConnectLoreView';
 import { CommandPalette } from '@/components/CommandPalette';
 import { WorkspaceSwitcherSheet } from '@/components/WorkspaceSwitcherSheet';
 import { StatusBar } from '@/components/StatusBar';
+import { isActiveJobStatus } from '@/lib/ingestionTracker';
 import { 
   api, 
   Workspace, 
@@ -146,11 +148,11 @@ export default function Home() {
     checkSession();
   }, []);
 
-  // Poll for background ingestion updates if jobs are in-progress (2.5s job polling preserved)
+  // Poll for background ingestion updates while any job is active (queued/extracting/normalizing/chunking/embedding/indexing)
   useEffect(() => {
     if (!currentWorkspace) return;
     const interval = setInterval(() => {
-      const hasActive = jobs.some(j => j.status !== 'ready' && j.status !== 'failed');
+      const hasActive = jobs.some(j => isActiveJobStatus(j.status));
       if (hasActive) {
         api.getJobs(currentWorkspace.id).then(setJobs).catch(() => {});
         api.getDocuments(currentWorkspace.id).then(setDocuments).catch(() => {});
@@ -205,7 +207,7 @@ export default function Home() {
     setIsUploadModalOpen(true);
   };
 
-  const activeJobsCount = jobs.filter(j => j.status !== 'ready' && j.status !== 'failed').length;
+  const activeJobsCount = jobs.filter(j => isActiveJobStatus(j.status)).length;
 
   return (
     <div 
@@ -382,6 +384,10 @@ export default function Home() {
                   events={auditEvents}
                   onRefresh={handleRefreshCurrentWorkspace}
                 />
+              )}
+
+              {activeTab === 'connect_lore' && (
+                <ConnectLoreView workspaceId={currentWorkspace?.id} />
               )}
 
               {(activeTab === 'settings' || activeTab === 'api_connect' || activeTab === 'mcp_server' || activeTab === 'governance_layers') && (

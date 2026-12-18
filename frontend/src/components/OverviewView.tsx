@@ -32,6 +32,7 @@ import {
   GovernanceLayersStatus
 } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import { isActiveJobStatus } from '@/lib/ingestionTracker';
 
 interface OverviewViewProps {
   documents: SourceDocument[];
@@ -207,7 +208,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   // Derived counts
   const readyDocs = documents.filter(d => d.status === 'ready').length;
-  const activeJobsList = jobs.filter(j => j.status !== 'ready' && j.status !== 'failed');
+  const activeJobsList = jobs.filter(j => isActiveJobStatus(j.status));
   const activeJobs = activeJobsList.length;
   const reviewDocs = documents.filter(d => d.status === 'needs_review' || d.status === 'quarantine').length;
   const layersCount = (layersData as any)?.active_layers_count ?? layersData?.layers_built ?? 9;

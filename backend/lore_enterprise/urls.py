@@ -21,7 +21,7 @@ def health_check(request):
 def readiness_check(request):
     """Deep readiness probe validating database, vector engine, and storage."""
     from django.db import connection
-    from apps.retrieval.vector_store import QdrantVectorStore
+    from apps.retrieval.vector_store import QdrantVectorStore, get_vector_store
 
     from apps.retrieval.embeddings import get_embedding_adapter, get_embedding_health
 
@@ -31,8 +31,14 @@ def readiness_check(request):
     except Exception:
         db_ok = False
 
-    vstore = QdrantVectorStore()
-    qdrant_ok = vstore.client is not None
+    vstore = get_vector_store()
+    if getattr(vstore, '_bridge', None) is not None:
+        try:
+            qdrant_ok = bool(vstore._bridge.call("is_healthy"))
+        except Exception:
+            qdrant_ok = False
+    else:
+        qdrant_ok = getattr(vstore, 'client', None) is not None
 
     embed_degraded = False
     embed_status = 'connected'
@@ -127,6 +133,7 @@ urlpatterns = [
     path('api/v1/knowledge/', include('apps.knowledge.urls')),
     path('api/v1/audit/', include('apps.audit.urls')),
     path('api/v1/subscriptions/', include('apps.subscriptions.urls')),
+    path('api/v1/connect/', include('apps.connect.urls')),
     path('api/v1/docs', docs_manifest_view, name='docs-manifest-noslash'),
     path('api/v1/docs/', include('apps.docs.urls')),
     # Direct /api/ aliases for enterprise client compatibility

@@ -1,15 +1,20 @@
 import time
+import uuid
 from typing import Any
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
 from django.conf import settings
+from django.db import transaction
 from .models import IngestionBatch, IngestionJob
 from .serializers import IngestionBatchSerializer, IngestionJobSerializer
 from .batch import (
     IngestionBatchService,
     dispatch_job_to_celery,
+    flush_test_post_commit,
+    get_workload_queue_name,
     purge_unsettled_partial_state,
+    schedule_post_commit,
 )
 from .tasks import process_ingestion_pipeline
 
@@ -26,7 +31,12 @@ class IngestionJobViewSet(viewsets.ReadOnlyModelViewSet):
         batch_id = req.query_params.get('batch_id')
         workload_class = req.query_params.get('workload_class')
 
-        qs = IngestionJob.objects.filter(workspace__memberships__user=user)
+        qs = (
+            IngestionJob.objects.filter(workspace__memberships__user=user)
+            .select_related('document')
+            .prefetch_related('pipeline_runs')
+            .order_by('-created_at')
+        )
         if ws_id:
             qs = qs.filter(workspace_id=ws_id)
         if doc_id:
@@ -41,25 +51,51 @@ class IngestionJobViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=['post'])
     def retry(self, request, pk=None):
         job = self.get_object()
-        purge_unsettled_partial_state(job.document, reset_status='queued')
-        job.status = 'queued'
-        job.current_stage = 'inspection'
-        job.error_message = ''
-        job.error_category = ''
-        job.is_cancellation_requested = False
-        job.cancelled_at = None
-        job.completed_at = None
-        job.worker_id = ''
-        job.heartbeat_at = None
-        job.attempt_count += 1
-        job.save()
+        if job.status in ('extracting', 'normalizing', 'chunking', 'embedding', 'indexing'):
+            serializer = IngestionJobSerializer(job)
+            if not serializer.data.get('is_stalled'):
+                return Response(
+                    {'error': f"Job is currently active in stage '{job.current_stage}'. Wait or cancel before retrying."},
+                    status=status.HTTP_409_CONFLICT,
+                )
 
-        if getattr(settings, 'CELERY_TASK_ALWAYS_EAGER', True):
-            process_ingestion_pipeline(str(job.id))
-            job.refresh_from_db()
-        else:
-            dispatch_job_to_celery(job)
+        effective_eager = bool(getattr(settings, 'CELERY_TASK_ALWAYS_EAGER', False))
+        queue_name = job.queue_name or get_workload_queue_name(job.workload_class or 'lightweight')
 
+        with transaction.atomic():
+            purge_unsettled_partial_state(job.document, reset_status='queued', force=True)
+            timings = dict(job.stage_timings or {})
+            timings.setdefault('trace_id', f"ing-{uuid.uuid4().hex[:12]}")
+            timings['dispatch'] = {
+                'status': 'eager' if effective_eager else 'pending_commit',
+                'queue_name': queue_name,
+                'workload_class': job.workload_class,
+            }
+            timings.pop('substage', None)
+            timings.pop('processed_pages', None)
+
+            job.status = 'queued'
+            job.current_stage = 'queued'
+            job.queue_name = queue_name
+            job.error_message = ''
+            job.error_category = ''
+            job.is_cancellation_requested = False
+            job.cancelled_at = None
+            job.started_at = None
+            job.completed_at = None
+            job.worker_id = ''
+            job.heartbeat_at = None
+            job.attempt_count += 1
+            job.stage_timings = timings
+            job.save()
+
+            if effective_eager:
+                schedule_post_commit(lambda: process_ingestion_pipeline(str(job.id)))
+            else:
+                schedule_post_commit(lambda: dispatch_job_to_celery(job))
+
+        flush_test_post_commit()
+        job.refresh_from_db()
         return Response(IngestionJobSerializer(job).data)
 
     @action(detail=True, methods=['post'])

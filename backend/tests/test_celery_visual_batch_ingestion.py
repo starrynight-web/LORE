@@ -713,8 +713,8 @@ class TestCeleryVisualBatchIngestion:
         from apps.ingestion.coordinator import SequentialPipelineCoordinator
         orig_run1 = SequentialPipelineCoordinator._execute_run_1
 
-        def cancelling_run1(j, d, dv):
-            res = orig_run1(j, d, dv)
+        def cancelling_run1(j, d, dv, *args, **kwargs):
+            res = orig_run1(j, d, dv, *args, **kwargs)
             IngestionJob.objects.filter(id=j.id).update(is_cancellation_requested=True)
             return res
 

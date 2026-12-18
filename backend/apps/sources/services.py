@@ -1,9 +1,17 @@
 import hashlib
 import os
 from typing import Dict, Any, Tuple
+from django.conf import settings
 from django.core.exceptions import ValidationError
 
-MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024  # 50 MB
+MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024  # 50 MB default
+
+
+def get_max_file_size_bytes() -> int:
+    try:
+        return int(getattr(settings, "INGESTION_MAX_FILE_SIZE_BYTES", MAX_FILE_SIZE_BYTES))
+    except Exception:
+        return MAX_FILE_SIZE_BYTES
 
 ALLOWED_EXTENSIONS = {
     '.pdf': 'pdf',
@@ -44,8 +52,9 @@ class StorageSecurityService:
         size = file_obj.size
         if size == 0:
             raise ValidationError("File is empty (0 bytes). Cannot ingest empty content.")
-        if size > MAX_FILE_SIZE_BYTES:
-            raise ValidationError(f"File exceeds maximum allowed size of {MAX_FILE_SIZE_BYTES // (1024*1024)} MB.")
+        max_bytes = get_max_file_size_bytes()
+        if size > max_bytes:
+            raise ValidationError(f"File exceeds maximum allowed size of {max_bytes // (1024*1024)} MB.")
 
         name = file_obj.name.lower()
         ext = os.path.splitext(name)[1]

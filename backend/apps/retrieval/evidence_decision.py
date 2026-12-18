@@ -56,10 +56,16 @@ def _extract_salient_query_terms(query: str) -> List[str]:
     return salient
 
 
+_SECRET_TOKEN_RE = re.compile(
+    r"^(?:gsk_(?:live_)?|sk-[A-Za-z0-9_-]*|pk_(?:live|test)_|xox[baprs]-|gh[pousr]_|AKIA)[A-Za-z0-9_-]{8,}$",
+    re.IGNORECASE,
+)
+
+
 def _compute_query_coverage(query: str, chunks: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
     salient_terms = _extract_salient_query_terms(query)
     core_terms = tokenize_lexical(query or "", remove_stopwords=True, include_stems=False)
-    exact_ids = extract_exact_identifiers(query or "")
+    exact_ids = [eid for eid in extract_exact_identifiers(query or "") if not _SECRET_TOKEN_RE.match(eid)]
 
     combined_chunks_text = " ".join(
         f"{c.get('document_code', '')} {c.get('document_title', '')} {c.get('heading_path', '')} "
@@ -319,6 +325,18 @@ class EvidenceDecisionEvaluator:
                 answerable = True
                 must_abstain = False
                 reasons.append("semantic_evidence_confirmed_lexical_absent_or_sparse")
+            # Case 2b: Cross-channel domain corroboration (moderate semantic >= 0.30 + lexical match + salient domain terms + no missing exact IDs)
+            elif (
+                (max_dense is not None and max_dense >= 0.30)
+                and (max_lex is not None and max_lex >= 0.50)
+                and (cov["matched_salient_count"] >= 1)
+                and rerank_strong
+                and (len(cov["exact_identifiers"]) == 0 or cov["exact_identifier_hits"] > 0)
+            ):
+                decision = EVIDENCE_PARTIAL if (fts5_empty or like_fallback_only) else EVIDENCE_SUFFICIENT
+                answerable = True
+                must_abstain = False
+                reasons.append("cross_channel_domain_corroborated")
             # Case 3: Dense unavailable or returned zero hits (`D` / lexical-only test corpus) yet strong lexical / high salient coverage
             elif (not dense_available or max_dense is None) and (
                 ((lex_strong or fallback_lex_corroborated) and (salient_ok or exact_id_hit))

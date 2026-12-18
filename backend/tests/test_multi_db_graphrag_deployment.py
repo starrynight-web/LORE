@@ -143,14 +143,19 @@ class MultiDbGraphRagDeploymentTestCase(TestCase):
 
     def test_pgvector_lexical_adapter_rrf_and_rbac_stage0(self):
         """Validates PgVectorLexicalAdapter ANN cosine similarity, RRF (k=60), and Stage 0 RBAC role filtering."""
+        import math
         store = PgVectorLexicalAdapter(vector_dim=4)
+
+        def _norm4(v):
+            n = math.sqrt(sum(x * x for x in v))
+            return [x / n for x in v]
 
         # Mock chunk payloads with allowed_roles for Stage 0 filtering
         c1_id = f"chunk-{uuid.uuid4().hex[:8]}"
         c2_id = f"chunk-{uuid.uuid4().hex[:8]}"
         vectors = [
-            [0.1, 0.2, 0.3, 0.4],
-            [0.9, 0.8, 0.7, 0.6]
+            _norm4([0.1, 0.2, 0.3, 0.4]),
+            _norm4([0.9, 0.8, 0.7, 0.6]),
         ]
         payloads = [
             {
@@ -178,7 +183,7 @@ class MultiDbGraphRagDeploymentTestCase(TestCase):
         # 1. Search with Stage 0 RBAC filter: Member should NOT see restricted chunk c1
         member_results = store.search(
             collection_name="test_collection",
-            query_vector=[0.1, 0.2, 0.3, 0.4],
+            query_vector=_norm4([0.1, 0.2, 0.3, 0.4]),
             filter_dict={"workspace_id": str(self.ws.id), "allowed_roles": ["member"]},
             limit=5
         )
@@ -189,7 +194,7 @@ class MultiDbGraphRagDeploymentTestCase(TestCase):
         # 2. Search with Stage 0 RBAC filter: Admin CAN see restricted chunk c1
         admin_results = store.search(
             collection_name="test_collection",
-            query_vector=[0.1, 0.2, 0.3, 0.4],
+            query_vector=_norm4([0.1, 0.2, 0.3, 0.4]),
             filter_dict={"workspace_id": str(self.ws.id), "allowed_roles": ["admin"]},
             limit=5
         )
@@ -199,7 +204,7 @@ class MultiDbGraphRagDeploymentTestCase(TestCase):
         # 3. Test search_hybrid with Reciprocal Rank Fusion (RRF, k=60)
         hybrid_results = store.search_hybrid(
             collection_name="test_collection",
-            query_vector=[0.1, 0.2, 0.3, 0.4],
+            query_vector=_norm4([0.1, 0.2, 0.3, 0.4]),
             query_text="Hardware Security Modules",
             filter_dict={"workspace_id": str(self.ws.id)},
             limit=5,

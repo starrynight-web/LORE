@@ -2,6 +2,7 @@ import os
 import time
 import logging
 from typing import Dict, Any, List, Optional
+from django.conf import settings
 from django.utils import timezone
 from django.db import transaction
 
@@ -112,10 +113,12 @@ class SequentialPipelineCoordinator:
             )
             run_records[stage_name] = run_rec
 
+        trace_id = (job.stage_timings or {}).get('trace_id') or f"ing-{str(job.id).replace('-', '')[:12]}"
         pipeline_summary: Dict[str, Any] = {
             'document_id': str(doc.id),
             'document_title': doc.title,
             'version_number': doc.current_version_number,
+            'trace_id': trace_id,
             'runs': {},
             'started_at': timezone.now().isoformat(),
         }
@@ -225,9 +228,12 @@ class SequentialPipelineCoordinator:
             # ==================================================================
             # RUN 2: QUALITY VALIDATION AND REFINEMENT
             # ==================================================================
-            job.current_stage = 'chunking'
+            job.current_stage = 'quality_validation'
             job.heartbeat_at = timezone.now()
-            job.save(update_fields=['current_stage', 'heartbeat_at', 'updated_at'])
+            _timings = dict(job.stage_timings or {})
+            _timings['substage'] = 'quality_validation'
+            job.stage_timings = _timings
+            job.save(update_fields=['current_stage', 'heartbeat_at', 'stage_timings', 'updated_at'])
 
             run2_rec = run_records['run_2_quality']
             run2_rec.status = 'running'
@@ -274,9 +280,12 @@ class SequentialPipelineCoordinator:
             # ==================================================================
             # RUN 3: RETRIEVAL OPTIMIZATION
             # ==================================================================
-            job.current_stage = 'indexing'
+            job.current_stage = 'settlement'
             job.heartbeat_at = timezone.now()
-            job.save(update_fields=['current_stage', 'heartbeat_at', 'updated_at'])
+            _timings = dict(job.stage_timings or {})
+            _timings['substage'] = 'settlement'
+            job.stage_timings = _timings
+            job.save(update_fields=['current_stage', 'heartbeat_at', 'stage_timings', 'updated_at'])
 
             run3_rec = run_records['run_3_retrieval']
             run3_rec.status = 'running'
@@ -438,10 +447,10 @@ class SequentialPipelineCoordinator:
         if 'visual_extraction' in settlement:
             diagnostics['visual_extraction'] = settlement['visual_extraction']
 
-        # Sync stage_timings on job
-        timings = dict(settlement.get('stages', {}))
-        if 'routing' in job_timings:
-            timings['routing'] = job_timings['routing']
+        # Sync stage_timings on job while preserving routing, trace_id, dispatch, and page progress
+        timings = dict(job_timings)
+        timings.update(settlement.get('stages', {}))
+        timings.setdefault('trace_id', f"ing-{str(job.id).replace('-', '')[:12]}")
         for stage_data in list(timings.values()):
             if isinstance(stage_data, dict) and 'details' in stage_data:
                 for k in ('chunking_ms', 'embedding_ms', 'indexing_ms', 'ocr_ms', 'extraction_ms'):

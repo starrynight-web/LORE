@@ -1,0 +1,22 @@
+# Wildcard HTTPS reverse proxy for LORE Connect Cloud:
+# Routes both control plane (<domain>) and tenant endpoints (*.<domain>/mcp).
+# Note: Production wildcard TLS (*.connect.lore.dev) requires DNS-01 ACME plugin or cloud LB termination.
+
+{$LORE_CONNECT_DOMAIN}, *.{$LORE_CONNECT_DOMAIN} {
+    encode zstd gzip
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "no-referrer"
+        -Server
+    }
+
+    reverse_proxy connect_relay:8443 {
+        flush_interval -1
+        header_up Host {host}
+        header_up X-Forwarded-Proto https
+        header_up X-Forwarded-Host {host}
+        header_up X-Forwarded-For {remote_host}
+    }
+}

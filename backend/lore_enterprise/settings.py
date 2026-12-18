@@ -1,4 +1,5 @@
 import os
+import sys
 from pathlib import Path
 from django.core.exceptions import ImproperlyConfigured
 
@@ -48,6 +49,7 @@ INSTALLED_APPS = [
     'apps.audit',
     'apps.subscriptions',
     'apps.docs',
+    'apps.connect',
 ]
 
 MIDDLEWARE = [
@@ -86,14 +88,21 @@ ASGI_APPLICATION = 'lore_enterprise.asgi.application'
 from typing import Any
 
 # Database: PostgreSQL with fallback to SQLite for local standalone development
+_sqlite_default = os.environ.get('LORE_SQLITE_DB_PATH') or str(BASE_DIR / 'db.sqlite3')
+DATABASE_URL = os.environ.get('DATABASE_URL', '')
+if DATABASE_URL.startswith('sqlite:///'):
+    _sqlite_default = DATABASE_URL[len('sqlite:///'):]
+
 DATABASES: dict[str, Any] = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': str(BASE_DIR / 'db.sqlite3'),
+        'NAME': _sqlite_default,
+        'OPTIONS': {
+            'timeout': 30,
+        },
     }
 }
 
-DATABASE_URL = os.environ.get('DATABASE_URL')
 if DATABASE_URL and DATABASE_URL.startswith('postgres'):
     import dj_database_url
     DATABASES['default'] = dj_database_url.parse(DATABASE_URL)
@@ -114,7 +123,7 @@ STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 MEDIA_URL = '/media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+MEDIA_ROOT = Path(os.environ.get('LORE_MEDIA_ROOT', str(BASE_DIR / 'media')))
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
@@ -208,8 +217,25 @@ CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
 CELERY_TIMEZONE = 'UTC'
-# If Celery worker is not running, run tasks synchronously in eager mode for development/tests
-CELERY_TASK_ALWAYS_EAGER = os.environ.get('CELERY_ALWAYS_EAGER', 'True').lower() in ('true', '1', 'yes')
+
+_IS_EXPLICIT_TEST_RUNTIME = (
+    'pytest' in sys.modules
+    or bool(os.environ.get('PYTEST_CURRENT_TEST'))
+    or any(arg == 'test' or 'pytest' in str(arg).lower() for arg in sys.argv[:3])
+)
+_RAW_CELERY_EAGER = os.environ.get('CELERY_ALWAYS_EAGER')
+if not DEBUG and not _IS_EXPLICIT_TEST_RUNTIME:
+    if _RAW_CELERY_EAGER is not None and _RAW_CELERY_EAGER.lower() in ('true', '1', 'yes'):
+        raise ImproperlyConfigured(
+            "CELERY_ALWAYS_EAGER cannot be True in production (DEBUG=False). "
+            "Configure Redis and Celery workers for asynchronous ingestion."
+        )
+    CELERY_TASK_ALWAYS_EAGER = False
+elif _RAW_CELERY_EAGER is not None:
+    CELERY_TASK_ALWAYS_EAGER = _RAW_CELERY_EAGER.lower() in ('true', '1', 'yes')
+else:
+    # Default to eager ONLY in explicit test runs; normal runtime uses async Celery dispatch
+    CELERY_TASK_ALWAYS_EAGER = bool(_IS_EXPLICIT_TEST_RUNTIME)
 CELERY_TASK_ACKS_LATE = True
 CELERY_TASK_REJECT_ON_WORKER_LOST = True
 CELERY_TASK_TIME_LIMIT = int(os.environ.get('CELERY_TASK_TIME_LIMIT', '2100'))
@@ -218,6 +244,7 @@ CELERY_WORKER_PREFETCH_MULTIPLIER = int(os.environ.get('CELERY_WORKER_PREFETCH_M
 
 # Ingestion Batch & Workload Queue Separation
 INGESTION_MAX_BATCH_FILES = int(os.environ.get('INGESTION_MAX_BATCH_FILES', '100'))
+INGESTION_MAX_FILE_SIZE_BYTES = int(os.environ.get('INGESTION_MAX_FILE_SIZE_BYTES', str(50 * 1024 * 1024)))
 DATA_UPLOAD_MAX_NUMBER_FILES = max(INGESTION_MAX_BATCH_FILES + 25, int(os.environ.get('DATA_UPLOAD_MAX_NUMBER_FILES', '128')))
 DATA_UPLOAD_MAX_MEMORY_SIZE = int(os.environ.get('DATA_UPLOAD_MAX_MEMORY_SIZE', str(200 * 1024 * 1024)))  # 200 MB
 FILE_UPLOAD_MAX_MEMORY_SIZE = int(os.environ.get('FILE_UPLOAD_MAX_MEMORY_SIZE', str(200 * 1024 * 1024)))   # 200 MB
@@ -247,6 +274,8 @@ CELERY_TASK_ROUTES = {
 QDRANT_URL = os.environ.get('QDRANT_URL', '')
 QDRANT_API_KEY = os.environ.get('QDRANT_API_KEY', '')
 QDRANT_LOCAL_PATH = os.environ.get('QDRANT_LOCAL_PATH', str(BASE_DIR / 'qdrant_storage'))
+LORE_LOCAL_QDRANT_BRIDGE_URL = os.environ.get('LORE_LOCAL_QDRANT_BRIDGE_URL', '')
+LORE_LOCAL_QDRANT_BRIDGE_TOKEN = os.environ.get('LORE_LOCAL_QDRANT_BRIDGE_TOKEN', '')
 
 # OCR & Tesseract Binary Auto-detection
 TESSERACT_CMD = os.environ.get('TESSERACT_CMD', '')

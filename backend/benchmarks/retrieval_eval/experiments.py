@@ -913,6 +913,7 @@ def _run_existing_lore(
         collection_id=col_id,
         as_of=as_of_val,
         enable_graph_expansion=True,
+        graph_timeout_ms=1000.0,
     )
     hits: List[RetrievedHit] = []
     for item in results:
@@ -1092,7 +1093,7 @@ def _run_controlled_experiment(
             as_of=rb.as_of,
             max_depth=2,
             max_nodes=12,
-            timeout_ms=250.0,
+            timeout_ms=1000.0,
             collection_id=g_col_id,
         )
         for exp in gres.get("expanded_chunks", []):

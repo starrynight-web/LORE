@@ -109,7 +109,7 @@ const translations: Record<Language, Record<string, string>> = {
     'upload.default_collection': 'Default Collection',
     'upload.bilingual_ocr_toggle': 'Enable Dual-Stream Bengali OCR (BanglaOCR + Tesseract Engine)',
     'upload.start_btn': 'Start Ingestion Pipeline',
-    'upload.processing_btn': 'Uploading & Ingesting...',
+    'upload.processing_btn': 'Uploading bytes...',
     'upload.files_selected': 'files selected',
     'upload.add_more': 'Add more files',
     'upload.clear_all': 'Clear all',

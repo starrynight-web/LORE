@@ -103,6 +103,16 @@ class EntityResolutionService:
                 return None
 
     @classmethod
+    def unload_gliner(cls) -> None:
+        """Releases cached GLiNER weights after extraction to bound worker RSS on CPU hosts."""
+        import gc
+
+        with cls._gliner_lock:
+            cls._shared_gliner_model = None
+            cls._gliner_attempted = False
+        gc.collect()
+
+    @classmethod
     def extract_mentions(cls, text: str) -> List[Dict[str, Any]]:
         """
         Zero-shot entity extraction via regex patterns and GLiNER pipeline fallback.

@@ -1,3 +1,4 @@
+import os
 import sys
 import threading
 import logging
@@ -14,9 +15,30 @@ class LoreEnterpriseConfig(AppConfig):
         # Register system checks
         from . import checks  # noqa: F401
 
-        # Skip warming during management commands that shouldn't load models
+        # Configure SQLite WAL mode and busy timeout for concurrent Celery + Django + MCP access
+        from django.db.backends.signals import connection_created
+
+        def _configure_sqlite_pragmas(sender, connection, **kwargs):
+            if getattr(connection, 'vendor', None) == 'sqlite':
+                db_name = str(connection.settings_dict.get('NAME', '') or '')
+                if db_name and db_name != ':memory:' and not db_name.startswith('file::memory:'):
+                    try:
+                        with connection.cursor() as cursor:
+                            cursor.execute('PRAGMA journal_mode=WAL;')
+                            cursor.execute('PRAGMA synchronous=NORMAL;')
+                            cursor.execute('PRAGMA busy_timeout=30000;')
+                    except Exception:
+                        pass
+
+        connection_created.connect(_configure_sqlite_pragmas, dispatch_uid='lore_sqlite_wal_pragmas')
+
+        # Skip warming during management commands or helper services (e.g., Qdrant bridge)
         skip_commands = {'makemigrations', 'migrate', 'collectstatic', 'showmigrations', 'sqlmigrate', 'dumpdata', 'loaddata'}
-        if any(cmd in sys.argv for cmd in skip_commands):
+        if (
+            any(cmd in sys.argv for cmd in skip_commands)
+            or os.environ.get('LORE_DISABLE_PREWARM', '').lower() in ('1', 'true', 'yes')
+            or os.environ.get('LORE_LOCAL_QDRANT_BRIDGE_OWNED') == '1'
+        ):
             return
 
         def _prewarm_subsystems():

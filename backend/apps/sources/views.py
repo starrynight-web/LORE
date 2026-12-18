@@ -1,11 +1,13 @@
 import os
 import time
+import uuid
 from typing import Any, Dict
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
 from django.conf import settings
+from django.db import transaction
 
 import csv
 from django.http import HttpResponse
@@ -28,7 +30,10 @@ from apps.ingestion.batch import (
     WorkloadConcurrencyGate,
     compute_idempotency_key,
     dispatch_job_to_celery,
+    flush_test_post_commit,
     get_workload_queue_name,
+    schedule_post_commit,
+    verify_file_durably_stored,
 )
 from apps.ingestion.tasks import process_ingestion_pipeline, process_document_job
 from apps.ingestion.pipeline.extractors import (
@@ -105,7 +110,7 @@ class SourceDocumentViewSet(viewsets.ModelViewSet):
         return qs.distinct()
 
     def _ingest_single_file(self, file_obj, workspace, collection, user, title=None, description='', authority_level=3, ingestion_config=None):
-        """Validates, stores, registers, and triggers pipeline ingestion for a single document."""
+        """Validates, durably stores, registers, and dispatches pipeline ingestion for a single document."""
         # 1. Validate file size, magic bytes, and format support
         sec_meta = StorageSecurityService.inspect_and_validate(file_obj)
 
@@ -113,38 +118,6 @@ class SourceDocumentViewSet(viewsets.ModelViewSet):
         from apps.subscriptions.services import QuotaEnforcementService
         QuotaEnforcementService.check_upload_quota(workspace.organization, sec_meta['file_size'])
 
-        # 3. Create SourceDocument anchored strictly to this file's identity
-        doc = SourceDocument.objects.create(
-            organization=workspace.organization,
-            workspace=workspace,
-            collection=collection,
-            owner=user,
-            title=title or file_obj.name,
-            description=description,
-            original_filename=file_obj.name,
-            mime_type=sec_meta['mime_type'],
-            file_size=sec_meta['file_size'],
-            file_hash=sec_meta['file_hash'],
-            file_obj=file_obj,
-            document_type=sec_meta['document_type'],
-            authority_level=authority_level,
-            status='queued'
-        )
-
-        # Record usage
-        QuotaEnforcementService.record_upload(workspace.organization, workspace, sec_meta['file_size'])
-
-        # 4. Create initial DocumentVersion
-        DocumentVersion.objects.create(
-            document=doc,
-            version_number=1,
-            file_hash=sec_meta['file_hash'],
-            file_obj=doc.file_obj,
-            change_summary='Initial upload',
-            is_current=True
-        )
-
-        # 5. Create IngestionJob with deterministic workload routing & idempotency
         workload_class = classify_ingestion_workload(
             doc_type=sec_meta['document_type'],
             filename=file_obj.name,
@@ -162,8 +135,16 @@ class SourceDocumentViewSet(viewsets.ModelViewSet):
             file_hash=sec_meta['file_hash'],
             version_number=1,
         )
+        trace_id = f"ing-{uuid.uuid4().hex[:12]}"
+        effective_eager = bool(getattr(settings, 'CELERY_TASK_ALWAYS_EAGER', False))
 
-        stage_timings = {
+        stage_timings: Dict[str, Any] = {
+            'trace_id': trace_id,
+            'dispatch': {
+                'status': 'eager' if effective_eager else 'pending_commit',
+                'queue_name': queue_name,
+                'workload_class': workload_class,
+            },
             'routing': {
                 'workload_class': workload_class,
                 'queue_name': queue_name,
@@ -181,43 +162,86 @@ class SourceDocumentViewSet(viewsets.ModelViewSet):
                 'force_llm_extraction': bool(ingestion_config.get('force_llm_extraction', False)),
             }
 
-        job = IngestionJob.objects.create(
-            document=doc,
-            organization=workspace.organization,
-            workspace=workspace,
-            status='queued',
-            current_stage='inspection',
-            workload_class=workload_class,
-            queue_name=queue_name,
-            idempotency_key=idempotency_key,
-            stage_timings=stage_timings,
-        )
+        with transaction.atomic():
+            # 3. Create SourceDocument anchored strictly to this file's identity
+            doc = SourceDocument.objects.create(
+                organization=workspace.organization,
+                workspace=workspace,
+                collection=collection,
+                owner=user,
+                title=title or file_obj.name,
+                description=description,
+                original_filename=file_obj.name,
+                mime_type=sec_meta['mime_type'],
+                file_size=sec_meta['file_size'],
+                file_hash=sec_meta['file_hash'],
+                file_obj=file_obj,
+                document_type=sec_meta['document_type'],
+                authority_level=authority_level,
+                status='queued'
+            )
+            verify_file_durably_stored(doc)
 
-        if ingestion_config:
-            from apps.ingestion.s3_langgraph import TransientIngestionContext
-            TransientIngestionContext.set(str(job.id), ingestion_config)
-            TransientIngestionContext.set(str(doc.id), ingestion_config)
+            # Record usage
+            QuotaEnforcementService.record_upload(workspace.organization, workspace, sec_meta['file_size'])
 
-        # 6. Log Audit Event
-        AuditEvent.objects.create(
-            organization=workspace.organization,
-            workspace=workspace,
-            user=user,
-            event_type='document_uploaded',
-            target_type='document',
-            target_id=str(doc.id),
-            details={'filename': file_obj.name, 'size': sec_meta['file_size'], 'sha256': sec_meta['file_hash']}
-        )
+            # 4. Create initial DocumentVersion
+            DocumentVersion.objects.create(
+                document=doc,
+                version_number=1,
+                file_hash=sec_meta['file_hash'],
+                file_obj=doc.file_obj,
+                change_summary='Initial upload',
+                is_current=True
+            )
 
-        # 7. Dispatch background ingestion task
-        if getattr(settings, 'CELERY_TASK_ALWAYS_EAGER', True):
-            with WorkloadConcurrencyGate.acquire(workload_class):
-                process_ingestion_pipeline(str(job.id), ingestion_config=ingestion_config)
-            doc.refresh_from_db()
-            job.refresh_from_db()
-        else:
-            dispatch_job_to_celery(job)
+            # 5. Create IngestionJob with deterministic workload routing & idempotency
+            job = IngestionJob.objects.create(
+                document=doc,
+                organization=workspace.organization,
+                workspace=workspace,
+                status='queued',
+                current_stage='queued',
+                workload_class=workload_class,
+                queue_name=queue_name,
+                idempotency_key=idempotency_key,
+                stage_timings=stage_timings,
+            )
 
+            if ingestion_config:
+                from apps.ingestion.s3_langgraph import TransientIngestionContext
+                TransientIngestionContext.set(str(job.id), ingestion_config)
+                TransientIngestionContext.set(str(doc.id), ingestion_config)
+
+            # 6. Log Audit Event
+            AuditEvent.objects.create(
+                organization=workspace.organization,
+                workspace=workspace,
+                user=user,
+                event_type='document_uploaded',
+                target_type='document',
+                target_id=str(doc.id),
+                details={
+                    'filename': file_obj.name,
+                    'size': sec_meta['file_size'],
+                    'sha256': sec_meta['file_hash'],
+                    'trace_id': trace_id,
+                    'queue_name': queue_name,
+                }
+            )
+
+            # 7. Dispatch background ingestion task strictly post-commit
+            if effective_eager:
+                def _run_eager():
+                    with WorkloadConcurrencyGate.acquire(workload_class):
+                        process_ingestion_pipeline(str(job.id), ingestion_config=ingestion_config)
+                schedule_post_commit(_run_eager)
+            else:
+                schedule_post_commit(lambda: dispatch_job_to_celery(job))
+
+        flush_test_post_commit()
+        doc.refresh_from_db()
+        job.refresh_from_db()
         return doc, job
 
     def create(self, request, *args, **kwargs):
@@ -472,19 +496,30 @@ class SourceDocumentViewSet(viewsets.ModelViewSet):
             titles_map=titles_map,
             base_title=base_title,
             deduplicate=deduplicate,
+            ingestion_config=ingestion_config,
         )
         batch = batch_res['batch']
-        successful_docs = [
-            {
+        dispatch_res = batch_res.get('dispatch_result') or {}
+        failed_dispatches = dispatch_res.get('failed_dispatches') or []
+        successful_docs = []
+        for entry in batch_res['successful']:
+            j_obj = entry['job_obj']
+            j_timings = (getattr(j_obj, 'stage_timings', None) or {}) if j_obj is not None else {}
+            j_disp = j_timings.get('dispatch') or {}
+            successful_docs.append({
                 'document': SourceDocumentSerializer(entry['document_obj']).data,
-                'job_id': str(entry['job_obj'].id) if entry['job_obj'] is not None else None,
+                'job_id': str(j_obj.id) if j_obj is not None else None,
                 'status': entry['document_obj'].status,
+                'job_status': j_obj.status if j_obj is not None else None,
+                'current_stage': j_obj.current_stage if j_obj is not None else None,
+                'queue_name': j_obj.queue_name if j_obj is not None else None,
+                'trace_id': j_timings.get('trace_id'),
+                'dispatch_status': j_disp.get('status') or ('eager' if getattr(settings, 'CELERY_TASK_ALWAYS_EAGER', False) else 'queued'),
+                'dispatch_error': j_disp.get('error'),
                 'workload_class': entry['workload_class'],
                 'deduplicated': entry['deduplicated'],
                 'duplicate_of': entry['duplicate_of'],
-            }
-            for entry in batch_res['successful']
-        ]
+            })
         failed_files = batch_res['failed']
 
         overall_status = 'success' if not failed_files else ('partial_success' if successful_docs else 'failed')
@@ -494,6 +529,8 @@ class SourceDocumentViewSet(viewsets.ModelViewSet):
             'status': overall_status,
             'batch_id': str(batch.id),
             'batch_status': batch.status,
+            'dispatch_status': 'dispatch_failed' if failed_dispatches else ('eager' if getattr(settings, 'CELERY_TASK_ALWAYS_EAGER', False) else 'dispatched'),
+            'dispatch_errors': failed_dispatches,
             'visual_jobs_count': batch.visual_jobs_count,
             'lightweight_jobs_count': batch.lightweight_jobs_count,
             'skipped_duplicate_count': batch.skipped_duplicate_count,
@@ -506,7 +543,8 @@ class SourceDocumentViewSet(viewsets.ModelViewSet):
             'job_ids': [item['job_id'] for item in successful_docs if item['job_id']],
             'document': successful_docs[0]['document'] if successful_docs else None,
             'job_id': successful_docs[0]['job_id'] if successful_docs else None,
-            'doc_status': successful_docs[0]['status'] if successful_docs else None
+            'doc_status': successful_docs[0]['status'] if successful_docs else None,
+            'trace_id': successful_docs[0]['trace_id'] if successful_docs else None,
         }, status=http_status)
 
     def perform_destroy(self, instance):
@@ -547,22 +585,54 @@ class SourceDocumentViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def reprocess(self, request, pk=None):
         doc = self.get_object()
-        job = IngestionJob.objects.create(
-            document=doc,
-            organization=doc.organization,
-            workspace=doc.workspace,
-            status='queued',
-            current_stage='inspection'
+        workload_class = classify_ingestion_workload(
+            doc_type=doc.document_type,
+            filename=doc.original_filename,
+            mime_type=getattr(doc, 'mime_type', ''),
         )
-        if getattr(settings, 'CELERY_TASK_ALWAYS_EAGER', True):
-            process_ingestion_pipeline(str(job.id))
-            doc.refresh_from_db()
-            job.refresh_from_db()
-        else:
-            task: Any = process_document_job
-            task.delay(str(job.id))
+        queue_name = get_workload_queue_name(workload_class)
+        trace_id = f"ing-{uuid.uuid4().hex[:12]}"
+        effective_eager = bool(getattr(settings, 'CELERY_TASK_ALWAYS_EAGER', False))
+        dispatch_info: Dict[str, Any] = {}
 
-        return Response({'message': 'Reprocessing triggered', 'job_id': str(job.id)})
+        with transaction.atomic():
+            job = IngestionJob.objects.create(
+                document=doc,
+                organization=doc.organization,
+                workspace=doc.workspace,
+                status='queued',
+                current_stage='queued',
+                workload_class=workload_class,
+                queue_name=queue_name,
+                stage_timings={
+                    'trace_id': trace_id,
+                    'dispatch': {
+                        'status': 'eager' if effective_eager else 'pending_commit',
+                        'queue_name': queue_name,
+                        'workload_class': workload_class,
+                    },
+                },
+            )
+            if effective_eager:
+                schedule_post_commit(lambda: process_ingestion_pipeline(str(job.id)))
+            else:
+                def _disp():
+                    nonlocal dispatch_info
+                    dispatch_info = dispatch_job_to_celery(job)
+                schedule_post_commit(_disp)
+
+        flush_test_post_commit()
+        doc.refresh_from_db()
+        job.refresh_from_db()
+
+        return Response({
+            'message': 'Reprocessing triggered',
+            'job_id': str(job.id),
+            'status': job.status,
+            'queue_name': job.queue_name,
+            'trace_id': trace_id,
+            'dispatch_status': dispatch_info.get('dispatch_status') or ('eager' if effective_eager else 'dispatched'),
+        })
 
     @action(detail=False, methods=['post'], url_path='live-ocr', permission_classes=[permissions.AllowAny])
     def live_ocr(self, request):

@@ -198,6 +198,11 @@ def is_remote_model_allowed(
     auth_reason = "No explicit authorization found in tenant policy or workspace configuration."
 
     if policy_context and isinstance(policy_context, dict):
+        if policy_context.get('allow_remote_llm') is False or policy_context.get('allow_remote_models') is False:
+            return (
+                False,
+                f"Execution mode '{active_mode.value}' blocked: Explicit tenant policy_context prohibits remote LLM transmission."
+            )
         if policy_context.get('allow_remote_llm') is True or policy_context.get('allow_remote_models') is True:
             tenant_authorized = True
             auth_reason = "Authorized via explicit policy_context.allow_remote_llm"

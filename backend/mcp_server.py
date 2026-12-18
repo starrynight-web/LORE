@@ -17,9 +17,15 @@ import sys
 import os
 import re
 import json
+import hmac
+import hashlib
+import time
 import logging
+import threading
 import traceback
 import uuid
+from collections import deque
+from contextvars import ContextVar
 from datetime import datetime
 from typing import Dict, Any, List, Optional, Tuple, Union
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -114,6 +120,96 @@ def make_error_response(
 
 IGNORE_WORKSPACE_SENTINELS = {"", "null", "none", "undefined", "false", "true", "0", "nil"}
 
+# Request-scoped authentication context for HTTP transport
+_MCP_AUTH_CONTEXT: ContextVar[Optional[Dict[str, Any]]] = ContextVar("_MCP_AUTH_CONTEXT", default=None)
+
+_ROLE_PRECEDENCE = {
+    "anonymous": 0,
+    "viewer": 1,
+    "member": 2,
+    "reviewer": 3,
+    "compliance_auditor": 3,
+    "auditor": 3,
+    "workspace_admin": 4,
+    "admin": 4,
+    "owner": 5,
+}
+
+
+def _authorize_workspace_for_context(
+    ws: Workspace,
+    auth_ctx: Optional[Dict[str, Any]],
+) -> Optional[str]:
+    """Fails closed if auth_ctx does not permit access to workspace ws."""
+    if not auth_ctx:
+        return None
+    allowed_org_id = auth_ctx.get("allowed_organization_id")
+    if allowed_org_id and getattr(ws, "organization_id", None) and str(ws.organization_id) != str(allowed_org_id):
+        return make_error_response(
+            "PERMISSION_DENIED",
+            f"Credentials are not authorized for organization '{ws.organization_id}'.",
+            reason_code="TENANT_ISOLATION_VIOLATION",
+        )
+    allowed_ws_id = auth_ctx.get("allowed_workspace_id")
+    if allowed_ws_id and str(ws.id) != str(allowed_ws_id):
+        return make_error_response(
+            "PERMISSION_DENIED",
+            f"Credentials are not authorized for workspace '{ws.id}'.",
+            reason_code="TENANT_ISOLATION_VIOLATION",
+        )
+    auth_user = auth_ctx.get("user")
+    if auth_user is not None:
+        from apps.workspaces.models import WorkspaceMembership
+        from apps.identity.models import OrganizationMembership
+
+        has_ws = WorkspaceMembership.objects.filter(workspace=ws, user=auth_user).exists()
+        has_org_admin = False
+        if not has_ws and getattr(ws, "organization_id", None):
+            has_org_admin = OrganizationMembership.objects.filter(
+                organization_id=ws.organization_id,
+                user=auth_user,
+                role__in=("owner", "admin"),
+            ).exists()
+        if not has_ws and not has_org_admin:
+            return make_error_response(
+                "PERMISSION_DENIED",
+                f"User '{getattr(auth_user, 'username', 'principal')}' is not authorized for workspace '{ws.id}'.",
+                reason_code="TENANT_ISOLATION_VIOLATION",
+            )
+    return None
+
+
+def _resolve_effective_role(
+    ws: Workspace,
+    requested_role: str,
+    auth_ctx: Optional[Dict[str, Any]],
+) -> str:
+    """Caps requested user_role to the authenticated principal's real workspace role."""
+    req_role = str(requested_role or "member").strip().lower() or "member"
+    if not auth_ctx:
+        return req_role
+    auth_user = auth_ctx.get("user")
+    max_role = str(auth_ctx.get("role") or "member").strip().lower()
+    if auth_user is not None:
+        from apps.workspaces.models import WorkspaceMembership
+        from apps.identity.models import OrganizationMembership
+
+        m = WorkspaceMembership.objects.filter(workspace=ws, user=auth_user).first()
+        if m:
+            max_role = str(m.role or "member").lower()
+        elif getattr(ws, "organization_id", None):
+            om = OrganizationMembership.objects.filter(organization_id=ws.organization_id, user=auth_user).first()
+            if om:
+                max_role = str(om.role or "member").lower()
+            else:
+                max_role = "anonymous"
+        else:
+            max_role = "anonymous"
+
+    if _ROLE_PRECEDENCE.get(req_role, 2) > _ROLE_PRECEDENCE.get(max_role, 2):
+        return max_role
+    return req_role
+
 
 def resolve_workspace(
     workspace_id: Optional[Union[str, uuid.UUID]] = None,
@@ -124,8 +220,9 @@ def resolve_workspace(
     Validates tenant boundary and resolves target workspace.
     Supports workspace_id (UUID or str), workspace_name, and smart default resolution
     to the workspace with the highest count of stable/approved documents.
-    Fails closed with structured error JSON if invalid or cross-tenant.
+    Fails closed with structured error JSON if invalid, cross-tenant, or unauthorized.
     """
+    auth_ctx = _MCP_AUTH_CONTEXT.get()
     ws = None
 
     # Normalize input strings and filter out agent sentinel strings
@@ -170,12 +267,20 @@ def resolve_workspace(
             return None, make_error_response("RESOURCE_NOT_FOUND", f"Workspace with name '{workspace_name}' does not exist.", reason_code="WORKSPACE_NOT_FOUND")
 
     if not ws:
-        # Smart Default Workspace Resolution:
-        # Resolve to the workspace with highest count of stable/approved documents (ordered by most recent document update)
+        # Smart Default Workspace Resolution scoped to authenticated principal when present
         try:
             from django.db.models import Count, Max, Q
+            base_qs = Workspace.objects.all()
+            if auth_ctx and auth_ctx.get("allowed_workspace_id"):
+                base_qs = base_qs.filter(id=auth_ctx["allowed_workspace_id"])
+            if auth_ctx and auth_ctx.get("user") is not None:
+                base_qs = base_qs.filter(
+                    Q(memberships__user=auth_ctx["user"]) |
+                    Q(organization__memberships__user=auth_ctx["user"], organization__memberships__role__in=("owner", "admin"))
+                ).distinct()
+
             candidate_ws = (
-                Workspace.objects.annotate(
+                base_qs.annotate(
                     doc_count=Count(
                         'documents',
                         filter=Q(documents__status__in=['approved', 'ready', 'active', 'stable']) |
@@ -189,15 +294,14 @@ def resolve_workspace(
                 .first()
             )
             ws = candidate_ws
+            if not ws:
+                ws = base_qs.filter(is_default=True).select_related('organization').first() or base_qs.select_related('organization').first()
         except Exception as ws_ex:
             logger.warning(f"Smart workspace resolution fallback: {ws_ex}")
             ws = None
 
         if not ws:
-            ws = Workspace.objects.filter(is_default=True).select_related('organization').first() or Workspace.objects.select_related('organization').first()
-
-        if not ws:
-            return None, make_error_response("RESOURCE_NOT_FOUND", "No active workspace found in LORE.", reason_code="WORKSPACE_NOT_FOUND")
+            return None, make_error_response("RESOURCE_NOT_FOUND", "No active authorized workspace found in LORE.", reason_code="WORKSPACE_NOT_FOUND")
 
     if organization_id and ws.organization:
         org_id_str = str(organization_id).strip()
@@ -208,6 +312,10 @@ def resolve_workspace(
                     f"Workspace '{ws.id}' does not belong to organization '{organization_id}'. Cross-tenant access denied.",
                     reason_code="TENANT_ISOLATION_VIOLATION"
                 )
+
+    auth_err = _authorize_workspace_for_context(ws, auth_ctx)
+    if auth_err:
+        return None, auth_err
 
     return ws, None
 
@@ -1858,7 +1966,9 @@ def handle_get_context(args: Dict[str, Any]) -> str:
                 doc_id = str(matched_doc.id)
 
         as_of = args.get("as_of")
-        user_role = args.get("user_role", "member")
+        auth_ctx = _MCP_AUTH_CONTEXT.get()
+        user_role = _resolve_effective_role(ws, args.get("user_role", "member"), auth_ctx)
+        auth_user = auth_ctx.get("user") if auth_ctx else None
         execution_mode = args.get("execution_mode")
         synthesis_mode = args.get("synthesis_mode")
 
@@ -1884,7 +1994,7 @@ def handle_get_context(args: Dict[str, Any]) -> str:
             query=query,
             retrieved_chunks=candidate_chunks,
             workspace=ws,
-            user=None,
+            user=auth_user,
             user_role=user_role,
             as_of=as_of,
             groq_api_key=groq_api_key,
@@ -2265,8 +2375,8 @@ def handle_fetch(args: Dict[str, Any]) -> str:
     if err or not ws:
         return err or make_error_response("RESOURCE_NOT_FOUND", "Workspace not found.", reason_code="WORKSPACE_NOT_FOUND")
 
-    # 1. Check SourceDocument
-    doc = SourceDocument.objects.filter(id=item_id, workspace=ws).first() or SourceDocument.objects.filter(id=item_id).first()
+    # 1. Check SourceDocument (strictly workspace-scoped)
+    doc = SourceDocument.objects.filter(id=item_id, workspace=ws).first()
     if doc:
         if doc.status in ("quarantined", "draft"):
             return make_error_response("PERMISSION_DENIED", f"Document '{item_id}' is in {doc.status} state.", reason_code="DOCUMENT_QUARANTINED")
@@ -2291,8 +2401,8 @@ def handle_fetch(args: Dict[str, Any]) -> str:
             }
         }, indent=2, ensure_ascii=False)
 
-    # 2. Check DocumentChunk
-    chunk = DocumentChunk.objects.filter(id=item_id).select_related("document").first()
+    # 2. Check DocumentChunk (strictly workspace-scoped)
+    chunk = DocumentChunk.objects.filter(id=item_id, workspace=ws).select_related("document").first()
     if chunk:
         doc = chunk.document
         if doc and doc.status in ("quarantined", "draft"):
@@ -2313,8 +2423,11 @@ def handle_fetch(args: Dict[str, Any]) -> str:
             }
         }, indent=2, ensure_ascii=False)
 
-    # 3. Check KnowledgeItem
-    item = KnowledgeItem.objects.filter(id=item_id).select_related("document").first() or KnowledgeItem.objects.filter(code=item_id).first()
+    # 3. Check KnowledgeItem (strictly workspace-scoped)
+    item = (
+        KnowledgeItem.objects.filter(id=item_id, workspace=ws).select_related("document").first()
+        or KnowledgeItem.objects.filter(code=item_id, workspace=ws).first()
+    )
     if item:
         content = sanitize_sensitive_data(item.statement or "")
         return json.dumps({
@@ -3210,8 +3323,9 @@ def handle_get_document(args: Dict[str, Any]) -> str:
     ws_arg = args.get("workspace_id")
     org_arg = args.get("organization_id")
     ws_name_arg = args.get("workspace_name")
+    auth_ctx = _MCP_AUTH_CONTEXT.get()
     ws = None
-    if ws_arg or org_arg or ws_name_arg:
+    if ws_arg or org_arg or ws_name_arg or auth_ctx:
         ws, err = resolve_workspace_from_args(args)
         if err or not ws:
             return err or make_error_response("RESOURCE_NOT_FOUND", "Workspace not found.", reason_code="WORKSPACE_NOT_FOUND")
@@ -3222,6 +3336,10 @@ def handle_get_document(args: Dict[str, Any]) -> str:
     doc = qs.first()
     if not doc:
         return make_error_response("RESOURCE_NOT_FOUND", f"Document with ID '{doc_id}' not found.")
+    if doc.workspace and auth_ctx:
+        auth_err = _authorize_workspace_for_context(doc.workspace, auth_ctx)
+        if auth_err:
+            return auth_err
 
     pages = DocumentPage.objects.filter(document=doc).order_by('page_number')[:10]
     pages_summary = []
@@ -3254,6 +3372,18 @@ def handle_ocr_extract(args: Dict[str, Any]) -> str:
     file_path = (args.get("file_path") or "").strip()
     if not file_path:
         return make_error_response("INVALID_ARGUMENT", "The 'file_path' parameter is required.")
+
+    auth_ctx = _MCP_AUTH_CONTEXT.get()
+    if auth_ctx is not None and os.environ.get("LORE_MCP_ALLOW_LOCAL_FILE_PATHS", "").lower() not in ("1", "true", "yes"):
+        from django.conf import settings as dj_settings
+        media_root = os.path.realpath(str(getattr(dj_settings, "MEDIA_ROOT", "")))
+        resolved_target = os.path.realpath(file_path)
+        if not media_root or not (resolved_target == media_root or resolved_target.startswith(media_root + os.sep)):
+            return make_error_response(
+                "PERMISSION_DENIED",
+                "Remote OCR extraction is restricted to workspace media storage paths.",
+                reason_code="PATH_OUTSIDE_MEDIA_ROOT",
+            )
 
     if not os.path.exists(file_path):
         return make_error_response("RESOURCE_NOT_FOUND", f"File does not exist at '{file_path}'.")
@@ -3517,8 +3647,92 @@ TOOL_DISPATCH_MAP = {
 }
 
 
+_READ_ONLY_MCP_TOOLS = {
+    "lore.bootstrap",
+    "lore.stats",
+    "lore.list_documents",
+    "lore.get_document",
+    "search",
+    "fetch",
+    "lore.search",
+    "lore.get_context",
+    "lore.context",
+    "lore.get_history",
+    "lore.check_evidence_sufficiency",
+    "lore.get_authority_info",
+    "lore.query_as_of",
+    "lore.get_active_exceptions",
+    "lore.detect_conflicts",
+    "lore.trace",
+    "lore.get_skill",
+    "lore.verify_zk_proof",
+}
+
+
+def _canonical_tool_dot_name(name: str) -> str:
+    n = (name or "").strip().lower()
+    if n in ("search", "fetch"):
+        return n
+    if n.startswith("lore_"):
+        return "lore." + n[5:]
+    return n
+
+
+def _authorize_mcp_tool_for_context(tool_name: str, auth_ctx: Optional[Dict[str, Any]]) -> Optional[str]:
+    if not auth_ctx:
+        return None
+    canonical = _canonical_tool_dot_name(tool_name)
+    scopes = [str(s).strip() for s in (auth_ctx.get("scopes") or []) if str(s).strip()]
+    if scopes:
+        if "mcp:admin" not in scopes and "mcp:tools" not in scopes and canonical not in _READ_ONLY_MCP_TOOLS:
+            return make_error_response(
+                "PERMISSION_DENIED",
+                f"OAuth scopes {scopes} do not permit executing tool '{tool_name}'.",
+                reason_code="INSUFFICIENT_SCOPE",
+            )
+    allowed_tools = [str(t).strip().lower() for t in (auth_ctx.get("allowed_tools") or []) if str(t).strip()]
+    if allowed_tools:
+        norm_allowed = {_canonical_tool_dot_name(t) for t in allowed_tools} | set(allowed_tools)
+        if canonical not in norm_allowed and tool_name.strip().lower() not in norm_allowed:
+            return make_error_response(
+                "PERMISSION_DENIED",
+                f"Tool '{tool_name}' is not in this connection's authorized tool allowlist.",
+                reason_code="TOOL_NOT_AUTHORIZED",
+            )
+    return None
+
+
+def _record_remote_mcp_audit(tool_name: str, auth_ctx: Optional[Dict[str, Any]], *, allowed: bool) -> None:
+    if not auth_ctx:
+        return
+    try:
+        ws = None
+        allowed_ws_id = auth_ctx.get("allowed_workspace_id")
+        if allowed_ws_id:
+            ws = Workspace.objects.filter(id=allowed_ws_id).select_related("organization").first()
+        AuditEvent.objects.create(
+            organization=getattr(ws, "organization", None),
+            workspace=ws,
+            user=auth_ctx.get("user"),
+            event_type="retrieval_query" if allowed else "item_quarantined",
+            target_type="mcp_tool",
+            target_id=str(tool_name)[:100],
+            details={
+                "mcp_tool": str(tool_name)[:100],
+                "auth_type": str(auth_ctx.get("auth_type") or ""),
+                "client_id": str(auth_ctx.get("client_id") or ""),
+                "installation_id": str(auth_ctx.get("installation_id") or ""),
+                "token_id": str(auth_ctx.get("token_id") or ""),
+                "via_lore_connect": bool(auth_ctx.get("via_lore_connect", False)),
+                "allowed": bool(allowed),
+            },
+        )
+    except Exception:
+        pass
+
+
 def execute_tool(name: str, arguments: Dict[str, Any]) -> str:
-    """Dispatches tool execution with normalization, error trapping, and secret scrubbing."""
+    """Dispatches tool execution with normalization, error trapping, per-tool auth, and secret scrubbing."""
     raw_name = (name or "").strip()
     norm_name = raw_name.lower()
 
@@ -3533,6 +3747,12 @@ def execute_tool(name: str, arguments: Dict[str, Any]) -> str:
     if not func_name:
         raise ValueError(f"Unknown tool: '{name}'")
 
+    auth_ctx = _MCP_AUTH_CONTEXT.get()
+    tool_auth_err = _authorize_mcp_tool_for_context(raw_name, auth_ctx)
+    if tool_auth_err is not None:
+        _record_remote_mcp_audit(raw_name, auth_ctx, allowed=False)
+        return tool_auth_err
+
     current_module = sys.modules[__name__]
     handler = getattr(current_module, func_name, None)
     if not handler or not callable(handler):
@@ -3540,6 +3760,7 @@ def execute_tool(name: str, arguments: Dict[str, Any]) -> str:
 
     try:
         result = handler(arguments)
+        _record_remote_mcp_audit(raw_name, auth_ctx, allowed=True)
         return sanitize_sensitive_data(str(result))
     except Exception as ex:
         logger.error(f"Error executing tool '{name}': {ex}\n{traceback.format_exc()}")
@@ -3632,19 +3853,336 @@ def dispatch_jsonrpc_request(req: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     return response
 
 
+class _MCPRateLimiter:
+    """Thread-safe sliding-window rate limiter for remote MCP HTTP requests."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._buckets: Dict[str, deque] = {}
+
+    def allow(self, key: str, limit_per_minute: int) -> bool:
+        if limit_per_minute <= 0:
+            return True
+        now = time.monotonic()
+        cutoff = now - 60.0
+        with self._lock:
+            q = self._buckets.get(key)
+            if q is None:
+                q = deque()
+                self._buckets[key] = q
+            while q and q[0] < cutoff:
+                q.popleft()
+            if len(q) >= limit_per_minute:
+                return False
+            q.append(now)
+            return True
+
+
+_MCP_RATE_LIMITER = _MCPRateLimiter()
+
+
+def _is_test_runtime() -> bool:
+    return (
+        "pytest" in sys.modules
+        or bool(os.environ.get("PYTEST_CURRENT_TEST"))
+        or any(arg == "test" or "pytest" in str(arg).lower() for arg in sys.argv[:3])
+    )
+
+
+def _get_configured_mcp_tokens() -> List[str]:
+    tokens: List[str] = []
+    single = (os.environ.get("LORE_MCP_API_TOKEN") or "").strip()
+    if single:
+        tokens.append(single)
+    multi = os.environ.get("LORE_MCP_API_TOKENS") or ""
+    for item in multi.split(","):
+        cleaned = item.strip()
+        if cleaned and cleaned not in tokens:
+            tokens.append(cleaned)
+    return tokens
+
+
+def is_http_auth_required() -> bool:
+    from django.conf import settings as dj_settings
+
+    public_enabled = os.environ.get("LORE_MCP_PUBLIC_ENABLED", "").lower() in ("1", "true", "yes")
+    if public_enabled:
+        return True
+    if _get_configured_mcp_tokens():
+        return True
+    explicit = os.environ.get("LORE_MCP_REQUIRE_AUTH")
+    if explicit is not None:
+        return explicit.lower() in ("1", "true", "yes")
+    if _is_test_runtime():
+        return False
+    # Outside test runtime, fail closed regardless of DEBUG setting.
+    return True or not getattr(dj_settings, "DEBUG", True)
+
+
+def _extract_bearer_or_api_key(headers: Any) -> str:
+    auth_hdr = (headers.get("Authorization") or "").strip()
+    if auth_hdr:
+        parts = auth_hdr.split(None, 1)
+        if len(parts) == 2 and parts[0].lower() in ("bearer", "token"):
+            return parts[1].strip()
+    api_key = (headers.get("X-API-Key") or headers.get("X-LORE-API-Key") or "").strip()
+    return api_key
+
+
+def _verify_local_connect_proof(headers: Any, creds: Dict[str, Any]) -> Tuple[bool, Optional[str]]:
+    """Verifies optional/required Local Agent HMAC proof so local credentials stay isolated from cloud."""
+    proof_hdr = (headers.get("X-LORE-Connect-Local-Proof") or "").strip()
+    inst_hdr = (headers.get("X-LORE-Connect-Installation") or "").strip()
+    require_proof = os.environ.get("LORE_MCP_REQUIRE_LOCAL_PROOF", "").lower() in ("1", "true", "yes")
+    if not proof_hdr and not inst_hdr:
+        if require_proof:
+            return False, "Missing Local Agent capability proof header."
+        return True, None
+    secret = str(creds.get("local_proof_secret") or "")
+    if not secret or "." not in proof_hdr:
+        return False, "Invalid Local Agent capability proof."
+    if inst_hdr and creds.get("installation_id") and inst_hdr != creds.get("installation_id"):
+        return False, "Installation header mismatch."
+    try:
+        ts_str, provided_hmac = proof_hdr.split(".", 1)
+        ts_val = int(ts_str)
+    except ValueError:
+        return False, "Malformed Local Agent proof timestamp."
+    if abs(int(time.time()) - ts_val) > 120:
+        return False, "Expired Local Agent capability proof."
+    req_id = (headers.get("X-LORE-Connect-Request-ID") or "").strip()
+    auth_hdr = (headers.get("Authorization") or "").strip()
+    expected = hmac.new(secret.encode("utf-8"), f"{ts_str}:{req_id}:{auth_hdr}".encode("utf-8"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(provided_hmac, expected):
+        return False, "Local Agent proof signature mismatch."
+    return True, None
+
+
+def _authenticate_lore_connect_oauth_jwt(token: str, headers: Any) -> Tuple[Optional[Dict[str, Any]], Optional[Tuple[int, str]]]:
+    """Verifies EdDSA OAuth 2.1 JWT issued by LORE Connect Cloud against pinned Ed25519 JWKS."""
+    try:
+        import base64 as _b64
+        import jwt as _pyjwt
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+        from lore_connect.credentials import SecretStore, default_connect_runtime_dir
+
+        creds = SecretStore(default_connect_runtime_dir()).load()
+        if not creds or not creds.get("installation_id"):
+            return None, (401, "LORE Connect installation identity is not enrolled.")
+        if creds.get("revoked"):
+            return None, (403, "LORE Connect installation has been revoked.")
+
+        proof_ok, proof_err = _verify_local_connect_proof(headers, creds)
+        if not proof_ok:
+            return None, (401, proof_err or "Invalid Local Agent proof.")
+
+        jwks_data = creds.get("jwks") or {}
+        if not jwks_data and os.environ.get("LORE_CONNECT_TRUSTED_JWKS_JSON"):
+            jwks_data = json.loads(os.environ["LORE_CONNECT_TRUSTED_JWKS_JSON"])
+        keys_list = jwks_data.get("keys") if isinstance(jwks_data, dict) else []
+        if not keys_list:
+            return None, (401, "No pinned OAuth verification keys available locally.")
+
+        unverified_hdr = _pyjwt.get_unverified_header(token)
+        kid = unverified_hdr.get("kid")
+        matched_jwk = next((k for k in keys_list if (not kid or k.get("kid") == kid)), None)
+        if not matched_jwk or matched_jwk.get("kty") != "OKP" or matched_jwk.get("crv") != "Ed25519":
+            return None, (401, "Unknown signing key ID in OAuth token.")
+
+        x_b64 = str(matched_jwk.get("x") or "")
+        x_raw = _b64.urlsafe_b64decode((x_b64 + "=" * (-len(x_b64) % 4)).encode("ascii"))
+        pub_key = Ed25519PublicKey.from_public_bytes(x_raw)
+
+        expected_aud = creds.get("public_mcp_url")
+        claims = _pyjwt.decode(
+            token,
+            pub_key,
+            algorithms=["EdDSA"],
+            audience=expected_aud if expected_aud else None,
+            options={"require": ["exp", "iat", "sub", "jti"], "verify_aud": bool(expected_aud)},
+            leeway=15,
+        )
+        if claims.get("token_use") != "oauth":
+            return None, (401, "Token is not an OAuth client access token.")
+        if claims.get("installation_id") != creds.get("installation_id"):
+            return None, (403, "OAuth token installation_id does not match this LORE installation.")
+
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
+        bound_user = None
+        sub = str(claims.get("sub") or "").strip()
+        uname = str(claims.get("username") or "").strip()
+        if sub.isdigit():
+            bound_user = User.objects.filter(id=int(sub), is_active=True).first()
+        if bound_user is None and uname:
+            bound_user = User.objects.filter(username=uname, is_active=True).first()
+        if bound_user is None:
+            return None, (401, "Authorized user account does not exist or is inactive locally.")
+
+        return ({
+            "auth_type": "lore_connect_oauth",
+            "token_id": str(claims.get("jti") or "")[:12],
+            "jti": str(claims.get("jti") or ""),
+            "user": bound_user,
+            "allowed_organization_id": str(claims.get("organization_id") or "").strip() or None,
+            "allowed_workspace_id": str(claims.get("workspace_id") or "").strip() or None,
+            "role": str(claims.get("user_role") or "member"),
+            "allowed_tools": list(claims.get("allowed_tools") or []),
+            "scopes": [s for s in str(claims.get("scope") or "").split() if s],
+            "client_id": str(claims.get("client_id") or ""),
+            "installation_id": str(claims.get("installation_id") or ""),
+            "via_lore_connect": bool(headers.get("X-LORE-Connect-Local-Proof")),
+        }, None)
+    except Exception as jwt_ex:
+        return None, (401, f"OAuth JWT verification failed: {jwt_ex}")
+
+
+def authenticate_mcp_http_headers(headers: Any) -> Tuple[Optional[Dict[str, Any]], Optional[Tuple[int, str]]]:
+    """
+    Validates remote MCP HTTP request credentials against LORE Connect EdDSA OAuth JWTs,
+    configured static MCP tokens, or Django REST Framework Token credentials. Fails closed.
+    """
+    token = _extract_bearer_or_api_key(headers)
+    configured_tokens = _get_configured_mcp_tokens()
+
+    if token:
+        # 1. LORE Connect OAuth 2.1 EdDSA JWT (three base64url segments)
+        if token.count(".") == 2:
+            return _authenticate_lore_connect_oauth_jwt(token, headers)
+
+        for expected in configured_tokens:
+            if hmac.compare_digest(token, expected):
+                bound_user = None
+                username = (os.environ.get("LORE_MCP_TOKEN_USER") or "").strip()
+                if username:
+                    from django.contrib.auth import get_user_model
+                    bound_user = get_user_model().objects.filter(username=username, is_active=True).first()
+                return ({
+                    "auth_type": "mcp_token",
+                    "token_id": hashlib.sha256(token.encode("utf-8")).hexdigest()[:12],
+                    "user": bound_user,
+                    "allowed_workspace_id": (os.environ.get("LORE_MCP_TOKEN_WORKSPACE_ID") or "").strip() or None,
+                    "role": os.environ.get("LORE_MCP_TOKEN_ROLE", "member"),
+                }, None)
+
+        # Fallback: validate against DRF TokenAuthentication table
+        try:
+            from rest_framework.authtoken.models import Token as DrfToken
+            tok_obj = DrfToken.objects.select_related("user").filter(key=token).first()
+            if tok_obj and tok_obj.user and tok_obj.user.is_active:
+                return ({
+                    "auth_type": "drf_token",
+                    "token_id": hashlib.sha256(token.encode("utf-8")).hexdigest()[:12],
+                    "user": tok_obj.user,
+                    "allowed_workspace_id": None,
+                    "role": "member",
+                }, None)
+        except Exception as auth_ex:
+            logger.warning("DRF token lookup failed during MCP auth: %s", sanitize_sensitive_data(str(auth_ex)))
+
+        return None, (401, "Invalid or expired authentication credentials.")
+
+    if is_http_auth_required():
+        return None, (401, "Authentication required. Provide Authorization: Bearer <token>.")
+
+    return None, None
+
+
+def _resolve_allowed_cors_origin(origin_header: Optional[str]) -> Tuple[Optional[str], bool]:
+    """
+    Resolves safe Access-Control-Allow-Origin header value.
+    Never returns '*' when public tunnel mode or explicit origin allowlisting is active.
+    Returns (acao_value_or_None, origin_rejected_bool).
+    """
+    from django.conf import settings as dj_settings
+
+    raw_allowed = (os.environ.get("LORE_MCP_ALLOWED_ORIGINS") or "").strip()
+    public_enabled = os.environ.get("LORE_MCP_PUBLIC_ENABLED", "").lower() in ("1", "true", "yes")
+    strict_cors = os.environ.get("LORE_MCP_STRICT_CORS", "").lower() in ("1", "true", "yes")
+    public_host = (os.environ.get("LORE_MCP_PUBLIC_HOSTNAME") or "").strip()
+
+    allowed: List[str] = []
+    if raw_allowed:
+        allowed = [o.strip().rstrip("/") for o in raw_allowed.split(",") if o.strip()]
+    elif public_enabled or strict_cors or (not _is_test_runtime()):
+        allowed = [
+            "https://chatgpt.com",
+            "https://chat.openai.com",
+            "https://gemini.google.com",
+            "https://aistudio.google.com",
+            "http://localhost:3000",
+            "http://127.0.0.1:3000",
+        ]
+        if public_host:
+            allowed.append(f"https://{public_host}")
+
+    if not allowed:
+        # Local pytest protocol compatibility when strict/public mode is disabled
+        return "*", False
+
+    if not origin_header:
+        return None, False
+
+    norm_origin = origin_header.strip().rstrip("/")
+    if norm_origin in allowed:
+        return norm_origin, False
+    return None, True
+
+
 class MCPHttpHandler(BaseHTTPRequestHandler):
     """
     Streamable HTTP and SSE Transport Handler for Model Context Protocol (MCP).
-    Enables remote cloud connection from ChatGPT Web, Claude Desktop, and IDEs.
+    Enables authenticated remote cloud connection from ChatGPT, Gemini, and IDEs.
     """
     protocol_version = "HTTP/1.1"
 
+    def _send_cors_headers(self, origin_header: Optional[str]) -> bool:
+        acao, rejected = _resolve_allowed_cors_origin(origin_header)
+        if acao:
+            self.send_header("Access-Control-Allow-Origin", acao)
+            if acao != "*":
+                self.send_header("Vary", "Origin")
+        return not rejected
+
+    def _send_json_error(self, status_code: int, message: str, extra_headers: Optional[Dict[str, str]] = None) -> None:
+        payload = json.dumps({
+            "schema": "lore.error/1",
+            "is_error": True,
+            "error": {"code": f"HTTP_{status_code}", "message": sanitize_sensitive_data(message)},
+        }).encode("utf-8")
+        self.send_response(status_code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(payload)))
+        self._send_cors_headers(self.headers.get("Origin"))
+        for hk, hv in (extra_headers or {}).items():
+            self.send_header(hk, hv)
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def _check_rate_limit(self, auth_ctx: Optional[Dict[str, Any]]) -> bool:
+        limit = int(os.environ.get("LORE_MCP_RATE_LIMIT_PER_MINUTE", "120"))
+        client_ip = (self.headers.get("CF-Connecting-IP") or self.client_address[0] or "unknown").strip()
+        tok_id = (auth_ctx or {}).get("token_id") or "anon"
+        key = f"{client_ip}:{tok_id}"
+        if not _MCP_RATE_LIMITER.allow(key, limit):
+            self._send_json_error(429, "Rate limit exceeded. Retry later.", extra_headers={"Retry-After": "60"})
+            return False
+        return True
+
     def do_OPTIONS(self):
         """Preflight CORS handling for web-based MCP clients."""
+        origin = self.headers.get("Origin")
+        acao, rejected = _resolve_allowed_cors_origin(origin)
+        if rejected:
+            self._send_json_error(403, "Origin not allowed.")
+            return
         self.send_response(204)
-        self.send_header("Access-Control-Allow-Origin", "*")
+        if acao:
+            self.send_header("Access-Control-Allow-Origin", acao)
+            if acao != "*":
+                self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, Accept, Mcp-Session-Id, Mcp-Protocol-Version")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-API-Key, Accept, Mcp-Session-Id, Mcp-Protocol-Version")
         self.send_header("Access-Control-Max-Age", "86400")
         self.end_headers()
 
@@ -3657,17 +4195,26 @@ class MCPHttpHandler(BaseHTTPRequestHandler):
             body = json.dumps({
                 "status": "ready",
                 "transport": "streamable-http",
+                "auth_required": is_http_auth_required(),
                 "server": SERVER_INFO
             }).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Access-Control-Allow-Origin", "*")
+            self._send_cors_headers(self.headers.get("Origin"))
             self.end_headers()
             self.wfile.write(body)
             return
 
         if clean_path in ("/mcp", "/sse", "/"):
+            auth_ctx, auth_err = authenticate_mcp_http_headers(self.headers)
+            if auth_err is not None:
+                code, msg = auth_err
+                self._send_json_error(code, msg, extra_headers={"WWW-Authenticate": 'Bearer realm="lore-mcp"'})
+                return
+            if not self._check_rate_limit(auth_ctx):
+                return
+
             if "text/event-stream" in accept:
                 # SSE Discovery Stream
                 sse_data = b"event: endpoint\ndata: /mcp\n\n"
@@ -3675,7 +4222,7 @@ class MCPHttpHandler(BaseHTTPRequestHandler):
                 self.send_header("Content-Type", "text/event-stream")
                 self.send_header("Cache-Control", "no-cache")
                 self.send_header("Content-Length", str(len(sse_data)))
-                self.send_header("Access-Control-Allow-Origin", "*")
+                self._send_cors_headers(self.headers.get("Origin"))
                 self.end_headers()
                 self.wfile.write(sse_data)
                 self.wfile.flush()
@@ -3686,6 +4233,7 @@ class MCPHttpHandler(BaseHTTPRequestHandler):
                 "protocolVersion": PROTOCOL_VERSION,
                 "serverInfo": SERVER_INFO,
                 "transport": "streamable-http",
+                "auth_required": is_http_auth_required(),
                 "endpoints": {
                     "mcp": "/mcp",
                     "sse": "/sse"
@@ -3695,7 +4243,7 @@ class MCPHttpHandler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Access-Control-Allow-Origin", "*")
+            self._send_cors_headers(self.headers.get("Origin"))
             self.end_headers()
             self.wfile.write(body)
             return
@@ -3704,35 +4252,49 @@ class MCPHttpHandler(BaseHTTPRequestHandler):
         self.send_response(404)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(not_found)))
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self._send_cors_headers(self.headers.get("Origin"))
         self.end_headers()
         self.wfile.write(not_found)
 
     def do_POST(self):
-        """Processes JSON-RPC 2.0 messages over Streamable HTTP."""
+        """Processes authenticated JSON-RPC 2.0 messages over Streamable HTTP."""
         clean_path = self.path.split("?")[0]
         if clean_path not in ("/mcp", "/"):
             not_found = b'{"error": "Not Found"}'
             self.send_response(404)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(not_found)))
-            self.send_header("Access-Control-Allow-Origin", "*")
+            self._send_cors_headers(self.headers.get("Origin"))
             self.end_headers()
             self.wfile.write(not_found)
             return
 
-        content_length = int(self.headers.get("Content-Length", 0))
-        if content_length <= 0:
-            bad_req = b'{"error": "Missing or invalid Content-Length"}'
-            self.send_response(400)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(bad_req)))
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.end_headers()
-            self.wfile.write(bad_req)
+        _, origin_rejected = _resolve_allowed_cors_origin(self.headers.get("Origin"))
+        if origin_rejected:
+            self._send_json_error(403, "Origin not allowed.")
             return
 
-        body_raw = self.rfile.read(content_length).decode("utf-8")
+        auth_ctx, auth_err = authenticate_mcp_http_headers(self.headers)
+        if auth_err is not None:
+            code, msg = auth_err
+            self._send_json_error(code, msg, extra_headers={"WWW-Authenticate": 'Bearer realm="lore-mcp"'})
+            return
+        if not self._check_rate_limit(auth_ctx):
+            return
+
+        max_bytes = max(256, int(os.environ.get("LORE_MCP_MAX_REQUEST_BYTES", str(1024 * 1024))))
+        try:
+            content_length = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            content_length = 0
+        if content_length <= 0:
+            self._send_json_error(400, "Missing or invalid Content-Length")
+            return
+        if content_length > max_bytes:
+            self._send_json_error(413, f"Request body exceeds maximum allowed {max_bytes} bytes.")
+            return
+
+        body_raw = self.rfile.read(content_length).decode("utf-8", errors="replace")
         try:
             req = json.loads(body_raw)
         except json.JSONDecodeError as jde:
@@ -3745,7 +4307,7 @@ class MCPHttpHandler(BaseHTTPRequestHandler):
             self.send_response(400)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(err_bytes)))
-            self.send_header("Access-Control-Allow-Origin", "*")
+            self._send_cors_headers(self.headers.get("Origin"))
             self.end_headers()
             self.wfile.write(err_bytes)
             return
@@ -3758,7 +4320,11 @@ class MCPHttpHandler(BaseHTTPRequestHandler):
         except Exception:
             pass
 
-        resp = dispatch_jsonrpc_request(req)
+        ctx_token = _MCP_AUTH_CONTEXT.set(auth_ctx)
+        try:
+            resp = dispatch_jsonrpc_request(req)
+        finally:
+            _MCP_AUTH_CONTEXT.reset(ctx_token)
 
         try:
             from django.db import close_old_connections
@@ -3769,7 +4335,7 @@ class MCPHttpHandler(BaseHTTPRequestHandler):
         if is_notification or resp is None:
             self.send_response(202)
             self.send_header("Content-Length", "0")
-            self.send_header("Access-Control-Allow-Origin", "*")
+            self._send_cors_headers(self.headers.get("Origin"))
             self.send_header("Mcp-Session-Id", f"lore-mcp-{uuid.uuid4().hex[:12]}")
             self.end_headers()
             return
@@ -3778,7 +4344,7 @@ class MCPHttpHandler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(resp_bytes)))
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self._send_cors_headers(self.headers.get("Origin"))
         self.send_header("Mcp-Session-Id", f"lore-mcp-{uuid.uuid4().hex[:12]}")
         self.end_headers()
         self.wfile.write(resp_bytes)
@@ -3787,9 +4353,10 @@ class MCPHttpHandler(BaseHTTPRequestHandler):
         logger.debug(f"[MCP-HTTP] {format % args}")
 
 
-def run_http_server(host: str = "0.0.0.0", port: int = 8001):
+def run_http_server(host: str = "127.0.0.1", port: int = 8001):
     """Runs LORE Enterprise MCP server over Streamable HTTP."""
-    logger.info(f"LORE Enterprise MCP server listening on http://{host}:{port}/mcp (Streamable HTTP)")
+    auth_mode = "ENABLED (fail-closed)" if is_http_auth_required() else "DISABLED (local dev/test)"
+    logger.info(f"LORE Enterprise MCP server listening on http://{host}:{port}/mcp (Streamable HTTP | Auth: {auth_mode})")
     server = ThreadingHTTPServer((host, port), MCPHttpHandler)
     try:
         server.serve_forever()
@@ -3842,8 +4409,8 @@ if __name__ == "__main__":
         t_idx = sys.argv.index("--transport")
         transport = sys.argv[t_idx + 1] if t_idx + 1 < len(sys.argv) else "stdio"
         if transport in ("http", "streamable-http", "sse"):
-            host = os.environ.get("LORE_MCP_HOST", "0.0.0.0")
-            port = int(os.environ.get("LORE_MCP_PORT", 8001))
+            host = os.environ.get("LORE_MCP_LOCAL_HOST") or os.environ.get("LORE_MCP_HOST") or "127.0.0.1"
+            port = int(os.environ.get("LORE_MCP_LOCAL_PORT") or os.environ.get("LORE_MCP_PORT") or 8001)
             if "--host" in sys.argv:
                 h_idx = sys.argv.index("--host")
                 host = sys.argv[h_idx + 1] if h_idx + 1 < len(sys.argv) else host

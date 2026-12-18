@@ -1,0 +1,124 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lore-connect-cloud
+  labels:
+    app: lore-connect-cloud
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: lore-connect-cloud
+  template:
+    metadata:
+      labels:
+        app: lore-connect-cloud
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: relay
+          image: ghcr.io/lore-enterprise/connect-cloud:1.0.0
+          ports:
+            - containerPort: 8443
+              name: http
+          env:
+            - name: LORE_CONNECT_DOMAIN
+              value: "connect.lore.dev"
+            - name: LORE_CONNECT_PUBLIC_SCHEME
+              value: "https"
+            - name: LORE_CONNECT_ALLOW_PATH_ROUTING
+              value: "False"
+            - name: LORE_CONNECT_SIGNING_KEY_PEM
+              valueFrom:
+                secretKeyRef:
+                  name: lore-connect-signing-keys
+                  key: ed25519.pem
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8443
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8443
+            initialDelaySeconds: 10
+            periodSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: lore-connect-cloud
+spec:
+  selector:
+    app: lore-connect-cloud
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8443
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: lore-connect-cloud
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-dns01-prod
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-body-size: "4m"
+spec:
+  tls:
+    - hosts:
+        - connect.lore.dev
+        - "*.connect.lore.dev"
+      secretName: lore-connect-wildcard-tls
+  rules:
+    - host: connect.lore.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: lore-connect-cloud
+                port:
+                  number: 80
+    - host: "*.connect.lore.dev"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: lore-connect-cloud
+                port:
+                  number: 80
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: lore-connect-cloud-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: lore-connect-cloud
+  minReplicas: 2
+  maxReplicas: 20
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70

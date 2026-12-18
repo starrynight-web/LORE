@@ -551,7 +551,13 @@ class EvidencePresentationEngine:
             already_covered_values = set(re.findall(r'\$\s*\d+(?:,\d{3})*(?:\.\d{2})?|\b\d+\s*(?:days?|years?|months?|hours?|users?|gb|tb|mb|%)\b', " ".join(n['shortest_passage'].lower() for n in necessary)))
             new_values = cit_values.intersection(ans_values) - already_covered_values
             if new_values:
-                if not any((n.get('document_id') == doc_id or n['document_title'] == title) and n.get('page_number') == cit.get('page_number') for n in necessary):
+                same_chunk = any(
+                    (n.get('chunk_id') and cit.get('chunk_id') and n.get('chunk_id') == cit.get('chunk_id'))
+                    or n.get('shortest_passage') == cit.get('shortest_passage')
+                    for n in necessary
+                )
+                if not same_chunk:
+                    cit['_has_distinct_values'] = True
                     necessary.append(cit)
                     covered_facts.update(re.findall(r'\b[a-z0-9$]{3,}\b', p_text))
                 continue
@@ -562,7 +568,13 @@ class EvidencePresentationEngine:
                 for ent in multi_entities
             )
             if covers_unrepresented_entity:
-                if not any((n.get('document_id') == doc_id or n['document_title'] == title) and n.get('page_number') == cit.get('page_number') for n in necessary):
+                same_chunk = any(
+                    (n.get('chunk_id') and cit.get('chunk_id') and n.get('chunk_id') == cit.get('chunk_id'))
+                    or n.get('shortest_passage') == cit.get('shortest_passage')
+                    for n in necessary
+                )
+                if not same_chunk:
+                    cit['_has_distinct_values'] = True
                     necessary.append(cit)
                     covered_facts.update(re.findall(r'\b[a-z0-9$]{3,}\b', p_text))
                 continue
@@ -595,15 +607,17 @@ class EvidencePresentationEngine:
                     covered_facts.update(re.findall(r'\b[a-z0-9$]{3,}\b', p_text))
                     continue
 
-        # Final deduplication by document and page/section preserving up to max_citations
+        # Final deduplication preserving multi-value distinct chunks on same doc/page up to max_citations
         deduped_necessary: List[Dict[str, Any]] = []
-        seen_keys: Set[Tuple[Any, Any, Any]] = set()
+        seen_keys: Set[Tuple[Any, ...]] = set()
         for c in necessary:
+            has_distinct = bool(c.pop('_has_distinct_values', False))
             t = c.get('document_title')
             did = str(c.get('document_id') or '')
             pg = c.get('page_number')
             sec = c.get('section') or c.get('heading_path')
-            key = (did or t, pg, sec)
+            distinct_tag = (c.get('chunk_id') or c.get('shortest_passage')) if has_distinct else None
+            key = (did or t, pg, sec, distinct_tag)
             if key in seen_keys:
                 continue
             seen_keys.add(key)

@@ -1,5 +1,7 @@
 import os
 
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'lore_enterprise.settings')
+
 try:
     from celery import Celery
     app = Celery('lore_enterprise')
