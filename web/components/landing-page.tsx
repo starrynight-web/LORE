@@ -341,7 +341,7 @@ export function LandingPage() {
             verdicts, and traceable receipts.
           </p>
           <div className="hero-ctas">
-            <a href="/demo/solo/playground" className="btn btn-lavender">
+            <a href="/demo" className="btn btn-lavender">
               Live Demo →
             </a>
             <HashLink href="/#quickstart" className="btn btn-outline">
