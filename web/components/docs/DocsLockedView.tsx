@@ -190,7 +190,7 @@ export const DocsLockedView: React.FC<DocsLockedViewProps> = ({
                 placeholder="Enter passkey (e.g. LORE2026)..."
                 value={passkeyInput}
                 onChange={(e) => setPasskeyInput(e.target.value)}
-                className="flex-1 px-4 py-2.5 rounded-xl border bg-[var(--background)] border-[var(--border)] text-xs text-[var(--foreground)] placeholder-slate-400 focus:outline-none focus:border-[#7c6fd6] focus:bg-white transition-colors shadow-xs"
+                className="flex-1 px-4 py-2.5 rounded-xl border bg-[var(--card)] border-[var(--border)] text-xs text-[var(--foreground)] placeholder-[var(--muted-foreground)] focus:outline-none focus:border-[var(--lore-lavender-deep)] transition-colors shadow-xs"
               />
               <button
                 type="submit"

@@ -177,7 +177,7 @@ export const DocsAdminModal: React.FC<DocsAdminModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/75 backdrop-blur-md animate-in fade-in duration-150">
       <div 
-        className="w-full max-w-3xl rounded-3xl border shadow-2xl flex flex-col max-h-[90vh] overflow-hidden bg-white dark:bg-slate-900 border-[var(--border)] animate-in zoom-in-95 duration-150"
+        className="w-full max-w-3xl rounded-3xl border shadow-2xl flex flex-col max-h-[90vh] overflow-hidden bg-[var(--card)] border-[var(--border)] animate-in zoom-in-95 duration-150"
       >
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border)] bg-[var(--background)]/60">

@@ -114,12 +114,145 @@
       border-bottom: 1px solid var(--border);
     }
 
+    .docs-shell {
+      background: var(--lore-canvas);
+      background-attachment: fixed;
+      color: var(--foreground);
+    }
+
+    .docs-toolbar {
+      position: sticky;
+      top: 68px;
+      z-index: 40;
+      width: 100%;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      background: var(--lore-shell);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .docs-toolbar-inner {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        "brand actions"
+        "tabs tabs";
+      align-items: center;
+      gap: 8px 12px;
+      padding: 8px 24px 10px;
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+
+    .docs-toolbar-brand { grid-area: brand; }
+    .docs-toolbar-tabs { grid-area: tabs; }
+    .docs-toolbar-actions { grid-area: actions; }
+
+    .docs-toolbar-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .docs-toolbar-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--muted);
+      overflow-x: auto;
+      min-width: 0;
+      width: 100%;
+    }
+
+    .docs-toolbar-tabs button {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted-foreground);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .docs-toolbar-tabs button[aria-pressed="true"] {
+      background: var(--lore-lavender-active);
+      color: #ffffff;
+    }
+
+    .docs-toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .docs-toolbar-search {
+      position: relative;
+      width: 180px;
+    }
+
+    .docs-toolbar-search input {
+      width: 100%;
+      padding: 7px 10px 7px 30px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--foreground);
+      font-size: 12px;
+    }
+
+    .docs-toolbar-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--foreground);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .docs-toolbar-admin {
+      border-color: rgba(180, 120, 40, 0.35);
+      background: rgba(240, 190, 110, 0.18);
+      color: #a86b12;
+    }
+
+    html.dark .docs-toolbar-admin {
+      color: #fbbf24;
+      background: rgba(180, 120, 40, 0.16);
+    }
+
+    @media (max-width: 1180px) {
+      .docs-toolbar {
+        top: 60px;
+      }
+      .docs-toolbar-inner {
+        padding: 8px 16px 10px;
+      }
+      .docs-toolbar-search {
+        display: none;
+      }
+    }
+
     .nav-inner {
       display: flex;
       align-items: center;
       justify-content: space-between;
       height: 68px;
       gap: 16px;
+      max-width: 1280px;
     }
 
     .brand {
@@ -129,6 +262,7 @@
       font-weight: 800;
       font-size: 1.15rem;
       letter-spacing: -0.03em;
+      flex-shrink: 0;
     }
 
     .brand-mark {
@@ -143,10 +277,17 @@
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 24px;
+      gap: 18px;
       font-size: 0.875rem;
       font-weight: 500;
       color: var(--muted-foreground);
+      flex: 1 1 auto;
+      justify-content: center;
+      min-width: 0;
+    }
+    .nav-links a {
+      white-space: nowrap;
+      line-height: 1.2;
     }
     .nav-links a:hover { color: var(--foreground); }
 
@@ -157,7 +298,7 @@
       flex-shrink: 0;
     }
 
-    .nav-menu-toggle {
+    .icon-btn.nav-menu-toggle {
       display: none;
     }
 
@@ -1128,18 +1269,21 @@
     }
     .doc-meta .icon-box { margin: 0; }
 
-    @media (max-width: 900px) {
+    @media (max-width: 1180px) {
       .nav-links,
       .nav-desktop-cta {
         display: none;
       }
-      .nav-menu-toggle {
+      .icon-btn.nav-menu-toggle {
         display: grid;
       }
       .nav-inner {
         height: 60px;
         gap: 12px;
       }
+    }
+
+    @media (max-width: 900px) {
       .brand {
         min-width: 0;
       }

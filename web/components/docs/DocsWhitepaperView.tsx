@@ -83,7 +83,7 @@ export const DocsWhitepaperView: React.FC<DocsWhitepaperViewProps> = ({
       <div className="flex flex-col lg:flex-row gap-8 items-start">
         
         {/* Sticky Sidebar Table of Contents */}
-        <aside className="w-full lg:w-64 shrink-0 lg:sticky lg:top-24 space-y-2 p-4 rounded-2xl border bg-white dark:bg-slate-900/60 border-[var(--border)] backdrop-blur-md shadow-sm"
+        <aside className="w-full lg:w-64 shrink-0 lg:sticky lg:top-24 space-y-2 p-4 rounded-2xl border bg-[var(--card)] border-[var(--border)] backdrop-blur-md shadow-sm"
         >
           <div className="text-[11px] font-bold text-[var(--muted-foreground)] uppercase tracking-wider px-2 pb-2 border-b border-[var(--border)]">
             Table of Contents
@@ -183,7 +183,7 @@ export const DocsWhitepaperView: React.FC<DocsWhitepaperViewProps> = ({
                     <th className="p-3.5">Capability Details</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900/40">
+                <tbody className="divide-y divide-[var(--border)] bg-[var(--card)]">
                   {(sections.feature_matrix?.features || [])
                     .filter((f: any) => featureCategory === 'all' || f.category === featureCategory)
                     .map((feat: any, idx: number) => (

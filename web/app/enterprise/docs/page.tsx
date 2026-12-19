@@ -129,7 +129,7 @@ function DocsContent() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[var(--background)] flex flex-col items-center justify-center space-y-4 text-[var(--muted-foreground)]">
+      <div className="docs-shell min-h-screen flex flex-col items-center justify-center space-y-4 text-[var(--muted-foreground)]">
         <RotateCw className="w-8 h-8 text-[#7c6fd6] animate-spin" />
         <p className="text-xs font-mono">Verifying enterprise security session...</p>
       </div>
@@ -138,7 +138,7 @@ function DocsContent() {
 
   if (error || !manifest) {
     return (
-      <div className="min-h-screen bg-[var(--background)] flex flex-col items-center justify-center p-4 text-center">
+      <div className="docs-shell min-h-screen flex flex-col items-center justify-center p-4 text-center">
         <div className="p-6 rounded-3xl border border-red-500/30 bg-red-500/10 max-w-md space-y-3">
           <ShieldAlert className="w-10 h-10 text-red-500 mx-auto" />
           <h2 className="text-lg font-bold text-[var(--foreground)]">Documentation Module Unavailable</h2>
@@ -155,7 +155,7 @@ function DocsContent() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--background)] text-[var(--foreground)] selection:bg-[#7c6fd6] selection:text-white transition-colors duration-200">
+    <div className="docs-shell min-h-screen flex flex-col text-[var(--foreground)] selection:bg-[#7c6fd6] selection:text-white transition-colors duration-200">
       {/* Site Header */}
       <SiteHeader />
 
@@ -248,7 +248,7 @@ export default function EnterpriseDocsPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[var(--background)] flex flex-col items-center justify-center text-[var(--muted-foreground)]">
+        <div className="docs-shell min-h-screen flex flex-col items-center justify-center text-[var(--muted-foreground)]">
           <RotateCw className="w-8 h-8 text-[#7c6fd6] animate-spin mb-2" />
           <span className="text-xs font-mono">Initializing /enterprise/docs...</span>
         </div>

@@ -65,7 +65,7 @@ export const DocsPitchDeckView: React.FC<DocsPitchDeckViewProps> = ({
       
       {/* Title & Tagline Banner */}
       <div className="text-center space-y-3 max-w-3xl mx-auto">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold border bg-blue-50 dark:bg-sky-500/10 border-blue-200 dark:border-sky-500/30 text-blue-600 dark:text-sky-400 shadow-xs"
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold border bg-[var(--lore-lavender-soft)] border-[var(--border)] text-[var(--lore-lavender-active)] shadow-xs"
         >
           <Sparkles className="w-3.5 h-3.5" />
           <span>Y Combinator–Style Executive Pitch Deck</span>
@@ -81,7 +81,7 @@ export const DocsPitchDeckView: React.FC<DocsPitchDeckViewProps> = ({
       </div>
 
       {/* Controls: Mode Switch & Slide Navigation Track */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-2 rounded-2xl border bg-white dark:bg-slate-900/60 border-slate-200/90 dark:border-slate-800 backdrop-blur-md shadow-xs"
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-2 rounded-2xl border bg-[var(--card)] border-[var(--border)] backdrop-blur-md shadow-xs"
       >
         {/* Slide Counter & Mode Toggle */}
         <div className="flex items-center gap-3">
@@ -184,13 +184,13 @@ export const DocsPitchDeckView: React.FC<DocsPitchDeckViewProps> = ({
         </div>
       ) : (
         /* Active Slide Card (Presentation View) */
-        <div className="rounded-3xl border border-[var(--border)] shadow-xl shadow-slate-200/50 dark:shadow-2xl overflow-hidden bg-white dark:bg-slate-900/80 backdrop-blur-xl transition-all"
+        <div className="rounded-3xl border border-[var(--border)] shadow-[var(--lore-card-shadow)] overflow-hidden bg-[var(--card)] backdrop-blur-xl transition-all"
         >
           {/* Slide Header */}
-          <div className="p-6 sm:p-8 border-b border-[var(--border)]/80 bg-gradient-to-r from-slate-50 via-white to-blue-50/40 dark:from-slate-900/90 dark:via-slate-900/60 dark:to-blue-950/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="p-6 sm:p-8 border-b border-[var(--border)]/80 bg-[var(--muted)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="space-y-2">
               <div className="flex items-center gap-2.5">
-                <span className="px-3 py-1 rounded-full text-xs font-mono font-extrabold bg-blue-50 dark:bg-[#7c6fd6]/20 text-[#7c6fd6] dark:text-[#a59bf3] border border-blue-200 dark:border-[#7c6fd6]/30">
+                <span className="px-3 py-1 rounded-full text-xs font-mono font-extrabold bg-[var(--lore-lavender-soft)] text-[var(--lore-lavender-active)] border border-[var(--border)]">
                   SLIDE {currentSlide.number}
                 </span>
                 <span className="px-3 py-1 rounded-full text-xs font-bold bg-[var(--muted)] text-[var(--foreground)] border border-[var(--border)] uppercase tracking-wider">
@@ -200,7 +200,7 @@ export const DocsPitchDeckView: React.FC<DocsPitchDeckViewProps> = ({
               <h2 className="text-2xl sm:text-3xl font-extrabold text-[var(--foreground)] tracking-tight">
                 {currentSlide.title}
               </h2>
-              <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 font-medium">
+              <p className="text-sm sm:text-base text-[var(--muted-foreground)] font-medium">
                 {currentSlide.subtitle}
               </p>
             </div>
@@ -218,7 +218,7 @@ export const DocsPitchDeckView: React.FC<DocsPitchDeckViewProps> = ({
           </div>
 
           {/* Slide Body */}
-          <div className="p-6 sm:p-10 space-y-8 bg-white dark:bg-transparent">
+          <div className="p-6 sm:p-10 space-y-8 bg-[var(--card)]">
             
             {/* Key Stats Chips */}
             {currentSlide.stats && currentSlide.stats.length > 0 && (
@@ -226,7 +226,7 @@ export const DocsPitchDeckView: React.FC<DocsPitchDeckViewProps> = ({
                 {currentSlide.stats.map((st, i) => (
                   <div
                     key={i}
-                    className="p-5 rounded-2xl border border-[var(--border)]/60 bg-slate-50 dark:bg-slate-800/40 relative overflow-hidden group hover:bg-white dark:hover:bg-slate-800 hover:border-blue-400 dark:hover:border-[#7c6fd6]/50 hover:shadow-md transition-all"
+                    className="p-5 rounded-2xl border border-[var(--border)]/60 bg-[var(--muted)] relative overflow-hidden group hover:bg-[var(--card)] hover:border-[var(--lore-lavender-deep)] hover:shadow-md transition-all"
                   >
                     <div className="absolute top-0 right-0 w-24 h-24 bg-blue-500/5 rounded-full blur-xl group-hover:bg-[#5f52c4]/10 transition-colors" />
                     <div className="text-3xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 dark:from-blue-400 dark:via-indigo-300 dark:to-purple-400 bg-clip-text text-transparent">
@@ -249,12 +249,12 @@ export const DocsPitchDeckView: React.FC<DocsPitchDeckViewProps> = ({
                 {currentSlide.points.map((pt, i) => (
                   <div
                     key={i}
-                    className="flex items-start gap-3.5 p-4 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/20 hover:bg-white dark:hover:bg-slate-800/40 hover:border-blue-300 dark:hover:border-[#7c6fd6]/30 hover:shadow-xs transition-colors"
+                    className="flex items-start gap-3.5 p-4 rounded-xl border border-[var(--border)] bg-[var(--muted)] hover:bg-[var(--card)] hover:border-[var(--lore-lavender-deep)] hover:shadow-xs transition-colors"
                   >
                     <div className="w-5 h-5 rounded-full bg-blue-100 dark:bg-blue-500/20 flex items-center justify-center shrink-0 mt-0.5">
                       <CheckCircle2 className="w-3.5 h-3.5 text-[#7c6fd6] dark:text-[#a59bf3]" />
                     </div>
-                    <p className="text-sm text-slate-800 dark:text-slate-100 leading-relaxed font-semibold">
+                    <p className="text-sm text-[var(--foreground)] leading-relaxed font-semibold">
                       {pt}
                     </p>
                   </div>
@@ -265,11 +265,11 @@ export const DocsPitchDeckView: React.FC<DocsPitchDeckViewProps> = ({
           </div>
 
           {/* Slide Footer Navigation */}
-          <div className="p-4 sm:p-6 border-t border-[var(--border)] flex items-center justify-between bg-slate-50/80 dark:bg-slate-900/60 text-xs">
+          <div className="p-4 sm:p-6 border-t border-[var(--border)] flex items-center justify-between bg-[var(--muted)] text-xs">
             <button
               onClick={handlePrev}
               disabled={activeSlideIdx === 0}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl border border-[var(--border)] bg-white dark:bg-slate-800 text-[var(--foreground)] hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-all font-semibold shadow-xs"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:bg-[var(--secondary)] disabled:opacity-30 disabled:cursor-not-allowed transition-all font-semibold shadow-xs"
             >
               <ChevronLeft className="w-4 h-4" />
               <span>Previous</span>

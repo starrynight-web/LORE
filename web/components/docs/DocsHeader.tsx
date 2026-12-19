@@ -17,12 +17,10 @@ import {
   Check, 
   ExternalLink,
   ChevronDown,
-  Sun,
-  Moon
 } from 'lucide-react';
 import { DocsConfig } from '@/lib/docs-types';
 import { getStandaloneDocsManifest } from '@/data/docsData';
-import { useTheme } from 'next-themes';
+import { ThemeToggle } from '@/components/theme-toggle';
 
 export type DocsMode = 'pitch_deck' | 'whitepaper' | 'live_ops' | 'team';
 
@@ -49,9 +47,6 @@ export const DocsHeader: React.FC<DocsHeaderProps> = ({
   currentUser,
   onSignOut,
 }) => {
-  const { resolvedTheme, setTheme } = useTheme();
-  const isDark = resolvedTheme === 'dark';
-  const toggleTheme = () => setTheme(isDark ? 'light' : 'dark');
   const [showExportMenu, setShowExportMenu] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -120,18 +115,14 @@ export const DocsHeader: React.FC<DocsHeaderProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full backdrop-blur-md border-b transition-all duration-200 bg-white/85 dark:bg-slate-900/85 border-slate-200/80 dark:border-slate-800 shadow-xs"
-    >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16 gap-4">
-          
-          {/* Logo & Platform Name */}
-          <div className="flex items-center gap-3 shrink-0">
+    <header className="docs-toolbar">
+      <div className="docs-toolbar-inner">
+          <div className="docs-toolbar-brand">
             <a href="/" className="flex items-center gap-2 group">
               <div className="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-base shadow-lg transition-transform group-hover:scale-105"
                 style={{
-                  background: 'linear-gradient(135deg, var(--lavender-deep) 0%, var(--lavender-active) 100%)',
-                  color: 'var(--accent-fg)',
+                  background: 'linear-gradient(135deg, var(--lore-lavender-deep) 0%, var(--lore-lavender-active) 100%)',
+                  color: '#ffffff',
                 }}
               >
                 <ShieldCheck className="w-5 h-5 text-white" />
@@ -141,7 +132,7 @@ export const DocsHeader: React.FC<DocsHeaderProps> = ({
                   <span className="font-extrabold text-sm tracking-tight text-[var(--foreground)]">
                     LORE
                   </span>
-                  <span className="px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wide uppercase bg-[var(--well-sky-bg)] text-[var(--well-sky-fg)] border border-[var(--well-sky-fg)]/20">
+                  <span className="px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wide uppercase bg-[var(--lore-lavender-soft)] text-[var(--lore-lavender-active)] border border-[var(--border)]">
                     /docs
                   </span>
                 </div>
@@ -187,110 +178,75 @@ export const DocsHeader: React.FC<DocsHeaderProps> = ({
             )}
           </div>
 
-          {/* Mode Switcher Tabs */}
-          <nav className="flex items-center gap-1 p-1 rounded-xl border bg-slate-100/90 dark:bg-slate-900/60 border-slate-200/80 dark:border-slate-800 overflow-x-auto shadow-inner"
-          >
+          <nav className="docs-toolbar-tabs" aria-label="Docs views">
             <button
+              type="button"
+              aria-pressed={mode === 'pitch_deck'}
               onClick={() => onModeChange('pitch_deck')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                mode === 'pitch_deck'
-                  ? 'bg-[#7c6fd6] text-white shadow-md shadow-blue-500/20'
-                  : 'text-[var(--muted-foreground)] hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800/50'
-              }`}
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>Pitch Deck</span>
             </button>
 
             <button
+              type="button"
+              aria-pressed={mode === 'whitepaper'}
               onClick={() => onModeChange('whitepaper')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                mode === 'whitepaper'
-                  ? 'bg-[#7c6fd6] text-white shadow-md shadow-blue-500/20'
-                  : 'text-[var(--muted-foreground)] hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800/50'
-              }`}
             >
               <FileText className="w-3.5 h-3.5" />
               <span>Technical Whitepaper</span>
             </button>
 
             <button
+              type="button"
+              aria-pressed={mode === 'live_ops'}
               onClick={() => onModeChange('live_ops')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                mode === 'live_ops'
-                  ? 'bg-[#7c6fd6] text-white shadow-md shadow-blue-500/20'
-                  : 'text-[var(--muted-foreground)] hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800/50'
-              }`}
             >
               <Activity className="w-3.5 h-3.5" />
               <span>Live Ops</span>
             </button>
 
             <button
+              type="button"
+              aria-pressed={mode === 'team'}
               onClick={() => onModeChange('team')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                mode === 'team'
-                  ? 'bg-[#7c6fd6] text-white shadow-md shadow-blue-500/20'
-                  : 'text-[var(--muted-foreground)] hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800/50'
-              }`}
             >
               <Users className="w-3.5 h-3.5" />
               <span>Team</span>
             </button>
           </nav>
 
-          {/* Right Action Bar: Search, Theme Toggle, Export, Admin Drawer */}
-          <div className="flex items-center gap-2">
-            
-            {/* Global Search */}
-            <div className="relative hidden lg:block w-48">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <div className="docs-toolbar-actions">
+            <div className="docs-toolbar-search">
+              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)]" />
               <input
                 type="text"
                 placeholder="Search /docs..."
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border bg-white dark:bg-slate-900/60 border-[var(--border)] focus:outline-none focus:border-[#7c6fd6] text-[var(--foreground)] placeholder-slate-400 transition-colors shadow-xs"
               />
               {searchQuery && (
                 <button
+                  type="button"
                   onClick={() => onSearchChange('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-[var(--muted-foreground)]"
                 >
                   ×
                 </button>
               )}
             </div>
 
-            {/* Light / Dark Theme Toggle Button */}
-            <button
-              onClick={toggleTheme}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer bg-white dark:bg-slate-800/70 border-[var(--border)] text-slate-700 dark:text-slate-200 hover:border-[#7c6fd6] shadow-xs"
-              title={isDark ? "Switch to Light mode" : "Switch to Dark mode"}
-              aria-label="Toggle theme"
-            >
-              {isDark ? (
-                <>
-                  <Sun className="w-3.5 h-3.5 text-amber-400" />
-                  <span className="hidden sm:inline">Light</span>
-                </>
-              ) : (
-                <>
-                  <Moon className="w-3.5 h-3.5 text-blue-600" />
-                  <span className="hidden sm:inline">Dark</span>
-                </>
-              )}
-            </button>
+            <ThemeToggle />
 
-            {/* Export Dropdown */}
             <div className="relative">
               <button
+                type="button"
                 onClick={() => setShowExportMenu(!showExportMenu)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer bg-white dark:bg-slate-800/70 border-[var(--border)] text-slate-700 dark:text-slate-200 hover:border-[#7c6fd6] shadow-xs"
+                className="docs-toolbar-btn"
               >
-                <Download className="w-3.5 h-3.5 text-[#7c6fd6]" />
+                <Download className="w-3.5 h-3.5 text-[var(--lore-lavender-deep)]" />
                 <span className="hidden sm:inline">Export</span>
-                <ChevronDown className="w-3 h-3 text-slate-400" />
+                <ChevronDown className="w-3 h-3 text-[var(--muted-foreground)]" />
               </button>
 
               {showExportMenu && (
@@ -349,14 +305,15 @@ export const DocsHeader: React.FC<DocsHeaderProps> = ({
             {/* User Profile & Sign Out */}
             {currentUser && (
               <div className="hidden md:flex items-center gap-2 pl-2 border-l border-[var(--border)] text-xs">
-                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] font-mono text-[11px]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#5f8f6a]" />
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] font-mono text-[11px] whitespace-nowrap">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--lore-sage-deep)]" />
                   <span>{currentUser}</span>
                 </div>
                 {onSignOut && (
                   <button
+                    type="button"
                     onClick={onSignOut}
-                    className="text-[11px] text-[var(--muted-foreground)] hover:text-red-500 transition-colors cursor-pointer font-medium"
+                    className="text-[11px] text-[var(--muted-foreground)] hover:text-red-500 transition-colors cursor-pointer font-medium whitespace-nowrap"
                     title="Sign out of Enterprise Docs"
                   >
                     Sign Out
@@ -367,16 +324,15 @@ export const DocsHeader: React.FC<DocsHeaderProps> = ({
 
             {/* Admin Controls Trigger */}
             <button
+              type="button"
               onClick={onOpenAdmin}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer hover:border-amber-500 bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30 text-amber-700 dark:text-amber-400 shadow-xs"
+              className="docs-toolbar-btn docs-toolbar-admin"
               title="Admin Access Control & Schedule Settings"
             >
               <Settings className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Admin & Schedule</span>
             </button>
           </div>
-
-        </div>
       </div>
     </header>
   );

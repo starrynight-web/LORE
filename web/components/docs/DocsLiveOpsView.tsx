@@ -117,7 +117,7 @@ export const DocsLiveOpsView: React.FC<DocsLiveOpsViewProps> = ({
 
       {/* Database Totals & Live Chunks Counter */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="p-5 rounded-2xl border bg-white dark:bg-slate-900/60 border-[var(--border)] shadow-xs">
+        <div className="p-5 rounded-2xl border bg-[var(--card)] border-[var(--border)] shadow-xs">
           <div className="flex items-center justify-between text-[var(--muted-foreground)] mb-2">
             <span className="text-xs font-bold">Total Ingested Pages</span>
             <FileText className="w-4 h-4 text-[#7c6fd6]" />
@@ -130,7 +130,7 @@ export const DocsLiveOpsView: React.FC<DocsLiveOpsViewProps> = ({
           </span>
         </div>
 
-        <div className="p-5 rounded-2xl border bg-white dark:bg-slate-900/60 border-[var(--border)] shadow-xs">
+        <div className="p-5 rounded-2xl border bg-[var(--card)] border-[var(--border)] shadow-xs">
           <div className="flex items-center justify-between text-[var(--muted-foreground)] mb-2">
             <span className="text-xs font-bold">Total Knowledge Chunks</span>
             <Database className="w-4 h-4 text-purple-500" />
@@ -143,7 +143,7 @@ export const DocsLiveOpsView: React.FC<DocsLiveOpsViewProps> = ({
           </span>
         </div>
 
-        <div className="p-5 rounded-2xl border bg-white dark:bg-slate-900/60 border-[var(--border)] shadow-xs">
+        <div className="p-5 rounded-2xl border bg-[var(--card)] border-[var(--border)] shadow-xs">
           <div className="flex items-center justify-between text-[var(--muted-foreground)] mb-2">
             <span className="text-xs font-bold">Benchmark 12 Suites</span>
             <ShieldCheck className="w-4 h-4 text-emerald-500" />
@@ -156,7 +156,7 @@ export const DocsLiveOpsView: React.FC<DocsLiveOpsViewProps> = ({
           </span>
         </div>
 
-        <div className="p-5 rounded-2xl border bg-white dark:bg-slate-900/60 border-[var(--border)] shadow-xs">
+        <div className="p-5 rounded-2xl border bg-[var(--card)] border-[var(--border)] shadow-xs">
           <div className="flex items-center justify-between text-[var(--muted-foreground)] mb-2">
             <span className="text-xs font-bold">Measured Hallucinations</span>
             <Sparkles className="w-4 h-4 text-[#7c6fd6]" />
@@ -195,7 +195,7 @@ export const DocsLiveOpsView: React.FC<DocsLiveOpsViewProps> = ({
                 <th className="p-3.5">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900/50">
+            <tbody className="divide-y divide-[var(--border)] bg-[var(--card)]">
               {models.map((m: any, i: number) => (
                 <tr key={i} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
                   <td className="p-3.5 font-bold font-mono text-[var(--foreground)]">
@@ -245,7 +245,7 @@ export const DocsLiveOpsView: React.FC<DocsLiveOpsViewProps> = ({
               placeholder="Filter MCP tools..."
               value={mcpSearch}
               onChange={(e) => setMcpSearch(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border bg-white dark:bg-slate-950 border-[var(--border)] text-[var(--foreground)] placeholder-slate-400 focus:outline-none focus:border-purple-500 transition-colors shadow-xs"
+              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border bg-[var(--card)] border-[var(--border)] text-[var(--foreground)] placeholder-[var(--muted-foreground)] focus:outline-none focus:border-[var(--lore-lavender-deep)] transition-colors shadow-xs"
             />
           </div>
         </div>

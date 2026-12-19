@@ -29,7 +29,7 @@ export function SiteHeader({ banner }: { banner?: React.ReactNode } = {}) {
   }, [open])
 
   useEffect(() => {
-    const mq = window.matchMedia("(min-width: 901px)")
+    const mq = window.matchMedia("(min-width: 1181px)")
     const onChange = () => {
       if (mq.matches) setOpen(false)
     }
