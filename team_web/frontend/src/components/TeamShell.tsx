@@ -1,12 +1,31 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { AdminSidebar } from "@/components/AdminSidebar";
+import { DemoSetup } from "@/components/DemoSetup";
+import { TeamWalkthrough } from "@/components/TeamWalkthrough";
+import { teamApi, type TeamOnboardingState } from "@/lib/api";
 import { resetTeamDemo } from "@/lib/demo/store";
 
 export function TeamShell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [onboarding, setOnboarding] = useState<TeamOnboardingState | null>(null);
+
+  useEffect(() => {
+    teamApi
+      .getOnboarding()
+      .then(setOnboarding)
+      .catch(() => setOnboarding({ completed: true, step: "done" }));
+  }, []);
+
+  useEffect(() => {
+    function reopen() {
+      setOnboarding({ completed: false, step: "welcome" });
+    }
+    window.addEventListener("lore-team-open-walkthrough", reopen);
+    return () => window.removeEventListener("lore-team-open-walkthrough", reopen);
+  }, []);
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-[var(--ag-bg-shell)] text-[var(--ag-text-primary)]">
@@ -33,7 +52,8 @@ export function TeamShell({ children }: { children: React.ReactNode }) {
             <span className="rounded-full bg-[var(--ag-bg-control)] px-2 py-0.5">Team</span>
             <a href="/demo/enterprise" className="text-[var(--ag-text-muted)]">Enterprise</a>
             <span className="text-[var(--ag-text-muted)]">Interactive demo · in-browser sandbox</span>
-            <button type="button" className="ml-auto" onClick={() => { resetTeamDemo(); window.location.reload() }}>Reset demo</button>
+            <button type="button" className="ml-auto" onClick={() => window.dispatchEvent(new Event("lore-team-open-walkthrough"))}>Configure demo</button>
+            <button type="button" onClick={() => { resetTeamDemo(); window.location.reload() }}>Reset demo</button>
           </div>
         ) : null}
         <header
@@ -56,6 +76,24 @@ export function TeamShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </div>
+      {onboarding && !onboarding.completed ? (
+        process.env.NEXT_PUBLIC_DEMO_MODE === "true" ? (
+          <DemoSetup
+            onDone={() => {
+              setOnboarding({ completed: true, step: "done" });
+              window.location.reload();
+            }}
+          />
+        ) : (
+          <TeamWalkthrough
+            initial={onboarding}
+            onDone={() => {
+              setOnboarding({ completed: true, step: "done" });
+              window.location.reload();
+            }}
+          />
+        )
+      ) : null}
     </div>
   );
 }

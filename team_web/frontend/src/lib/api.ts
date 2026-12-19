@@ -51,6 +51,24 @@ export interface PlanAmendment {
   contract_path?: string;
 }
 
+export type TeamOnboardingStep =
+  | "welcome"
+  | "project"
+  | "members"
+  | "task"
+  | "connect"
+  | "done";
+
+export interface TeamOnboardingState {
+  completed: boolean;
+  step: TeamOnboardingStep | string;
+}
+
+export interface TeamHealthResponse {
+  status: string;
+  service: string;
+}
+
 export interface SyncTeamStateResult {
   contract_path: string;
   projects_synced: Array<{
@@ -160,4 +178,19 @@ export const teamApi = {
       method: "POST",
       body: JSON.stringify(projectId !== undefined ? { project_id: projectId } : {}),
     }),
+
+  getOnboarding: (): Promise<TeamOnboardingState> =>
+    requestJson<TeamOnboardingState>("/onboarding/"),
+
+  saveOnboarding: (payload: {
+    step: string;
+    completed?: boolean;
+  }): Promise<TeamOnboardingState> =>
+    requestJson<TeamOnboardingState>("/onboarding/", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  getHealth: (): Promise<TeamHealthResponse> =>
+    requestJson<TeamHealthResponse>("/health/"),
 };

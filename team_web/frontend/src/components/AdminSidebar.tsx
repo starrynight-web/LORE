@@ -11,10 +11,12 @@ import {
   Moon,
   Plug,
   Settings,
+  Sparkles,
   Sun,
   Users,
   type LucideIcon,
 } from "lucide-react";
+import { teamApi } from "@/lib/api";
 
 interface NavItem {
   href: string;
@@ -198,6 +200,21 @@ export function AdminSidebar({
             </button>
           </div>
         </div>
+        <button
+          type="button"
+          className="ag-nav-item flex w-full items-center gap-2 text-left text-[13px] text-[var(--ag-text-secondary)] hover:bg-[var(--ag-bg-control-subtle)]"
+          onClick={() => {
+            void teamApi
+              .saveOnboarding({ step: "welcome", completed: false })
+              .catch(() => undefined)
+              .finally(() => {
+                window.dispatchEvent(new Event("lore-team-open-walkthrough"));
+              });
+          }}
+        >
+          <Sparkles className="h-4 w-4" aria-hidden />
+          <span>{process.env.NEXT_PUBLIC_DEMO_MODE === "true" ? "Configure demo" : "Setup walkthrough"}</span>
+        </button>
         <div className="ag-nav-item flex items-center gap-2 text-[13px] text-[var(--ag-text-secondary)]">
           <Settings className="h-4 w-4" aria-hidden />
           <span>Team settings</span>

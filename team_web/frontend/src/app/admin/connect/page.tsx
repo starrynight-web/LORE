@@ -68,7 +68,8 @@ export default function AdminConnectPage() {
     setVerifyError(null);
     setHealth(null);
     if (process.env.NEXT_PUBLIC_DEMO_MODE === "true") {
-      setHealth({ status: "healthy", service: "lore-team-demo" });
+      await new Promise((resolve) => window.setTimeout(resolve, 550));
+      setHealth({ status: "healthy (4 MCP tools · 16ms)", service: "lore-team-demo" });
       setVerifying(false);
       return;
     }

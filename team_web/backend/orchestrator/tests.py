@@ -235,3 +235,59 @@ def test_me_endpoint_resolves_assignment_and_enforces_token(
         "role": "member",
         "brain_contract_version": "lore.team/1",
     }
+
+
+@pytest.mark.django_db
+def test_onboarding_empty_install_starts_at_welcome(tmp_path: Path, settings: Any) -> None:
+    settings.LORE_TEAM_ONBOARDING_PATH = tmp_path / "onboarding.json"
+    client = APIClient()
+    response = client.get("/api/v1/onboarding/")
+    assert response.status_code == 200
+    assert response.data == {"completed": False, "step": "welcome"}
+
+
+@pytest.mark.django_db
+def test_onboarding_populated_install_defaults_completed(tmp_path: Path, settings: Any) -> None:
+    settings.LORE_TEAM_ONBOARDING_PATH = tmp_path / "onboarding.json"
+    TeamProject.objects.create(name="Existing", master_plan="Plan", api_schema="")
+    TeamMember.objects.create(email="lead@lore.dev", role="frontend", allowed_paths=["frontend/**"])
+    client = APIClient()
+    response = client.get("/api/v1/onboarding/")
+    assert response.status_code == 200
+    assert response.data == {"completed": True, "step": "done"}
+
+
+@pytest.mark.django_db
+def test_onboarding_post_persists_progress_and_rejects_unknown_step(
+    tmp_path: Path, settings: Any
+) -> None:
+    onboarding_file = tmp_path / "onboarding.json"
+    settings.LORE_TEAM_ONBOARDING_PATH = onboarding_file
+    client = APIClient()
+
+    saved = client.post(
+        "/api/v1/onboarding/",
+        {"step": "members", "completed": False},
+        format="json",
+    )
+    assert saved.status_code == 200
+    assert saved.data == {"completed": False, "step": "members"}
+    assert onboarding_file.is_file()
+
+    resumed = client.get("/api/v1/onboarding/")
+    assert resumed.data == {"completed": False, "step": "members"}
+
+    finished = client.post(
+        "/api/v1/onboarding/",
+        {"step": "connect", "completed": True},
+        format="json",
+    )
+    assert finished.status_code == 200
+    assert finished.data == {"completed": True, "step": "done"}
+
+    invalid = client.post(
+        "/api/v1/onboarding/",
+        {"step": "skills", "completed": False},
+        format="json",
+    )
+    assert invalid.status_code == 400

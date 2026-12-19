@@ -15,9 +15,11 @@ export default function ControlPlaneHomePage() {
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [tasks, setTasks] = useState<TaskAssignment[]>([]);
   const [amendments, setAmendments] = useState<PlanAmendment[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    setRefreshing(true);
     try {
       const [projectRows, memberRows, taskRows, amendmentRows] = await Promise.all([
         teamApi.listProjects(),
@@ -32,6 +34,8 @@ export default function ControlPlaneHomePage() {
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load the control plane.");
+    } finally {
+      setRefreshing(false);
     }
   }, []);
 
@@ -59,12 +63,20 @@ export default function ControlPlaneHomePage() {
         <div className="flex items-center gap-2">
           <button
             type="button"
+            disabled={refreshing}
             onClick={() => void load()}
-            className="h-8 rounded-[var(--ag-radius-md)] border px-3 text-[12px] font-medium"
+            className="h-8 rounded-[var(--ag-radius-md)] border px-3 text-[12px] font-medium disabled:opacity-60"
             style={{ borderColor: "var(--ag-border-control)", backgroundColor: "var(--ag-bg-control-subtle)" }}
           >
-            Refresh
+            {refreshing ? "Syncing…" : "Refresh"}
           </button>
+          <Link
+            href="/admin/playground"
+            className="inline-flex h-8 items-center rounded-[var(--ag-radius-md)] border px-3 text-[12px] font-medium"
+            style={{ borderColor: "var(--ag-border-control)", backgroundColor: "var(--ag-bg-surface)" }}
+          >
+            Test boundary
+          </Link>
           <Link
             href="/admin/tasks"
             className="inline-flex h-8 items-center rounded-[var(--ag-radius-md)] px-3 text-[12px] font-medium"

@@ -104,3 +104,10 @@ LORE_TEAM_CONTRACT_PATH = Path(
         str(BASE_DIR / ".lore" / "team" / "contracts" / "api_schema.yaml"),
     )
 )
+
+LORE_TEAM_ONBOARDING_PATH = Path(
+    os.environ.get(
+        "LORE_TEAM_ONBOARDING_PATH",
+        str(BASE_DIR / ".lore" / "team" / "onboarding.json"),
+    )
+)

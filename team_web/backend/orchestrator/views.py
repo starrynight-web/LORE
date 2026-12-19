@@ -14,6 +14,7 @@ from rest_framework.response import Response
 
 from orchestrator.bridge import apply_approved_amendment, sync_team_state
 from orchestrator.models import PlanAmendment, TaskAssignment, TeamMember, TeamProject
+from orchestrator.onboarding import parse_payload, save as save_onboarding, state as onboarding_state
 from orchestrator.serializers import (
     MemberAssignmentSerializer,
     PlanAmendmentSerializer,
@@ -123,6 +124,18 @@ def sync_team_state_view(request: Request) -> Response:
     project_id = int(raw_project_id) if raw_project_id is not None else None
     summary = sync_team_state(project_id=project_id)
     return Response(summary, status=status.HTTP_200_OK)
+
+
+@api_view(["GET", "POST"])
+def onboarding_view(request: Request) -> Response:
+    """Read or persist Control Plane walkthrough progress."""
+    if request.method == "GET":
+        return Response(onboarding_state(), status=status.HTTP_200_OK)
+    try:
+        completed, step = parse_payload(request.data)
+    except ValueError as exc:
+        return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+    return Response(save_onboarding(completed=completed, step=step), status=status.HTTP_200_OK)
 
 
 @api_view(["GET"])
