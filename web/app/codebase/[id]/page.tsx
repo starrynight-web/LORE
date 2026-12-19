@@ -9,6 +9,7 @@ import { toast } from "sonner"
 
 import { ErrorAlert } from "@/components/error-alert"
 import { api, type Codebase } from "@/lib/api"
+import { notifyCodebasesChanged } from "@/lib/routes"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -28,10 +29,20 @@ export default function CodebaseDetailPage() {
   const reload = useCallback(() => {
     api<Codebase>(`/api/codebases/${encodeURIComponent(id)}`)
       .then((loaded) => {
+        if (!loaded?.map) {
+          setRow(null)
+          setError("That codebase could not be loaded.")
+          return
+        }
+        setError("")
         setRow(loaded)
         setName(loaded.name)
+        notifyCodebasesChanged()
       })
-      .catch((exc: Error) => setError(exc.message))
+      .catch((exc: Error) => {
+        setRow(null)
+        setError(exc.message)
+      })
   }, [id])
 
   useEffect(() => {
@@ -39,10 +50,10 @@ export default function CodebaseDetailPage() {
   }, [reload])
 
   useEffect(() => {
-    if (row?.map.state !== "running") return
+    if (row?.map?.state !== "running") return
     const timer = window.setInterval(reload, 1000)
     return () => window.clearInterval(timer)
-  }, [row?.map.state, reload])
+  }, [row?.map?.state, reload])
 
   const syncGraphTheme = useCallback(() => {
     const mode = resolvedTheme === "dark" ? "dark" : "light"
@@ -73,6 +84,7 @@ export default function CodebaseDetailPage() {
       body: JSON.stringify({ name }),
     })
     toast.success("Name updated.")
+    notifyCodebasesChanged()
     reload()
   }
 
@@ -89,12 +101,13 @@ export default function CodebaseDetailPage() {
     setError("")
     await api(`/api/codebases/${encodeURIComponent(id)}`, { method: "DELETE" })
     toast.success("Codebase removed.")
+    notifyCodebasesChanged()
     router.push("/codebase")
   }
 
-  const links = row?.map.links ?? []
-  const ready = row?.map.state === "ready"
-  const running = row?.map.state === "running"
+  const links = row?.map?.links ?? []
+  const ready = row?.map?.state === "ready"
+  const running = row?.map?.state === "running"
 
   return (
     <>
@@ -213,6 +226,27 @@ export default function CodebaseDetailPage() {
             </form>
           </Card>
 
+          {/* MAPPING IN PROGRESS CUE */}
+          {running ? (
+            <Card className="px-[22px] py-5">
+              <div className="flex items-center gap-3">
+                <RefreshCwIcon className="size-4 shrink-0 animate-spin text-[var(--lore-lavender)]" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[14px] font-semibold">Building codebase map in background…</p>
+                  <p className="text-[12px] text-muted-foreground">
+                    Scanning files, extracting import links, and clustering Graphify communities.
+                  </p>
+                </div>
+              </div>
+              <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full w-2/3 animate-pulse rounded-full"
+                  style={{ background: "linear-gradient(90deg, var(--lore-lavender), var(--ag-status-success-fg))" }}
+                />
+              </div>
+            </Card>
+          ) : null}
+
           {/* GRAPH MAP CARD */}
           {ready ? (
             <Card className="overflow-hidden px-[22px] py-5">
@@ -281,6 +315,13 @@ export default function CodebaseDetailPage() {
             </Card>
           ) : null}
         </>
+      ) : error ? (
+        <Card className="p-6 text-sm text-muted-foreground">
+          That codebase could not be opened.{" "}
+          <Link href="/codebase" className="font-medium text-foreground underline">
+            Back to projects
+          </Link>
+        </Card>
       ) : (
         <Card className="p-6 text-sm text-muted-foreground">Loading codebase…</Card>
       )}

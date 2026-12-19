@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation"
 import { useEffect, useState } from "react"
 
 import { AppSidebar } from "@/components/app-sidebar"
+import { DemoSetup } from "@/components/demo-setup"
 import { Onboarding } from "@/components/onboarding"
 import { SiteHeader } from "@/components/site-header"
 import { api, type Onboarding as OnboardingState } from "@/lib/api"
@@ -25,12 +26,22 @@ export function Shell({ children }: { children: React.ReactNode }) {
     setMobileSidebarOpen(false)
   }, [pathname])
 
+  useEffect(() => {
+    if (process.env.NEXT_PUBLIC_DEMO_MODE !== "true") return
+    function reopen() {
+      setSetup({ completed: false, step: "welcome" })
+    }
+    window.addEventListener("lore-solo-open-demo-setup", reopen)
+    return () => window.removeEventListener("lore-solo-open-demo-setup", reopen)
+  }, [])
+
   if (pathname === "/locked") {
     return <>{children}</>
   }
 
-  const showWelcome = setup !== null && setup.completed === false && process.env.NEXT_PUBLIC_DEMO_MODE !== "true"
   const demo = process.env.NEXT_PUBLIC_DEMO_MODE === "true"
+  const showWelcome = setup !== null && setup.completed === false && !demo
+  const showDemoSetup = demo && setup !== null && setup.completed === false
 
   return (
     <div className="relative flex h-screen w-full flex-col overflow-hidden bg-[var(--ag-bg-shell)] text-[var(--ag-text-primary)]">
@@ -44,6 +55,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             className="ml-auto rounded-md border border-[var(--ag-border-control)] px-2 py-0.5"
+            onClick={() => window.dispatchEvent(new Event("lore-solo-open-demo-setup"))}
+          >
+            Configure demo
+          </button>
+          <button
+            type="button"
+            className="rounded-md border border-[var(--ag-border-control)] px-2 py-0.5"
             onClick={() => {
               resetDemoStore()
               window.location.reload()
@@ -83,6 +101,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </div>
       {showWelcome && setup ? (
         <Onboarding initial={setup} onDone={() => setSetup({ completed: true, step: "done" })} />
+      ) : null}
+      {showDemoSetup ? (
+        <DemoSetup
+          onDone={() => {
+            setSetup({ completed: true, step: "done" })
+            window.location.reload()
+          }}
+        />
       ) : null}
     </div>
   )

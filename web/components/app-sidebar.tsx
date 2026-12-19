@@ -23,7 +23,7 @@ import {
 import { toast } from "sonner"
 
 import { api, type Codebase } from "@/lib/api"
-import { codebaseHref } from "@/lib/routes"
+import { CODEBASES_CHANGED, codebaseHref } from "@/lib/routes"
 import { cn } from "@/lib/utils"
 import loreLogo from "@/app/icon.png"
 
@@ -121,15 +121,20 @@ function WorkspacesList({
 
   useEffect(() => {
     let live = true
-    api<{ codebases: Codebase[] }>("/api/codebases")
-      .then((res) => {
-        if (live) setProjects(res.codebases ?? [])
-      })
-      .catch(() => {
-        if (live) setProjects([])
-      })
+    function load() {
+      api<{ codebases: Codebase[] }>("/api/codebases")
+        .then((res) => {
+          if (live) setProjects(res.codebases ?? [])
+        })
+        .catch(() => {
+          if (live) setProjects([])
+        })
+    }
+    load()
+    window.addEventListener(CODEBASES_CHANGED, load)
     return () => {
       live = false
+      window.removeEventListener(CODEBASES_CHANGED, load)
     }
   }, [pathname])
 

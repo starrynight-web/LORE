@@ -9,3 +9,10 @@ export function skillHref(id: string) {
 export function codebaseHref(id: string) {
   return `/codebase/${encodeURIComponent(id)}`
 }
+
+export const CODEBASES_CHANGED = "lore-codebases-changed"
+
+export function notifyCodebasesChanged() {
+  if (typeof window === "undefined") return
+  window.dispatchEvent(new Event(CODEBASES_CHANGED))
+}

@@ -9,7 +9,7 @@ import { ErrorAlert } from "@/components/error-alert"
 import { Onboarding } from "@/components/onboarding"
 import { PageHero } from "@/components/page-hero"
 import { api, type Codebase } from "@/lib/api"
-import { codebaseHref } from "@/lib/routes"
+import { codebaseHref, notifyCodebasesChanged } from "@/lib/routes"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -21,13 +21,18 @@ function folderName(path: string) {
 
 export default function CodebasePage() {
   const [rows, setRows] = useState<Codebase[]>([])
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [open, setOpen] = useState(false)
 
   function reload() {
     api<{ codebases: Codebase[] }>("/api/codebases")
-      .then((row) => setRows(row.codebases))
+      .then((row) => {
+        setRows(row.codebases)
+        notifyCodebasesChanged()
+      })
       .catch((exc: Error) => setError(exc.message))
+      .finally(() => setLoading(false))
   }
 
   useEffect(() => {
@@ -54,14 +59,16 @@ export default function CodebasePage() {
         }
       />
       <section className="flex flex-col gap-3">
-        {rows.length === 0 ? (
+        {loading ? (
+          <Card className="p-6 text-sm text-muted-foreground">Loading projects…</Card>
+        ) : rows.length === 0 ? (
           <Card className="p-6 text-sm text-muted-foreground">
             No project yet. Add a folder, then open it to build the map.
           </Card>
         ) : null}
         <div className="grid grid-cols-1 gap-[18px] md:grid-cols-2 lg:grid-cols-3">
           {rows.map((row) => {
-            const isReady = row.map.state === "ready"
+            const isReady = row.map?.state === "ready"
             return (
               <Card key={row.id} className="flex flex-col justify-between gap-4 px-[22px] py-5">
                 <div>
@@ -75,7 +82,7 @@ export default function CodebasePage() {
                       )}
                     >
                       {isReady ? <CheckIcon className="size-3" /> : null}
-                      {row.map.state}
+                      {row.map?.state || "idle"}
                     </span>
                     <span className="inline-flex items-center gap-1 text-[11.5px] text-muted-foreground">
                       <FolderIcon className="size-3" />

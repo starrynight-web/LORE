@@ -24,6 +24,11 @@ export type DemoConvention = {
 
 export type DemoState = {
   onboarding: { completed: boolean; step: string }
+  demoConfig?: {
+    scenario: "saas" | "payments" | "design"
+    focus: "frontend" | "backend" | "security"
+    budget: 800 | 1200 | 2000
+  }
   personas: Persona[]
   skills: Skill[]
   waiting: WaitingSkill[]
@@ -51,13 +56,13 @@ function skill(partial: Skill): Skill {
 
 export function createSeed(): DemoState {
   const skills: Skill[] = [
-    skill({ id: "zod-api-validation", title: "Zod API validation", summary: "Validate request bodies at the edge before they reach handlers.", status: "approved", body: "Use Zod schemas on every public route.", technologies: ["typescript"], use_cases: ["api"] }),
-    skill({ id: "strict-a11y-focus", title: "Strict focus rings", summary: "Visible focus and keyboard paths on every control.", status: "approved", body: "Do not remove focus outlines.", technologies: ["react"], use_cases: ["ui"] }),
-    skill({ id: "no-inline-secrets", title: "No inline secrets", summary: "Refuse committed tokens, keys, and connection strings.", status: "approved", body: "Read secrets from the environment.", technologies: ["security"], use_cases: ["review"] }),
-    skill({ id: "bento-glass-tokens", title: "Bento glass tokens", summary: "Use the Antigravity surface, hairline, and CTA tokens.", status: "approved", body: "Reference CSS variables, not raw hex in components.", technologies: ["css"], use_cases: ["ui"] }),
-    skill({ id: "decision-receipts", title: "Decision receipts", summary: "Log a decision_id after every governed context call.", status: "approved", body: "Call lore-solo decision log with the envelope.", technologies: ["lore"], use_cases: ["agents"] }),
-    skill({ id: "graphify-hints", title: "Graphify file hints", summary: "Prefer files suggested by the codebase map.", status: "approved", body: "Cite graph links when naming files.", technologies: ["graphify"], use_cases: ["navigation"] }),
-    skill({ id: "fail-closed-review", title: "Fail-closed review", summary: "Do not guess when two rules disagree.", status: "approved", body: "Return ask_user on equal-rank conflicts.", technologies: ["governance"], use_cases: ["review"] }),
+    skill({ id: "zod-api-validation", title: "Zod API validation", summary: "Validate request bodies at the edge before they reach handlers.", status: "stable", body: "Use Zod schemas on every public route.", technologies: ["typescript"], use_cases: ["api"] }),
+    skill({ id: "strict-a11y-focus", title: "Strict focus rings", summary: "Visible focus and keyboard paths on every control.", status: "stable", body: "Do not remove focus outlines.", technologies: ["react"], use_cases: ["ui"] }),
+    skill({ id: "no-inline-secrets", title: "No inline secrets", summary: "Refuse committed tokens, keys, and connection strings.", status: "stable", body: "Read secrets from the environment.", technologies: ["security"], use_cases: ["review"] }),
+    skill({ id: "bento-glass-tokens", title: "Bento glass tokens", summary: "Use the Antigravity surface, hairline, and CTA tokens.", status: "stable", body: "Reference CSS variables, not raw hex in components.", technologies: ["css"], use_cases: ["ui"] }),
+    skill({ id: "decision-receipts", title: "Decision receipts", summary: "Log a decision_id after every governed context call.", status: "stable", body: "Call lore-solo decision log with the envelope.", technologies: ["lore"], use_cases: ["agents"] }),
+    skill({ id: "graphify-hints", title: "Graphify file hints", summary: "Prefer files suggested by the codebase map.", status: "stable", body: "Cite graph links when naming files.", technologies: ["graphify"], use_cases: ["navigation"] }),
+    skill({ id: "fail-closed-review", title: "Fail-closed review", summary: "Do not guess when two rules disagree.", status: "stable", body: "Return ask_user on equal-rank conflicts.", technologies: ["governance"], use_cases: ["review"] }),
     skill({ id: "sqlite-local", title: "Local SQLite only", summary: "Keep Solo state on disk under .lore/.", status: "draft", body: "Do not add a hosted database to the CLI.", technologies: ["python"], use_cases: ["storage"] }),
     skill({
       id: "raw-shell-exec",
@@ -80,9 +85,9 @@ export function createSeed(): DemoState {
   ]
 
   const personas: Persona[] = [
-    { id: "frontend-engineer", title: "Frontend engineer", summary: "UI, accessibility, and token-accurate surfaces.", status: "approved", body: "Prefer approved UI skills.", skill_ids: ["strict-a11y-focus", "bento-glass-tokens", "zod-api-validation"], governance: cleanGov },
-    { id: "backend-engineer", title: "Backend engineer", summary: "APIs, validation, and local storage.", status: "approved", body: "Keep secrets out of source.", skill_ids: ["zod-api-validation", "no-inline-secrets", "sqlite-local"], governance: cleanGov },
-    { id: "security-engineer", title: "Security engineer", summary: "Fail closed. Block risky drafts.", status: "approved", body: "SkillSpector findings block approval.", skill_ids: ["no-inline-secrets", "fail-closed-review"], governance: cleanGov },
+    { id: "frontend-engineer", title: "Frontend engineer", summary: "UI, accessibility, and token-accurate surfaces.", status: "stable", body: "Prefer approved UI skills.", skill_ids: ["strict-a11y-focus", "bento-glass-tokens", "zod-api-validation"], governance: cleanGov },
+    { id: "backend-engineer", title: "Backend engineer", summary: "APIs, validation, and local storage.", status: "stable", body: "Keep secrets out of source.", skill_ids: ["zod-api-validation", "no-inline-secrets", "sqlite-local"], governance: cleanGov },
+    { id: "security-engineer", title: "Security engineer", summary: "Fail closed. Block risky drafts.", status: "stable", body: "SkillSpector findings block approval.", skill_ids: ["no-inline-secrets", "fail-closed-review"], governance: cleanGov },
     { id: "draft-reviewer", title: "Draft reviewer", summary: "Not approved yet. Excluded from routing.", status: "draft", body: "Waiting for a human.", skill_ids: [], governance: cleanGov },
   ]
 
@@ -118,14 +123,15 @@ export function createSeed(): DemoState {
   ])
 
   return {
-    onboarding: { completed: true, step: "done" },
+    onboarding: { completed: false, step: "welcome" },
+    demoConfig: { scenario: "saas", focus: "frontend", budget: 800 },
     personas,
     skills,
     waiting,
     conventions: [
-      { id: "no-inline-secrets", title: "No inline secrets", status: "approved", summary: "Never commit credentials.", body: "Use env vars.", technologies: ["security"], use_cases: ["review"] },
-      { id: "zod-api-validation", title: "Zod at the boundary", status: "approved", summary: "Parse unknown input.", body: "Zod on every route.", technologies: ["typescript"], use_cases: ["api"] },
-      { id: "strict-a11y-focus", title: "Focus is visible", status: "approved", summary: "Keyboard users must see focus.", body: "Keep focus rings.", technologies: ["react"], use_cases: ["ui"] },
+      { id: "no-inline-secrets", title: "No inline secrets", status: "stable", summary: "Never commit credentials.", body: "Use env vars.", technologies: ["security"], use_cases: ["review"] },
+      { id: "zod-api-validation", title: "Zod at the boundary", status: "stable", summary: "Parse unknown input.", body: "Zod on every route.", technologies: ["typescript"], use_cases: ["api"] },
+      { id: "strict-a11y-focus", title: "Focus is visible", status: "stable", summary: "Keyboard users must see focus.", body: "Keep focus rings.", technologies: ["react"], use_cases: ["ui"] },
       { id: "draft-logging", title: "Log every receipt", status: "draft", summary: "Not attached until approved.", body: "decision log after context.", technologies: ["lore"], use_cases: ["agents"] },
     ],
     attached: ["no-inline-secrets", "zod-api-validation", "strict-a11y-focus"],
@@ -138,8 +144,9 @@ export function createSeed(): DemoState {
           state: "ready",
           time: "2026-12-18T08:00:00Z",
           links: [
-            { node: "app/signup/page.tsx", to: "lib/validators.ts", relation: "imports", confidence: "extracted" },
-            { node: "lib/validators.ts", to: "zod", relation: "depends", confidence: "extracted" },
+            { node: "app/signup/page.tsx", to: "lib/validators.ts", relation: "imports", confidence: "EXTRACTED" },
+            { node: "lib/validators.ts", to: "zod", relation: "depends", confidence: "EXTRACTED" },
+            { node: "app/checkout/page.tsx", to: "lib/payments.ts", relation: "imports", confidence: "INFERRED" },
           ],
         },
       },

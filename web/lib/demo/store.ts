@@ -2,7 +2,7 @@
 
 import { createSeed, type DemoState } from "@/lib/demo/seed"
 
-const KEY = "lore-solo-demo:v1"
+const KEY = "lore-solo-demo:v4"
 
 export function loadDemoState(): DemoState {
   if (typeof window === "undefined") return createSeed()
@@ -13,7 +13,14 @@ export function loadDemoState(): DemoState {
       window.localStorage.setItem(KEY, JSON.stringify(seed))
       return seed
     }
-    return JSON.parse(raw) as DemoState
+    const parsed = JSON.parse(raw) as DemoState
+    if (!parsed.demoConfig) {
+      parsed.demoConfig = { scenario: "saas", focus: "frontend", budget: 800 }
+    }
+    if (!parsed.onboarding || typeof parsed.onboarding !== "object") {
+      parsed.onboarding = { completed: false, step: "welcome" }
+    }
+    return parsed
   } catch {
     return createSeed()
   }
