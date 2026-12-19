@@ -21,7 +21,10 @@ import { ConnectLoreView } from '@/components/ConnectLoreView';
 import { CommandPalette } from '@/components/CommandPalette';
 import { StatusBar } from '@/components/StatusBar';
 import { DestinationTabs } from '@/components/DestinationTabs';
+import { DemoSetup } from '@/components/DemoSetup';
+import { EnterpriseWalkthrough } from '@/components/EnterpriseWalkthrough';
 import { isActiveJobStatus } from '@/lib/ingestionTracker';
+import { resetEnterpriseDemo } from '@/lib/demo/store';
 import { 
   api, 
   Workspace, 
@@ -30,7 +33,8 @@ import {
   SourceDocument, 
   IngestionJob, 
   AuditEvent,
-  User as UserType
+  User as UserType,
+  type EnterpriseOnboardingState,
 } from '@/lib/api';
 
 export default function Home() {
@@ -58,6 +62,7 @@ export default function Home() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [lastSyncedDate, setLastSyncedDate] = useState<Date | null>(null);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
+  const [onboarding, setOnboarding] = useState<EnterpriseOnboardingState | null>(null);
 
   useEffect(() => {
     setLastSyncedDate(new Date());
@@ -107,7 +112,7 @@ export default function Home() {
       setWorkspaces(wsList);
 
       if (wsList.length > 0) {
-        const defaultWs = wsList[0];
+        const defaultWs = wsList.find((ws: Workspace) => ws.is_default) || wsList[0];
         setCurrentWorkspace(defaultWs);
         setCurrentOrg({
           id: defaultWs.organization,
@@ -125,6 +130,11 @@ export default function Home() {
       console.error("Post-auth error:", err);
     } finally {
       setIsLoading(false);
+    }
+    try {
+      setOnboarding(await api.getOnboarding());
+    } catch {
+      setOnboarding({ completed: true, step: 'done' });
     }
   };
 
@@ -239,12 +249,32 @@ export default function Home() {
       }}
     >
       {process.env.NEXT_PUBLIC_DEMO_MODE === "true" ? (
-        <div className="flex h-9 shrink-0 items-center gap-3 px-3 text-[12px]">
-          <a href="/">← LORE</a>
+        <div className="flex h-9 shrink-0 items-center gap-3 border-b border-[var(--ag-border-subtle)] bg-[var(--ag-bg-surface)] px-3 text-[12px]">
+          <a href="/" className="font-medium text-[var(--ag-text-link)]">← LORE</a>
           <a href="/demo/solo/playground" className="text-[var(--ag-text-muted)]">Solo</a>
           <a href="/demo/team" className="text-[var(--ag-text-muted)]">Team</a>
-          <span className="rounded-full bg-[var(--ag-bg-control)] px-2 py-0.5">Enterprise</span>
+          <span className="rounded-full bg-[var(--ag-bg-control)] px-2 py-0.5 font-medium">Enterprise</span>
           <span className="text-[var(--ag-text-muted)]">Interactive demo · in-browser sandbox</span>
+          <button
+            type="button"
+            className="ml-auto rounded-md border border-[var(--ag-border-control)] px-2 py-0.5 text-[11.5px] hover:bg-[var(--ag-bg-control-subtle)]"
+            onClick={() => {
+              void api.saveOnboarding({ step: 'welcome', completed: false }).catch(() => undefined);
+              setOnboarding({ completed: false, step: 'welcome' });
+            }}
+          >
+            Configure demo
+          </button>
+          <button
+            type="button"
+            className="rounded-md border border-[var(--ag-border-control)] px-2 py-0.5 text-[11.5px] hover:bg-[var(--ag-bg-control-subtle)]"
+            onClick={() => {
+              resetEnterpriseDemo();
+              window.location.reload();
+            }}
+          >
+            Reset demo
+          </button>
         </div>
       ) : null}
       <a
@@ -310,6 +340,10 @@ export default function Home() {
           isGuestMode={isGuestMode}
           onLogout={handleLogout}
           onOpenAuthModal={() => setIsAuthModalOpen(true)}
+          onOpenWalkthrough={() => {
+            void api.saveOnboarding({ step: 'welcome', completed: false }).catch(() => undefined);
+            setOnboarding({ completed: false, step: 'welcome' });
+          }}
           mobileInsetTop
         />
 
@@ -423,6 +457,7 @@ export default function Home() {
               {activeTab === 'review' && (
                 <ReviewQueueView
                   documents={reviewDocs}
+                  workspaceId={currentWorkspace?.id}
                   onRefresh={handleRefreshCurrentWorkspace}
                   onInspectDocument={(doc) => setSelectedDocument(doc)}
                 />
@@ -521,6 +556,29 @@ export default function Home() {
         onClose={() => setSelectedDocument(null)}
         onReprocessSuccess={handleRefreshCurrentWorkspace}
       />
+
+      {isAuthenticated && onboarding && !onboarding.completed ? (
+        process.env.NEXT_PUBLIC_DEMO_MODE === "true" ? (
+          <DemoSetup
+            onDone={() => {
+              setOnboarding({ completed: true, step: 'done' });
+              window.location.reload();
+            }}
+          />
+        ) : (
+          <EnterpriseWalkthrough
+            initial={onboarding}
+            currentWorkspace={currentWorkspace}
+            currentOrg={currentOrg}
+            workspaces={workspaces}
+            onWorkspaceCreated={handleWorkspaceCreated}
+            onDone={() => {
+              setOnboarding({ completed: true, step: 'done' });
+              handleRefreshCurrentWorkspace();
+            }}
+          />
+        )
+      ) : null}
     </div>
   );
 }

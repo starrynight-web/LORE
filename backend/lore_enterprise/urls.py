@@ -117,11 +117,13 @@ def readiness_check(request):
 
 from apps.governance.views import telemetry_view
 from apps.docs.views import docs_manifest_view
+from apps.workspaces.views import onboarding_view
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/v1/health/', health_check, name='health-check'),
     path('api/v1/health/ready/', readiness_check, name='readiness-check'),
+    path('api/v1/onboarding/', onboarding_view, name='enterprise-onboarding'),
     path('api/v1/health/telemetry/', telemetry_view, name='health-telemetry'),
     path('api/v1/identity/', include('apps.identity.urls')),
     path('api/v1/workspaces/', include('apps.workspaces.urls')),

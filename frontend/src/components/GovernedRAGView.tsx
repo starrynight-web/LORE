@@ -59,6 +59,7 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
   const [query, setQuery] = useState('');
   const [selectedDocId, setSelectedDocId] = useState<string>(initialDocumentId || 'all');
   const [isLoading, setIsLoading] = useState(false);
+  const [pipelineStage, setPipelineStage] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [activeModel, setActiveModel] = useState('gpt-oss-120B');
   const [hasGroqKey, setHasGroqKey] = useState(false);
@@ -217,6 +218,19 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
       textareaRef.current.style.height = `${Math.min(Math.max(scrollH, 38), 240)}px`;
     }
   }, [query]);
+
+  // Cycle 9-layer governance indicator while query runs in background
+  useEffect(() => {
+    if (!isLoading) {
+      setPipelineStage(0);
+      return;
+    }
+    setPipelineStage(0);
+    const timer = window.setInterval(() => {
+      setPipelineStage((prev) => Math.min(4, prev + 1));
+    }, 240);
+    return () => window.clearInterval(timer);
+  }, [isLoading]);
 
   // Scroll to bottom when messages update
   useEffect(() => {
@@ -769,14 +783,53 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
                 ))}
 
                 {isLoading && (
-                  <div className="flex items-center gap-3 py-2" role="status">
-                    <span
-                      className="h-4 w-4 shrink-0 animate-spin rounded-full border-2"
-                      style={{ borderColor: 'var(--brand-accent)', borderTopColor: 'transparent' }}
-                    />
-                    <span className="text-[13px] text-[var(--ag-text-secondary)]">
-                      Checking permissions, source authority and evidence…
-                    </span>
+                  <div
+                    className="rounded-xl border p-4 space-y-2.5"
+                    style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
+                    role="status"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className="h-4 w-4 shrink-0 animate-spin rounded-full border-2"
+                        style={{ borderColor: 'var(--brand-accent)', borderTopColor: 'transparent' }}
+                      />
+                      <span className="text-[13px] font-medium text-[var(--ag-text-primary)]">
+                        Running 9-layer fail-closed governance pipeline…
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        'L7 Permissions',
+                        'L5 Temporal',
+                        'L6 Authority Ladder',
+                        'L3 Evidence',
+                        'L2 Verdict & Audit',
+                      ].map((stage, idx) => {
+                        const done = pipelineStage > idx;
+                        const active = pipelineStage === idx;
+                        return (
+                          <span
+                            key={stage}
+                            className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] transition-colors"
+                            style={{
+                              borderColor: active ? 'var(--brand-accent)' : 'var(--ag-border-default)',
+                              backgroundColor: done
+                                ? 'var(--success-bg)'
+                                : active
+                                  ? 'var(--accent-light)'
+                                  : 'var(--ag-bg-control-subtle)',
+                              color: done
+                                ? 'var(--success)'
+                                : active
+                                  ? 'var(--brand-accent)'
+                                  : 'var(--ag-text-muted)',
+                            }}
+                          >
+                            {done ? '✓' : active ? '●' : '○'} {stage}
+                          </span>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
                 <div ref={messagesEndRef} />

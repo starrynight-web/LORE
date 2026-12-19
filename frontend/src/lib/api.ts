@@ -330,21 +330,23 @@ export interface EmailSyncJob {
 }
 
 export interface Citation {
-  citation_id: string;
+  citation_id?: string;
   document_id: string;
   document_title: string;
-  document_version: number;
+  document_version?: number;
   page_number?: number | null;
   section?: string | null;
   heading_path?: string;
-  passage: string;
+  heading?: string;
+  snippet?: string;
+  passage?: string;
   shortest_passage?: string;
   authority_level: number;
   document_status?: 'approved' | 'draft' | 'archived' | 'superseded' | 'future-effective' | 'unknown';
   effective_date?: string | null;
   supersession_details?: string | null;
   applicability_explanation?: string;
-  evidence_type?: 'direct' | 'inference';
+  evidence_type?: 'direct' | 'inference' | 'contextual';
   limitation?: string | null;
   supported_claim?: string | null;
   claim_supported?: string | null;
@@ -625,6 +627,31 @@ class ApiClient {
     return this.request<{ user: User; organizations: Organization[] }>('/identity/me/');
   }
 
+  async getOnboarding() {
+    return this.request<EnterpriseOnboardingState>('/onboarding/');
+  }
+
+  async saveOnboarding(payload: { step: string; completed?: boolean }) {
+    return this.request<EnterpriseOnboardingState>('/onboarding/', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async getReadiness() {
+    if (process.env.NEXT_PUBLIC_DEMO_MODE === "true") {
+      return this.request<EnterpriseReadiness>('/health/ready/');
+    }
+    const headers = new Headers();
+    if (this.token) headers.set('Authorization', `Token ${this.token}`);
+    const response = await fetch(`${API_BASE}/health/ready/`, { headers, cache: 'no-store' });
+    const payload = (await response.json().catch(() => ({}))) as EnterpriseReadiness;
+    if (!payload || typeof payload !== 'object') {
+      throw new Error(`API Error [${response.status}]: readiness probe failed`);
+    }
+    return payload;
+  }
+
   // Workspaces & Collections
   async getWorkspaces(orgId?: string) {
     const query = orgId ? `?organization_id=${orgId}` : '';
@@ -767,6 +794,16 @@ class ApiClient {
     doc_status?: string;
     trace_id?: string;
   }> {
+    if (process.env.NEXT_PUBLIC_DEMO_MODE === "true") {
+      return (async () => {
+        const total = 100000;
+        for (const pct of [22, 58, 86, 100]) {
+          onProgress?.({ loaded: Math.round((total * pct) / 100), total, percent: pct });
+          await new Promise((resolve) => window.setTimeout(resolve, 140));
+        }
+        return this.bulkUploadDocuments(formData);
+      })();
+    }
     const extraHeaders = this.attachIngestionLLMConfig(formData);
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
@@ -2053,6 +2090,32 @@ export interface ZkVerifyResponse {
   message: string;
 }
 
+export type EnterpriseOnboardingStep =
+  | 'welcome'
+  | 'grid'
+  | 'ingest'
+  | 'governance'
+  | 'connect'
+  | 'done';
+
+export interface EnterpriseOnboardingState {
+  completed: boolean;
+  step: EnterpriseOnboardingStep | string;
+}
+
+export interface EnterpriseReadiness {
+  status: string;
+  enterprise_ready?: boolean;
+  index_ready_reason?: string;
+  service?: string;
+  dependencies?: {
+    postgresql_database?: string;
+    qdrant_vector_store?: string;
+    embedding_service?: string;
+    tesseract_ocr?: string;
+  };
+}
+
 export interface ConnectStatusResponse {
   mode: 'lore_connect' | 'cloudflare_tunnel' | 'local_only';
   status: string;
@@ -2135,6 +2198,9 @@ api.updateDocsSettings = api.updateDocsSettings.bind(api);
 api.updateDocsContent = api.updateDocsContent.bind(api);
 api.getDocsTelemetry = api.getDocsTelemetry.bind(api);
 api.getDocsExportUrl = api.getDocsExportUrl.bind(api);
+api.getOnboarding = api.getOnboarding.bind(api);
+api.saveOnboarding = api.saveOnboarding.bind(api);
+api.getReadiness = api.getReadiness.bind(api);
 api.getConnectStatus = api.getConnectStatus.bind(api);
 api.setConnectMode = api.setConnectMode.bind(api);
 api.enrollConnect = api.enrollConnect.bind(api);

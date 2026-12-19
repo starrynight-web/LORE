@@ -2,15 +2,33 @@ from typing import Any
 import os
 import logging
 from rest_framework import viewsets, permissions, status
-from rest_framework.decorators import action
+from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
 from django.utils.text import slugify
 from django.shortcuts import get_object_or_404
 from .models import Workspace, WorkspaceMembership, Collection
 from .serializers import WorkspaceSerializer, CollectionSerializer
+from .onboarding import parse_payload, save as save_onboarding, state as onboarding_state
 from apps.identity.models import Organization, OrganizationMembership
 
 logger = logging.getLogger(__name__)
+
+
+@api_view(["GET", "POST"])
+@permission_classes([permissions.IsAuthenticated])
+def onboarding_view(request):
+    """Read or persist Enterprise console walkthrough progress for the signed-in user."""
+    if request.method == "GET":
+        return Response(onboarding_state(request.user), status=status.HTTP_200_OK)
+    try:
+        completed, step = parse_payload(request.data)
+    except ValueError as exc:
+        return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+    return Response(
+        save_onboarding(request.user, completed=completed, step=step),
+        status=status.HTTP_200_OK,
+    )
+
 
 class WorkspaceViewSet(viewsets.ModelViewSet):
     serializer_class = WorkspaceSerializer

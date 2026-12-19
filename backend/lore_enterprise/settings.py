@@ -393,6 +393,11 @@ NEO4J_PASSWORD = os.environ.get('NEO4J_PASSWORD', '')
 
 KUZU_DB_PATH = os.environ.get('KUZU_DB_PATH', str(BASE_DIR / 'kuzu_storage'))
 
+LORE_ENTERPRISE_ONBOARDING_PATH = os.environ.get(
+    'LORE_ENTERPRISE_ONBOARDING_PATH',
+    str(BASE_DIR / '.lore' / 'enterprise_onboarding.json'),
+)
+
 # Ingestion LLM Extraction (Optional) Configuration
 INGESTION_LLM_ENABLED = os.environ.get('INGESTION_LLM_ENABLED', 'False').lower() in ('true', '1', 'yes')
 INGESTION_LLM_PROVIDER = os.environ.get('INGESTION_LLM_PROVIDER', 'ollama').lower()

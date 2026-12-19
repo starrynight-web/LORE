@@ -385,7 +385,7 @@ export const ConnectLoreView: React.FC<ConnectLoreViewProps> = ({ workspaceId })
                     <span className="font-mono text-[10px] text-[var(--ag-text-muted)]">{pc.consent_id}</span>
                   </div>
                   <div className="text-[var(--ag-text-secondary)]">
-                    Scopes: <code className="font-mono">{pc.scopes.join(' ')}</code>
+                    Scopes: <code className="font-mono">{(pc.scopes || []).join(' ')}</code>
                   </div>
                   <div className="flex items-center gap-2">
                     <button

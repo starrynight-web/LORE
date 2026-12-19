@@ -539,12 +539,75 @@ textarea:focus-visible {
   color: var(--text-primary);
 }
 
+@keyframes lore-horizon-rise {
+  0% {
+    opacity: 0.08;
+    transform: translateY(38%) scaleY(0.5);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0%) scaleY(1);
+  }
+}
+
+@keyframes lore-horizon-breathe {
+  0%,
+  100% {
+    opacity: 0.9;
+    transform: scaleY(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleY(1.06);
+  }
+}
+
+@keyframes lore-rise-in {
+  0% {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.lore-horizon-rise {
+  animation:
+    lore-horizon-rise 1.6s cubic-bezier(0.16, 1, 0.3, 1) forwards,
+    lore-horizon-breathe 7s ease-in-out 1.6s infinite;
+}
+
+.lore-rise-in {
+  animation: lore-rise-in 0.72s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.lore-welcome-dots {
+  background-image: radial-gradient(rgba(95, 82, 196, 0.24) 1px, transparent 1px);
+  background-size: 7px 7px;
+  -webkit-mask-image: radial-gradient(ellipse 86% 68% at 54% 98%, #000 0%, transparent 74%);
+  mask-image: radial-gradient(ellipse 86% 68% at 54% 98%, #000 0%, transparent 74%);
+}
+
+.dark .lore-welcome-dots,
+[data-theme="dark"] .lore-welcome-dots {
+  background-image: radial-gradient(rgba(180, 170, 247, 0.24) 1px, transparent 1px);
+}
+
 /* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .lore-horizon-rise,
+  .lore-rise-in {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
 }
 

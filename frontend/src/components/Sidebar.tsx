@@ -11,6 +11,7 @@ import {
   LogOut,
   LogIn,
   Cloud,
+  Sparkles,
   LucideIcon,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -41,6 +42,7 @@ interface SidebarProps {
   isGuestMode?: boolean;
   onLogout?: () => void;
   onOpenAuthModal?: () => void;
+  onOpenWalkthrough?: () => void;
   /** When true, drawer starts under the mobile SiteHeader (solo pattern). */
   mobileInsetTop?: boolean;
 }
@@ -67,6 +69,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isGuestMode = false,
   onLogout,
   onOpenAuthModal,
+  onOpenWalkthrough,
 }) => {
   const { t, language, setLanguage } = useI18n();
   const { theme, setTheme } = useTheme();
@@ -310,6 +313,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <Cloud className="w-4 h-4 shrink-0 stroke-[1.75]" aria-hidden="true" />
               <span className="text-[13px] font-normal truncate">{t('nav.view.connect_lore', 'Connect LORE')}</span>
             </button>
+            {onOpenWalkthrough ? (
+              <button
+                type="button"
+                onClick={onOpenWalkthrough}
+                className="ag-nav-item w-full flex items-center gap-2.5 cursor-pointer transition-colors min-w-0 hover:bg-[var(--ag-bg-control-subtle)] border border-transparent"
+                style={{ color: 'var(--ag-text-primary)' }}
+              >
+                <Sparkles className="w-4 h-4 shrink-0 stroke-[1.75]" aria-hidden="true" />
+                <span className="text-[13px] font-normal truncate">{process.env.NEXT_PUBLIC_DEMO_MODE === "true" ? "Configure demo" : "Setup walkthrough"}</span>
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => selectLeaf('settings')}
