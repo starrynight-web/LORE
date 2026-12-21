@@ -337,10 +337,12 @@ def _wait_until_settled(project: Path) -> dict[str, Any]:
     for _ in range(200):
         if status_path.is_file():
             try:
-                status = json.loads(status_path.read_text(encoding="utf-8"))
+                loaded = json.loads(status_path.read_text(encoding="utf-8"))
             except json.JSONDecodeError:
                 time.sleep(0.05)
                 continue
+            assert isinstance(loaded, dict)
+            status = loaded
             if status.get("state") != "running":
                 return status
         time.sleep(0.05)
