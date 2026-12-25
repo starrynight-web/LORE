@@ -113,7 +113,6 @@ def _refresh_permissions_from_brain(
     headers: dict[str, str] = {}
     if invite_token and invite_token != "local-brain":
         headers["X-LORE-TOKEN"] = invite_token
-        params["token"] = invite_token
 
     try:
         response = httpx.get(

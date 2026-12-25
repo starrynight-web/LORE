@@ -110,6 +110,8 @@ def test_lore_get_task_context_returns_config_and_schema(
 
     # When Brain is reachable, permissions are refreshed and verdict is "ok".
     def fake_get_ok(url: str, **_kwargs: Any) -> httpx.Response:
+        assert _kwargs.get("headers", {}).get("X-LORE-TOKEN") == "tok-123"
+        assert "token" not in (_kwargs.get("params") or {})
         return httpx.Response(
             200,
             request=httpx.Request("GET", url),

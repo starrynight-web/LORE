@@ -89,6 +89,14 @@ python -m team_mcp.server
 | `lore_check_boundary` | Verifies whether a `file_path` is permitted by `.lore/team/member_config.yaml` (`allowed_paths`). |
 | `lore_request_amendment` | Submits a boundary or contract amendment request to the control plane (`POST /api/amendments/`). |
 
+### Security & Boundary Enforcement Model
+
+Lore Team enforces `allowed_paths` using defense-in-depth rather than trusting a single layer:
+
+1. **Agent-Cooperative MCP Guardrail (`lore_check_boundary`):** Guides compliant coding agents before file edits and emits deterministic `ok` / `denied` (`stop`) envelopes.
+2. **Deterministic Git Pre-Commit Hook & CI Enforcement:** `lore-solo team join` installs a local `pre-commit` hook (paired with branch-scoped CI checks) that blocks staged modifications outside `.lore/team/member_config.yaml` (`allowed_paths`), preventing agents from bypassing MCP via direct shell or editor edits.
+3. **Header-Only Session Auth (`X-LORE-TOKEN`):** `git config user.email` is used only for local task attribution; authenticated Control Plane requests bind to the issued invite token passed strictly in the `X-LORE-TOKEN` HTTP header (never in URL query parameters).
+
 ## Development
 
 ```bash

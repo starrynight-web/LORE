@@ -197,7 +197,6 @@ def _fetch_server_join_config(
     params: dict[str, str] = {"email": email}
     if invite_token and invite_token != "local-brain":
         headers["X-LORE-TOKEN"] = invite_token
-        params["token"] = invite_token
 
     with httpx.Client(timeout=5.0, headers=headers) as client:
         response = client.get(f"{base_api}/me/", params=params)
