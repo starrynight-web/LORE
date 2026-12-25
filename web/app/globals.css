@@ -2,3 +2,8 @@
 @import "./landing.css";
 
 @custom-variant dark (&:is(.dark *));
+
+:root {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}

@@ -1,22 +1,7 @@
 import type { Metadata } from "next"
-import { IBM_Plex_Mono, Plus_Jakarta_Sans } from "next/font/google"
 import { ThemeProvider } from "next-themes"
 
-import { cn } from "@/lib/utils"
-
 import "./globals.css"
-
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-sans",
-})
-
-const mono = IBM_Plex_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-mono",
-})
 
 export const metadata: Metadata = {
   title: "LORE — Your lore, structured. Your AI, grounded.",
@@ -35,7 +20,15 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={cn(mono.variable, jakarta.variable, "font-sans")} suppressHydrationWarning>
+    <html lang="en" className="font-sans" suppressHydrationWarning>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+          rel="stylesheet"
+        />
+      </head>
       <body>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           {children}
