@@ -4,6 +4,7 @@ const FOOTER = {
   branches: [
     { href: "/branches/main", label: "main (Docs & Landing)" },
     { href: "/branches/solo", label: "solo (Lore Solo)" },
+    { href: "https://github.com/starrynight-web/LORE/tree/team", label: "team (Lore Team)" },
     { href: "/branches/enterprise", label: "enterprise (LORE Enterprise)" },
   ],
   documentation: [
@@ -51,7 +52,13 @@ export function SiteFooter() {
             <ul>
               {FOOTER.branches.map((item) => (
                 <li key={item.href}>
-                  <Link href={item.href}>{item.label}</Link>
+                  {item.href.startsWith("http") ? (
+                    <a href={item.href} target="_blank" rel="noreferrer">
+                      {item.label}
+                    </a>
+                  ) : (
+                    <Link href={item.href}>{item.label}</Link>
+                  )}
                 </li>
               ))}
             </ul>

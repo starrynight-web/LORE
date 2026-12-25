@@ -38,15 +38,18 @@
 
 **LORE** is a governed knowledge platform and **Model Context Protocol (MCP)** suite for AI coding agents and enterprise engineering teams. Instead of dumping raw, unverified, or conflicting markdown and policy PDFs into an LLM's context window, Lore routes task-fit skills, evaluates deterministic governance rules, refuses to guess on contradictions, and records traceable decision receipts.
 
-### Repository layout
+### Repository Map (4 Branches)
 
-| Branch | Role |
-| --- | --- |
-| [`main`](https://github.com/starrynight-web/LORE/tree/main) | Platform documentation, IDE guides, and landing site |
-| [`solo`](https://github.com/starrynight-web/LORE/tree/solo) | **Lore Solo** — local-first skill & persona gateway for individual developers |
-| [`team`](https://github.com/starrynight-web/LORE/tree/team) | **Lore Team** — scoped tasks, `allowed_paths` boundary enforcement, and contract amendment routing |
-| [`enterprise`](https://github.com/starrynight-web/LORE/tree/enterprise) | **LORE Enterprise** — airgap-capable, customer-deployed 9-layer governed knowledge grid |
-| [`dev`](https://github.com/starrynight-web/LORE/tree/dev) *(historical)* | Earlier Go prototype — superseded by `solo` and `enterprise` |
+| Branch | Role | Core Backend & Code |
+| --- | --- | --- |
+| [`main`](https://github.com/starrynight-web/LORE/tree/main) | Platform documentation, IDE guides, and landing site | [`web/`](https://github.com/starrynight-web/LORE/tree/main/web) · [`docs/`](https://github.com/starrynight-web/LORE/tree/main/docs) |
+| [`solo`](https://github.com/starrynight-web/LORE/tree/solo) | **Lore Solo** — local-first skill & persona gateway for individual developers | [`lore/`](https://github.com/starrynight-web/LORE/tree/solo/lore) · [`web/`](https://github.com/starrynight-web/LORE/tree/solo/web) |
+| [`team`](https://github.com/starrynight-web/LORE/tree/team) | **Lore Team** — scoped tasks, `allowed_paths` boundary enforcement, and contract amendment routing | [`team_web/backend/`](https://github.com/starrynight-web/LORE/tree/team/team_web/backend) · [`team_mcp/`](https://github.com/starrynight-web/LORE/tree/team/team_mcp) · [`team_web/frontend/`](https://github.com/starrynight-web/LORE/tree/team/team_web/frontend) |
+| [`enterprise`](https://github.com/starrynight-web/LORE/tree/enterprise) | **LORE Enterprise** — airgap-capable, customer-deployed 9-layer governed knowledge grid | [`backend/`](https://github.com/starrynight-web/LORE/tree/enterprise/backend) · [`frontend/`](https://github.com/starrynight-web/LORE/tree/enterprise/frontend) |
+| [`dev`](https://github.com/starrynight-web/LORE/tree/dev) *(historical)* | Earlier Go prototype — superseded by `solo` and `enterprise` | — |
+
+> **Live Demo Disclosure — Interactive Zero-Install Sandbox (Seeded Data):**
+> Because LORE is local-first and air-gap-ready by design, the hosted browser demo at [lore.unleft.space/demo](https://lore.unleft.space/demo) runs as an **Interactive Zero-Install Sandbox on seeded in-browser data** for instant judging. To run the full local stacks and test suites, clone the runnable backend code on [`solo`](https://github.com/starrynight-web/LORE/tree/solo/lore), [`team`](https://github.com/starrynight-web/LORE/tree/team/team_web/backend), or [`enterprise`](https://github.com/starrynight-web/LORE/tree/enterprise/backend).
 
 ---
 

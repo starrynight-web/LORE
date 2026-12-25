@@ -10,14 +10,16 @@ type RevealProps = {
   id?: string
   children: React.ReactNode
   delay?: number
+  immediate?: boolean
 }
 
-export function Reveal({ as = "section", className, id, children, delay = 0 }: RevealProps) {
+export function Reveal({ as = "section", className, id, children, delay = 0, immediate = false }: RevealProps) {
   const ref = useRef<HTMLElement | null>(null)
-  const [visible, setVisible] = useState(false)
+  const [visible, setVisible] = useState(immediate)
   const Tag = as
 
   useEffect(() => {
+    if (immediate) return
     const node = ref.current
     if (!node) return
 
@@ -57,7 +59,7 @@ export function Reveal({ as = "section", className, id, children, delay = 0 }: R
       observer.disconnect()
       window.removeEventListener("hashchange", onHashChange)
     }
-  }, [id])
+  }, [id, immediate])
 
   return (
     <Tag

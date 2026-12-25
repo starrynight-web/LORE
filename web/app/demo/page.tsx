@@ -48,8 +48,8 @@ const NOTES = [
   {
     badge: "03",
     sage: true,
-    title: "Same verdicts as the product",
-    body: "Solo returns CLI context and receipts. Team enforces allowed paths. Enterprise runs the 9-layer governance path.",
+    title: "Interactive Zero-Install Sandbox (Seeded Data)",
+    body: "Because LORE is local-first and air-gap-ready by design, this web demo runs on seeded in-browser data for instant judging. Full runnable local stacks live on the solo, team, and enterprise branches on GitHub.",
   },
 ] as const
 
@@ -66,7 +66,7 @@ export default function DemoHubPage() {
     <>
       <SiteHeader banner={banner} />
       <main>
-        <Reveal className="hero container" delay={40}>
+        <Reveal className="hero container" delay={0} immediate>
           <h1>
             Try all three tiers
             <br />
@@ -91,7 +91,7 @@ export default function DemoHubPage() {
           </div>
         </Reveal>
 
-        <Reveal className="section container" delay={40}>
+        <Reveal className="section container" delay={0} immediate>
           <div className="section-head">
             <h2>
               Built for a walkthrough, <span className="dotted-accent">seeded like the product</span>

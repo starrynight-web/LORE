@@ -505,9 +505,9 @@ export function LandingPage() {
           <div className="underline-tabs" role="tablist" aria-label="Platform tiers">
             {(
               [
-                ["solo", "Lore Solo (solo branch)"],
+                ["solo", "Lore Solo"],
                 ["team", "Lore Team"],
-                ["enterprise", "LORE Enterprise (enterprise branch)"],
+                ["enterprise", "LORE Enterprise"],
               ] as const
             ).map(([id, label]) => (
               <button

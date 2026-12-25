@@ -35,9 +35,10 @@ function DocsContent() {
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [isTelemetryRefreshing, setIsTelemetryRefreshing] = useState(false);
 
-  // Authentication State
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [currentUser, setCurrentUser] = useState<string | null>(null);
+  // Authentication State — open by default for judge evaluation unless explicitly locked
+  const requireLogin = process.env.NEXT_PUBLIC_DOCS_REQUIRE_LOGIN === 'true';
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(!requireLogin);
+  const [currentUser, setCurrentUser] = useState<string | null>(requireLogin ? null : REQUIRED_ID);
 
   // Check stored auth or URL query params on mount
   useEffect(() => {
