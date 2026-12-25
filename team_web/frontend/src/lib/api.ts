@@ -1,3 +1,10 @@
+import type {
+  DemoCodebase,
+  DemoConvention,
+  DemoSkill,
+} from "@/lib/demo/context-engine";
+import type { DemoDecision } from "@/lib/demo/store";
+
 export interface TeamProject {
   id: number;
   name: string;
@@ -193,4 +200,34 @@ export const teamApi = {
 
   getHealth: (): Promise<TeamHealthResponse> =>
     requestJson<TeamHealthResponse>("/health/"),
+
+  listDecisions: (): Promise<{ decisions: DemoDecision[] }> =>
+    requestJson<{ decisions: DemoDecision[] }>("/decisions"),
+
+  logReceipt: (envelope: Record<string, unknown>): Promise<{ ok: boolean; id: string }> =>
+    requestJson<{ ok: boolean; id: string }>("/receipt", {
+      method: "POST",
+      body: JSON.stringify({ envelope }),
+    }),
+
+  listSkills: (): Promise<{ skills: DemoSkill[]; memberSkillIds: Record<string, string[]> }> =>
+    requestJson<{ skills: DemoSkill[]; memberSkillIds: Record<string, string[]> }>("/skills"),
+
+  approveItem: (id: string, acceptRisk = false): Promise<{ id: string; status: string }> =>
+    requestJson<{ id: string; status: string }>(`/items/${encodeURIComponent(id)}/approve/`, {
+      method: "POST",
+      body: JSON.stringify({ accept_risk: acceptRisk }),
+    }),
+
+  listConventions: (): Promise<{ conventions: DemoConvention[]; attached: string[] }> =>
+    requestJson<{ conventions: DemoConvention[]; attached: string[] }>("/conventions"),
+
+  mutateConvention: (payload: Record<string, unknown>): Promise<Record<string, unknown>> =>
+    requestJson<Record<string, unknown>>("/conventions", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  listCodebases: (): Promise<{ codebases: DemoCodebase[] }> =>
+    requestJson<{ codebases: DemoCodebase[] }>("/codebases"),
 };

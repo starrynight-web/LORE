@@ -1,19 +1,30 @@
-import { seedTeamDemo, type TeamDemoState } from "@/lib/demo/store"
+import {
+  seedDecisions,
+  seedMemberSkillIds,
+  seedSoloConventions,
+  seedSoloSkills,
+  seedTeamCodebases,
+  seedTeamDemo,
+  type TeamDemoState,
+} from "@/lib/demo/store"
 
 export type TeamScenario = "cloud" | "payments" | "mobile"
 export type TeamShape = "pair" | "trio" | "security"
 export type TeamStart = "amendment" | "active" | "clean"
+export type TeamBudget = 800 | 1200 | 2000
 
 export type TeamDemoConfig = {
   scenario: TeamScenario
   shape: TeamShape
   start: TeamStart
+  budget?: TeamBudget
 }
 
 export const DEFAULT_TEAM_CONFIG: TeamDemoConfig = {
   scenario: "cloud",
   shape: "trio",
   start: "amendment",
+  budget: 800,
 }
 
 export const TEAM_SCENARIOS: Array<{ id: TeamScenario; title: string; text: string }> = [
@@ -33,6 +44,105 @@ export const TEAM_STARTS: Array<{ id: TeamStart; title: string; text: string }> 
   { id: "active", title: "Work in progress", text: "Open tasks, no pending amendment." },
   { id: "clean", title: "Clean board", text: "Project and members only. Assign the first task yourself." },
 ]
+
+export const TEAM_BUDGETS: Array<{ id: TeamBudget; title: string; text: string }> = [
+  { id: 800, title: "800 tokens", text: "Tight pack. Fewer skills fit in the envelope." },
+  { id: 1200, title: "1,200 tokens", text: "Room for a second related skill." },
+  { id: 2000, title: "2,000 tokens", text: "Wider pack for multi-skill tasks." },
+]
+
+export type TeamPlaygroundPreset = {
+  tag: string
+  task: string
+  file: string
+  memberEmail: string
+}
+
+export function teamPlaygroundPresets(config: TeamDemoConfig = DEFAULT_TEAM_CONFIG): TeamPlaygroundPreset[] {
+  const deniedActor = config.shape === "security" ? "rin@lore.dev" : "maya@lore.dev"
+  if (config.scenario === "payments") {
+    return [
+      {
+        tag: "API · allowed",
+        task: "Style the checkout card validation states and focus ring",
+        file: "frontend/src/checkout/form.tsx",
+        memberEmail: "maya@lore.dev",
+      },
+      {
+        tag: "BOUNDARY · denied",
+        task: "Inspect the backend charge DTO serializer for checkout",
+        file: "backend/api/charges.py",
+        memberEmail: deniedActor,
+      },
+      {
+        tag: "MCP · allowed",
+        task: "Add idempotent validation to the charge route",
+        file: "backend/api/charges.py",
+        memberEmail: "sam@lore.dev",
+      },
+      {
+        tag: "SKILLSPECTOR",
+        task: "Run with the unapproved shell exec skill",
+        file: "frontend/src/scripts/deploy.sh",
+        memberEmail: "maya@lore.dev",
+      },
+    ]
+  }
+  if (config.scenario === "mobile") {
+    return [
+      {
+        tag: "API · allowed",
+        task: "Build accessible focus states on the session screen",
+        file: "frontend/src/screens/session.tsx",
+        memberEmail: "maya@lore.dev",
+      },
+      {
+        tag: "BOUNDARY · denied",
+        task: "Read backend session serializers to align mobile DTOs",
+        file: "backend/api/serializers.py",
+        memberEmail: deniedActor,
+      },
+      {
+        tag: "MCP · allowed",
+        task: "Validate device session tokens in the MCP enforcer",
+        file: "team_mcp/enforcer.py",
+        memberEmail: "sam@lore.dev",
+      },
+      {
+        tag: "SKILLSPECTOR",
+        task: "Run with the unapproved shell exec skill",
+        file: "frontend/src/scripts/deploy.sh",
+        memberEmail: "maya@lore.dev",
+      },
+    ]
+  }
+  return [
+    {
+      tag: "API · allowed",
+      task: "Fix the sidebar focus ring and Antigravity glass tokens",
+      file: "frontend/src/app/page.tsx",
+      memberEmail: "maya@lore.dev",
+    },
+    {
+      tag: "BOUNDARY · denied",
+      task: "Inspect shared DTO serializers in the backend API",
+      file: "backend/api/serializers.py",
+      memberEmail: deniedActor,
+    },
+    {
+      tag: "MCP · allowed",
+      task: "Enforce Zod and boundary validation in the MCP server",
+      file: "team_mcp/enforcer.py",
+      memberEmail: "sam@lore.dev",
+    },
+    {
+      tag: "SKILLSPECTOR",
+      task: "Run with the unapproved shell exec skill",
+      file: "frontend/src/scripts/deploy.sh",
+      memberEmail: "maya@lore.dev",
+    },
+  ]
+}
 
 const PROJECTS: Record<TeamScenario, { name: string; master_plan: string; api_schema: string }> = {
   cloud: {
@@ -57,6 +167,7 @@ const PROJECTS: Record<TeamScenario, { name: string; master_plan: string; api_sc
 
 export function applyTeamDemoConfig(config: TeamDemoConfig, completed = true): TeamDemoState {
   const project = PROJECTS[config.scenario]
+  const budget: TeamBudget = config.budget || 800
   const members =
     config.shape === "pair"
       ? [
@@ -77,6 +188,7 @@ export function applyTeamDemoConfig(config: TeamDemoConfig, completed = true): T
 
   const frontend = members[0]
   const backend = members[1]
+  const requester = config.shape === "security" ? members[2] : frontend
   const tasks =
     config.start === "clean"
       ? []
@@ -114,10 +226,10 @@ export function applyTeamDemoConfig(config: TeamDemoConfig, completed = true): T
             id: 1,
             project: 1,
             project_name: project.name,
-            requested_by: frontend.id,
-            requested_by_email: frontend.email,
-            requested_by_role: frontend.role,
-            requested_by_allowed_paths: frontend.allowed_paths,
+            requested_by: requester.id,
+            requested_by_email: requester.email,
+            requested_by_role: requester.role,
+            requested_by_allowed_paths: requester.allowed_paths,
             description:
               config.scenario === "payments"
                 ? "Request access to backend/api/charges.py so frontend agents can inspect the charge DTO."
@@ -130,7 +242,7 @@ export function applyTeamDemoConfig(config: TeamDemoConfig, completed = true): T
 
   return {
     nextId: 20,
-    demoConfig: config,
+    demoConfig: { ...config, budget },
     onboarding: completed ? { completed: true, step: "done" } : { completed: false, step: "welcome" },
     projects: [{ id: 1, ...project }],
     members,
@@ -153,12 +265,19 @@ export function applyTeamDemoConfig(config: TeamDemoConfig, completed = true): T
               id: "mcp-102",
               time: "2026-12-18T11:14:22Z",
               tool: "lore_check_boundary",
-              actor: frontend.email,
-              target: "backend/api/serializers.py",
+              actor: requester.email,
+              target: config.scenario === "payments" ? "backend/api/charges.py" : "backend/api/serializers.py",
               verdict: "denied",
               latency_ms: 11,
             },
           ],
+    skills: seedSoloSkills(),
+    memberSkillIds: seedMemberSkillIds(members),
+    conventions: seedSoloConventions(),
+    attached: ["no-inline-secrets", "zod-api-validation", "strict-a11y-focus"],
+    codebases: seedTeamCodebases(config.scenario),
+    decisions: seedDecisions().map((d) => ({ ...d, token_budget: budget })),
+    settings: { token_budget: budget, max_items: 8 },
   }
 }
 
