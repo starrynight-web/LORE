@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React from 'react';
 import { Sun, Moon } from 'lucide-react';
@@ -24,8 +24,8 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ compact = false }) => 
         onClick={toggleTheme}
         className="relative w-[68px] h-[36px] p-1 rounded-full border transition-all duration-300 ease-out select-none cursor-pointer focus:outline-none focus-visible:ring-2 active:scale-95 flex items-center justify-between"
         style={{
-          backgroundColor: 'var(--bg-surface-soft)',
-          borderColor: 'var(--border-color)',
+          backgroundColor: 'var(--ag-bg-control-subtle)',
+          borderColor: 'var(--ag-border-default)',
         }}
       >
         {/* Background Icons */}
@@ -48,7 +48,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ compact = false }) => 
           style={{
             transform: isDark ? 'translateX(32px)' : 'translateX(0px)',
             backgroundColor: 'var(--bg-surface)',
-            borderColor: isDark ? 'var(--border-focus)' : 'var(--border-color)',
+            borderColor: isDark ? 'var(--border-focus)' : 'var(--ag-border-default)',
             boxShadow: isDark 
               ? '0 2px 8px rgba(34, 197, 94, 0.25)' 
               : '0 2px 6px rgba(21, 31, 22, 0.1)',
@@ -74,8 +74,8 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ compact = false }) => 
       onClick={toggleTheme}
       className="relative w-[78px] h-[40px] p-1 rounded-full border transition-all duration-300 ease-out select-none cursor-pointer focus:outline-none focus-visible:ring-2 active:scale-95 flex items-center justify-between"
       style={{
-        backgroundColor: 'var(--bg-surface-soft)',
-        borderColor: 'var(--border-color)',
+        backgroundColor: 'var(--ag-bg-control-subtle)',
+        borderColor: 'var(--ag-border-default)',
       }}
     >
       {/* Background Icons */}
@@ -98,7 +98,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ compact = false }) => 
         style={{
           transform: isDark ? 'translateX(38px)' : 'translateX(0px)',
           backgroundColor: 'var(--bg-surface)',
-          borderColor: isDark ? 'var(--border-focus)' : 'var(--border-color)',
+          borderColor: isDark ? 'var(--border-focus)' : 'var(--ag-border-default)',
           boxShadow: isDark 
             ? '0 2px 10px rgba(34, 197, 94, 0.3)' 
             : '0 2px 8px rgba(21, 31, 22, 0.12)',
@@ -121,8 +121,8 @@ export const LanguageToggle: React.FC = () => {
     <div 
       className="inline-flex items-center p-0.5 rounded-full border transition-all duration-200 select-none"
       style={{
-        backgroundColor: 'var(--bg-surface-soft)',
-        borderColor: 'var(--border-color)'
+        backgroundColor: 'var(--ag-bg-control-subtle)',
+        borderColor: 'var(--ag-border-default)'
       }}
       role="group"
       aria-label="Interface language selector"
@@ -137,8 +137,8 @@ export const LanguageToggle: React.FC = () => {
             : 'hover:text-[var(--text-primary)]'
         }`}
         style={{
-          backgroundColor: language === 'bn' ? 'var(--brand-accent)' : 'transparent',
-          color: language === 'bn' ? 'var(--cta-text)' : 'var(--text-secondary)'
+          backgroundColor: language === 'bn' ? 'var(--ag-text-link)' : 'transparent',
+          color: language === 'bn' ? 'var(--ag-text-on-cta)' : 'var(--text-secondary)'
         }}
       >
         বাংলা
@@ -154,8 +154,8 @@ export const LanguageToggle: React.FC = () => {
             : 'hover:text-[var(--text-primary)]'
         }`}
         style={{
-          backgroundColor: language === 'en' ? 'var(--brand-accent)' : 'transparent',
-          color: language === 'en' ? 'var(--cta-text)' : 'var(--text-secondary)'
+          backgroundColor: language === 'en' ? 'var(--ag-text-link)' : 'transparent',
+          color: language === 'en' ? 'var(--ag-text-on-cta)' : 'var(--text-secondary)'
         }}
       >
         EN

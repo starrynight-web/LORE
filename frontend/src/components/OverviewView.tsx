@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { ArrowRight, Upload } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowRight, Play, Upload } from 'lucide-react';
 import {
   SourceDocument,
   IngestionJob,
@@ -14,6 +15,7 @@ import {
 import { AUTHORITY_RANKS, getVerdict } from '@/components/chat/GovernanceVisuals';
 import { Donut, HBar, Legend, type Segment } from '@/components/overview/OverviewCharts';
 import { isActiveJobStatus } from '@/lib/ingestionTracker';
+import { PageHero } from '@/components/page-hero';
 
 interface OverviewViewProps {
   documents: SourceDocument[];
@@ -52,21 +54,32 @@ const PIPELINE: { id: string; name: string }[] = [
   { id: 'Core', name: 'Retrieval' },
 ];
 
-const VERDICT_ORDER = ['supported', 'qualified', 'no_knowledge', 'human_review', 'abstain', 'insufficient', 'conflicting', 'violation', 'denied'];
+const VERDICT_ORDER = [
+  'supported',
+  'qualified',
+  'no_knowledge',
+  'human_review',
+  'abstain',
+  'insufficient',
+  'conflicting',
+  'violation',
+  'denied',
+];
+
 const VERDICT_COLOR: Record<string, string> = {
-  supported: 'var(--success)',
-  qualified: 'color-mix(in srgb, var(--success) 55%, var(--ag-bg-surface))',
+  supported: 'var(--ag-chart-3)',
+  qualified: 'color-mix(in srgb, var(--ag-chart-3) 60%, var(--ag-chart-1))',
   no_knowledge: 'var(--ag-text-muted)',
-  human_review: 'var(--brand-accent)',
-  abstain: 'color-mix(in srgb, var(--warning) 60%, var(--ag-bg-surface))',
-  insufficient: 'var(--warning)',
-  conflicting: 'color-mix(in srgb, var(--warning) 70%, var(--error))',
-  violation: 'color-mix(in srgb, var(--error) 70%, var(--ag-bg-surface))',
-  denied: 'var(--error)',
+  human_review: 'var(--ag-chart-1)',
+  abstain: 'color-mix(in srgb, var(--ag-status-warning-fg) 65%, var(--ag-chart-1))',
+  insufficient: 'var(--ag-status-warning-fg)',
+  conflicting: 'color-mix(in srgb, var(--ag-status-warning-fg) 70%, var(--ag-status-error-fg))',
+  violation: 'color-mix(in srgb, var(--ag-status-error-fg) 75%, var(--ag-bg-surface))',
+  denied: 'var(--ag-status-error-fg)',
 };
 
 const RANK_COLOR = (rank: number) =>
-  `color-mix(in srgb, var(--brand-accent) ${Math.round(30 + (rank / 7) * 70)}%, var(--ag-bg-surface))`;
+  `color-mix(in srgb, var(--ag-chart-1) ${Math.round(32 + (rank / 7) * 68)}%, var(--ag-bg-control))`;
 
 const getRelativeTime = (isoString?: string) => {
   if (!isoString) return 'recent';
@@ -80,57 +93,87 @@ const getRelativeTime = (isoString?: string) => {
 
 const docStatusLabel = (status: string): { label: string; color: string } | null => {
   if (status === 'ready') return null;
-  if (status === 'failed') return { label: 'Failed', color: 'var(--error)' };
-  if (['needs_review', 'quarantine', 'conflict'].includes(status)) return { label: 'In review', color: 'var(--warning)' };
-  return { label: 'Processing', color: 'var(--brand-accent)' };
+  if (status === 'failed') return { label: 'Failed', color: 'var(--ag-status-error-fg)' };
+  if (['needs_review', 'quarantine', 'conflict'].includes(status)) {
+    return { label: 'In review', color: 'var(--ag-status-warning-fg)' };
+  }
+  return { label: 'Processing', color: 'var(--ag-chart-1)' };
 };
 
 function Card({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   return (
     <section
-      className={`sonoma-card p-5 ${className}`}
-      style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
+      className={`rounded-xl border border-[var(--ag-border-default)] bg-[var(--ag-bg-surface)] p-5 shadow-[var(--lore-card-shadow)] ${className}`}
     >
       {children}
     </section>
   );
 }
 
-function CardHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: { label: string; onClick: () => void } }) {
+function CardHeader({
+  title,
+  subtitle,
+  action,
+}: {
+  title: string;
+  subtitle?: string;
+  action?: { label: string; onClick: () => void };
+}) {
   return (
     <div className="mb-4 flex items-start justify-between gap-3">
       <div className="min-w-0">
-        <h2 className="text-[14px] font-semibold tracking-tight text-[var(--ag-text-primary)]">{title}</h2>
-        {subtitle && <p className="mt-0.5 text-[12px] text-[var(--ag-text-muted)]">{subtitle}</p>}
+        <h2 className="text-[11.5px] font-semibold tracking-wide text-[var(--ag-text-muted)] uppercase">
+          {title}
+        </h2>
+        {subtitle && <p className="mt-0.5 text-[12px] text-[var(--ag-text-secondary)]">{subtitle}</p>}
       </div>
       {action && (
         <button
           type="button"
           onClick={action.onClick}
-          className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-[12px] font-medium text-[var(--ag-text-secondary)] hover:text-[var(--ag-text-primary)]"
+          className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] font-medium text-[var(--ag-text-link)] transition-colors hover:bg-[var(--ag-bg-control)] focus-visible:ring-2 focus-visible:ring-[var(--ag-border-focus)] focus-visible:outline-none"
         >
           {action.label}
-          <ArrowRight className="h-3.5 w-3.5" />
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden />
         </button>
       )}
     </div>
   );
 }
 
-function Kpi({ label, value, unit, onClick, children }: { label: string; value: React.ReactNode; unit?: string; onClick?: () => void; children: React.ReactNode }) {
+function Kpi({
+  label,
+  value,
+  unit,
+  onClick,
+  children,
+}: {
+  label: string;
+  value: React.ReactNode;
+  unit?: string;
+  onClick?: () => void;
+  children: React.ReactNode;
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="sonoma-card flex cursor-pointer flex-col gap-3 px-4 py-4 text-left transition-colors hover:bg-[var(--ag-bg-control-subtle)]"
-      style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
+      className="flex cursor-pointer flex-col gap-3 rounded-xl border border-[var(--ag-border-default)] bg-[var(--ag-bg-surface)] px-4 py-4 text-left shadow-[var(--lore-card-shadow)] transition-colors hover:border-[var(--ag-border-active)] hover:bg-[var(--ag-bg-surface-elevated)] focus-visible:ring-2 focus-visible:ring-[var(--ag-border-focus)] focus-visible:outline-none"
     >
-      <span className="text-[12px] font-medium text-[var(--ag-text-secondary)]">{label}</span>
-      <span className="text-[26px] font-semibold leading-none tracking-tight tabular-nums text-[var(--ag-text-primary)]">
-        {value}
-        {unit && <span className="ml-1 text-[13px] font-medium text-[var(--ag-text-muted)]">{unit}</span>}
+      <span className="text-[11px] font-semibold tracking-wide text-[var(--ag-text-muted)] uppercase">
+        {label}
       </span>
-      <span className="mt-auto block truncate text-[12px] text-[var(--ag-text-muted)]">{children}</span>
+      <span className="font-mono text-[26px] leading-none font-semibold tracking-tight tabular-nums text-[var(--ag-text-primary)]">
+        {value}
+        {unit && (
+          <span className="ml-1.5 font-sans text-[12px] font-medium text-[var(--ag-text-muted)]">
+            {unit}
+          </span>
+        )}
+      </span>
+      <span className="mt-auto block truncate text-[12px] text-[var(--ag-text-secondary)]">
+        {children}
+      </span>
     </button>
   );
 }
@@ -154,7 +197,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       api.getGovernanceLayersStatus().catch(() => null),
       process.env.NEXT_PUBLIC_DEMO_MODE === 'true'
         ? Promise.resolve(null)
-        : fetch('http://127.0.0.1:8000/api/v1/health/telemetry/').then((r) => r.json()).catch(() => null),
+        : fetch('http://127.0.0.1:8000/api/v1/health/telemetry/')
+            .then((r) => r.json())
+            .catch(() => null),
     ]).then(([g, l, tm]) => {
       if (cancelled) return;
       if (g) setGraphData(g);
@@ -171,10 +216,15 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     const count = (pred: (d: SourceDocument) => boolean) => documents.filter(pred).length;
     const review = (d: SourceDocument) => ['needs_review', 'quarantine', 'conflict'].includes(d.status);
     return [
-      { key: 'ready', label: 'Ready', value: count((d) => d.status === 'ready'), color: 'var(--success)' },
-      { key: 'processing', label: 'Processing', value: count((d) => !['ready', 'failed'].includes(d.status) && !review(d)), color: 'var(--brand-accent)' },
-      { key: 'review', label: 'In review', value: count(review), color: 'var(--warning)' },
-      { key: 'failed', label: 'Failed', value: count((d) => d.status === 'failed'), color: 'var(--error)' },
+      { key: 'ready', label: 'Ready', value: count((d) => d.status === 'ready'), color: 'var(--ag-chart-3)' },
+      {
+        key: 'processing',
+        label: 'Processing',
+        value: count((d) => !['ready', 'failed'].includes(d.status) && !review(d)),
+        color: 'var(--ag-chart-1)',
+      },
+      { key: 'review', label: 'In review', value: count(review), color: 'var(--ag-status-warning-fg)' },
+      { key: 'failed', label: 'Failed', value: count((d) => d.status === 'failed'), color: 'var(--ag-status-error-fg)' },
     ];
   }, [documents]);
   const reviewCount = statusSegments[2].value;
@@ -202,8 +252,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     value: telemetry?.state_distribution?.[id] ?? 0,
     color: VERDICT_COLOR[id],
   }));
-  const totalAnswers = telemetry?.total_governed_decisions ?? verdictSegments.reduce((s, v) => s + v.value, 0);
-  const proceeded = (telemetry?.state_distribution?.supported ?? 0) + (telemetry?.state_distribution?.qualified ?? 0);
+  const totalAnswers =
+    telemetry?.total_governed_decisions ?? verdictSegments.reduce((s, v) => s + v.value, 0);
+  const proceeded =
+    (telemetry?.state_distribution?.supported ?? 0) + (telemetry?.state_distribution?.qualified ?? 0);
   const proceedRate = totalAnswers ? Math.round((proceeded / totalAnswers) * 100) : 0;
   const directives = Object.entries(telemetry?.directive_distribution ?? {});
 
@@ -224,19 +276,33 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   // Index
   const im = telemetry?.index_health?.identity_metrics ?? {};
   const integrityIssues =
-    (im.missing_vectors_count ?? 0) + (im.orphan_vectors_count ?? 0) + (im.duplicate_identity_count ?? 0) + (im.invalid_metadata_count ?? 0);
+    (im.missing_vectors_count ?? 0) +
+    (im.orphan_vectors_count ?? 0) +
+    (im.duplicate_identity_count ?? 0) +
+    (im.invalid_metadata_count ?? 0);
   const indexRows: [string, React.ReactNode, string?][] = [
     ['Searchable chunks', im.searchable_indexable_chunks ?? 0],
     ['Future-effective', im.future_effective_indexable_chunks ?? 0],
     ['Superseded', im.superseded_indexable_chunks ?? 0],
-    ['Held from search', im.held_non_searchable_chunks ?? 0, (im.held_non_searchable_chunks ?? 0) ? 'var(--warning)' : undefined],
-    ['Integrity', integrityIssues ? `${integrityIssues} issues` : 'No issues', integrityIssues ? 'var(--error)' : 'var(--success)'],
+    [
+      'Held from search',
+      im.held_non_searchable_chunks ?? 0,
+      (im.held_non_searchable_chunks ?? 0) ? 'var(--ag-status-warning-fg)' : undefined,
+    ],
+    [
+      'Integrity',
+      integrityIssues ? `${integrityIssues} issues` : 'No issues',
+      integrityIssues ? 'var(--ag-status-error-fg)' : 'var(--ag-status-success-fg)',
+    ],
   ];
 
   // Pipeline
   const layerOk = (id: string) => {
     const l = layersData?.layers?.find((x) => x.layer === id) as { status?: string } | undefined;
-    return !l?.status || ['active', 'operational', 'built', 'ok', 'healthy'].includes(l.status.toLowerCase());
+    return (
+      !l?.status ||
+      ['active', 'operational', 'built', 'ok', 'healthy'].includes(l.status.toLowerCase())
+    );
   };
   const layersActive = PIPELINE.filter((p) => layerOk(p.id)).length;
 
@@ -251,41 +317,82 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   return (
     <div className="space-y-5 pb-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-[18px] font-semibold leading-tight tracking-tight text-[var(--ag-text-primary)]">Overview</h1>
-          <p className="mt-0.5 text-[13px] text-[var(--ag-text-muted)]">
-            Knowledge, answers and system health for {currentWorkspace?.name || 'this workspace'}.
-          </p>
+      <PageHero
+        title="Overview"
+        subtitle={`Knowledge, answers and system health for ${currentWorkspace?.name || 'this workspace'}.`}
+        action={
+          <button
+            type="button"
+            onClick={() => onOpenUpload('files')}
+            className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--ag-bg-cta-primary)] px-4 text-[13px] font-medium text-[var(--ag-text-on-cta)] transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[var(--ag-border-focus)] focus-visible:outline-none active:scale-[0.99]"
+          >
+            <Upload className="h-3.5 w-3.5" aria-hidden />
+            Upload Document
+          </button>
+        }
+      />
+
+      {/* Featured Agent Playground action card */}
+      <Card className="flex flex-col gap-4 border-[var(--ag-border-selection)] bg-[var(--ag-bg-selection)] sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-3.5 min-w-0">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-[var(--ag-border-selection)] bg-[var(--ag-bg-surface)] text-[var(--ag-text-link)] shadow-[var(--lore-card-shadow)]">
+            <Play className="size-4 fill-current" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold tracking-wide text-[var(--ag-text-link)] uppercase">
+              Interactive Sandbox
+            </p>
+            <h2 className="mt-0.5 text-[15px] font-semibold tracking-tight text-[var(--ag-text-primary)]">
+              Agent playground
+            </h2>
+            <p className="mt-0.5 text-[12.5px] text-[var(--ag-text-secondary)]">
+              Run 10 governed scenarios and watch the 10-stage retrieval path, 9-layer governance, and lore.result/2 envelope live.
+            </p>
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={() => onOpenUpload('files')}
-          className="ag-cta-primary inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 px-4 text-[13px] font-medium transition-opacity hover:opacity-90 active:scale-[0.99]"
+        <Link
+          href="/playground"
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[var(--ag-bg-cta-primary)] px-4 text-[13px] font-medium text-[var(--ag-text-on-cta)] transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[var(--ag-border-focus)] focus-visible:outline-none"
         >
-          <Upload className="h-3.5 w-3.5" aria-hidden />
-          Upload Document
-        </button>
-      </header>
+          Open playground
+          <ArrowRight className="size-3.5" aria-hidden />
+        </Link>
+      </Card>
 
       {/* KPI strip */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi label="Documents" value={documents.length} onClick={() => onNavigate('documents')}>
           {docSummary.length ? docSummary.join(' · ') : 'No documents yet'}
-          {reviewCount > 0 && <span style={{ color: 'var(--warning)' }}> · {reviewCount} in review</span>}
+          {reviewCount > 0 && (
+            <span style={{ color: 'var(--ag-status-warning-fg)' }}> · {reviewCount} in review</span>
+          )}
         </Kpi>
 
         <Kpi label="Governed answers" value={totalAnswers} onClick={() => onNavigate('rag')}>
           {totalAnswers ? `${proceedRate}% allowed to proceed` : 'No answers yet'}
         </Kpi>
 
-        <Kpi label="Answer latency" value={lat?.p50 != null ? Math.round(lat.p50) : '—'} unit="ms median" onClick={() => onNavigate('audit')}>
-          {lat?.p95 != null ? `p95 ${Math.round(lat.p95)} ms · p99 ${Math.round(lat.p99 ?? 0)} ms` : 'No samples yet'}
+        <Kpi
+          label="Answer latency"
+          value={lat?.p50 != null ? Math.round(lat.p50) : '—'}
+          unit="ms median"
+          onClick={() => onNavigate('audit')}
+        >
+          {lat?.p95 != null
+            ? `p95 ${Math.round(lat.p95)} ms · p99 ${Math.round(lat.p99 ?? 0)} ms`
+            : 'No samples yet'}
         </Kpi>
 
-        <Kpi label="System health" value={`${healthyCount}/${healthChecks.length}`} unit="checks passing" onClick={() => onNavigate('audit')}>
+        <Kpi
+          label="System health"
+          value={`${healthyCount}/${healthChecks.length}`}
+          unit="checks passing"
+          onClick={() => onNavigate('audit')}
+        >
           {failingChecks.length ? (
-            <span style={{ color: 'var(--error)' }}>{failingChecks.map((h) => h.name).join(', ')} degraded</span>
+            <span style={{ color: 'var(--ag-status-error-fg)' }}>
+              {failingChecks.map((h) => h.name).join(', ')} degraded
+            </span>
           ) : (
             `All services OK · ${layersActive}/${PIPELINE.length} layers active`
           )}
@@ -325,20 +432,30 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               segments={verdictSegments}
               center={
                 <span>
-                  <span className="block text-[20px] font-semibold tabular-nums text-[var(--ag-text-primary)]">{proceedRate}%</span>
-                  <span className="block text-[10px] text-[var(--ag-text-muted)]">proceed</span>
+                  <span className="block font-mono text-[20px] font-semibold tabular-nums text-[var(--ag-text-primary)]">
+                    {proceedRate}%
+                  </span>
+                  <span className="block text-[10px] font-medium tracking-wide text-[var(--ag-text-muted)] uppercase">
+                    proceed
+                  </span>
                 </span>
               }
             />
             <div className="min-w-0 flex-1 space-y-3">
               <Legend segments={verdictSegments} />
               {directives.length > 0 && (
-                <p className="border-t pt-3 text-[12px] text-[var(--ag-text-muted)]" style={{ borderColor: 'var(--ag-border-subtle)' }}>
+                <p
+                  className="border-t pt-3 text-[12px] text-[var(--ag-text-muted)]"
+                  style={{ borderColor: 'var(--ag-border-subtle)' }}
+                >
                   Agent was told to{' '}
                   {directives.map(([d, n], i) => (
                     <span key={d}>
                       {i > 0 && (i === directives.length - 1 ? ' and ' : ', ')}
-                      <span className="text-[var(--ag-text-secondary)]">{d.replace(/_/g, ' ')}</span> ({n})
+                      <span className="font-mono text-[var(--ag-text-secondary)]">
+                        {d.replace(/_/g, ' ')}
+                      </span>{' '}
+                      ({n})
                     </span>
                   ))}
                   .
@@ -352,11 +469,17 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       {/* Recent documents + index/graph */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.4fr_1fr]">
         <Card>
-          <CardHeader title="Recent documents" subtitle={`${documents.length} in this workspace`} action={{ label: 'View all', onClick: () => onNavigate('documents') }} />
+          <CardHeader
+            title="Recent documents"
+            subtitle={`${documents.length} in this workspace`}
+            action={{ label: 'View all', onClick: () => onNavigate('documents') }}
+          />
           {documents.length === 0 ? (
-            <div className="ag-empty-state">No documents in this workspace yet.</div>
+            <div className="rounded-xl border border-dashed border-[var(--ag-border-default)] p-6 text-center text-[12.5px] text-[var(--ag-text-muted)]">
+              No documents in this workspace yet.
+            </div>
           ) : (
-            <ul className="-mx-2">
+            <ul className="-mx-2 divide-y divide-[var(--ag-border-subtle)]">
               {documents.slice(0, 5).map((doc) => {
                 const status = docStatusLabel(doc.status);
                 return (
@@ -364,16 +487,23 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onNavigate('documents')}
-                      className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-2 py-2.5 text-left hover:bg-[var(--ag-bg-control-subtle)]"
+                      className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-[var(--ag-bg-control-subtle)] focus-visible:ring-2 focus-visible:ring-[var(--ag-border-focus)] focus-visible:outline-none"
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] font-medium text-[var(--ag-text-primary)]">{doc.title || doc.original_filename}</span>
-                        <span className="mt-0.5 block truncate text-[12px] text-[var(--ag-text-muted)]">
-                          {AUTHORITY_RANKS[Math.min(7, Math.max(1, doc.authority_level || 1))]} · R{doc.authority_level || 1}
-                          {status && <span style={{ color: status.color }}> · {status.label}</span>}
+                        <span className="block truncate text-[13px] font-medium text-[var(--ag-text-primary)]">
+                          {doc.title || doc.original_filename}
+                        </span>
+                        <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] text-[var(--ag-text-muted)]">
+                          <span className="rounded bg-[var(--ag-bg-control)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--ag-text-link)]">
+                            R{doc.authority_level || 1}
+                          </span>
+                          <span>{AUTHORITY_RANKS[Math.min(7, Math.max(1, doc.authority_level || 1))]}</span>
+                          {status && <span style={{ color: status.color }}>· {status.label}</span>}
                         </span>
                       </span>
-                      <span className="shrink-0 text-[11px] tabular-nums text-[var(--ag-text-muted)]">{getRelativeTime(doc.updated_at || doc.created_at)}</span>
+                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--ag-text-muted)]">
+                        {getRelativeTime(doc.updated_at || doc.created_at)}
+                      </span>
                     </button>
                   </li>
                 );
@@ -386,30 +516,55 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <Card>
             <CardHeader
               title="Search index"
-              subtitle={telemetry?.index_health?.status ? `Status: ${telemetry.index_health.status.toLowerCase()}` : 'Chunks available to answers'}
+              subtitle={
+                telemetry?.index_health?.status
+                  ? `Status: ${telemetry.index_health.status.toLowerCase()}`
+                  : 'Chunks available to answers'
+              }
               action={{ label: 'Activity', onClick: () => onNavigate('activity') }}
             />
-            <dl className="space-y-1.5 text-[13px]">
+            <dl className="space-y-2 text-[13px]">
               {indexRows.map(([label, value, tone]) => (
                 <div key={label} className="flex justify-between gap-3">
                   <dt className="text-[var(--ag-text-secondary)]">{label}</dt>
-                  <dd className="tabular-nums" style={{ color: tone ?? 'var(--ag-text-primary)' }}>{value}</dd>
+                  <dd
+                    className="font-mono text-[12.5px] tabular-nums"
+                    style={{ color: tone ?? 'var(--ag-text-primary)' }}
+                  >
+                    {value}
+                  </dd>
                 </div>
               ))}
             </dl>
 
             {activeJobsList.length > 0 && (
-              <ul className="mt-4 space-y-2 border-t pt-3" style={{ borderColor: 'var(--ag-border-subtle)' }}>
+              <ul
+                className="mt-4 space-y-2 border-t pt-3"
+                style={{ borderColor: 'var(--ag-border-subtle)' }}
+              >
                 {activeJobsList.slice(0, 3).map((job) => {
-                  const percent = Math.min(100, Math.max(15, Math.round((Object.keys(job.stage_timings || {}).length / 6) * 100)));
+                  const percent = Math.min(
+                    100,
+                    Math.max(15, Math.round((Object.keys(job.stage_timings || {}).length / 6) * 100))
+                  );
                   return (
                     <li key={job.id} className="space-y-1">
                       <div className="flex justify-between gap-2 text-[12px]">
-                        <span className="truncate text-[var(--ag-text-primary)]">{job.document_title || 'Document'}</span>
-                        <span className="shrink-0 tabular-nums text-[var(--ag-text-muted)]">{percent}%</span>
+                        <span className="truncate text-[var(--ag-text-primary)]">
+                          {job.document_title || 'Document'}
+                        </span>
+                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--ag-text-muted)]">
+                          {percent}%
+                        </span>
                       </div>
-                      <div className="h-1 overflow-hidden rounded-full bg-[var(--ag-bg-control)]">
-                        <div className="h-full rounded-full" style={{ width: `${percent}%`, backgroundColor: 'var(--brand-accent)' }} />
+                      <div className="h-1.5 overflow-hidden rounded-full bg-[var(--ag-bg-control)]">
+                        <div
+                          className="h-full rounded-full transition-[width] duration-500"
+                          style={{
+                            width: `${percent}%`,
+                            background: 'linear-gradient(90deg, var(--ag-chart-1), var(--ag-chart-3))',
+                          }}
+                        />
                       </div>
                     </li>
                   );
@@ -430,7 +585,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 {edgeTypes.slice(0, 4).map(([k, v], i) => (
                   <span key={k}>
                     {i > 0 && ', '}
-                    <span className="text-[var(--ag-text-secondary)]">{k.replace(/_/g, ' ').toLowerCase()}</span> ({v})
+                    <span className="font-mono text-[var(--ag-text-secondary)]">
+                      {k.replace(/_/g, ' ').toLowerCase()}
+                    </span>{' '}
+                    ({v})
                   </span>
                 ))}
               </p>

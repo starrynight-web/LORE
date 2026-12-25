@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Sidebar } from '@/components/Sidebar';
+import { ConsoleShell } from '@/components/ConsoleShell';
 import { Header } from '@/components/Header';
 import { OverviewView } from '@/components/OverviewView';
 import { DocumentList } from '@/components/DocumentList';
@@ -66,6 +66,13 @@ export default function Home() {
 
   useEffect(() => {
     setLastSyncedDate(new Date());
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = params.get('tab');
+      if (tabParam) {
+        setActiveTab(tabParam);
+      }
+    }
   }, []);
 
   // Narrow: drawer closed. Desktop: sidebar always open (solo pattern).
@@ -294,97 +301,43 @@ export default function Home() {
         Skip to main content
       </a>
 
-      {/* Mobile-only SiteHeader (solo: desktop has no dense top bar) */}
-      <div className="md:hidden shrink-0">
-        <Header
-          currentUser={currentUser}
-          currentOrg={currentOrg}
-          currentWorkspace={currentWorkspace}
-          workspaces={workspaces}
-          isGuestMode={isGuestMode}
-          onSelectWorkspace={(ws) => {
-            setCurrentWorkspace(ws);
-            loadWorkspaceData(ws.id);
-          }}
-          onOpenUpload={handleOpenUploadWithMode}
-          onSearchClick={() => setIsCommandPaletteOpen(true)}
-          onLogout={handleLogout}
-          onOpenAuthModal={() => setIsAuthModalOpen(true)}
-          isSidebarOpen={isSidebarOpen}
-          onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
-          onNavigateTab={setActiveTab}
-          onOpenWorkspaceSwitcher={() => {
-            setIsSidebarOpen(true);
-            setIsWorkspaceSwitcherOpen(true);
-          }}
-        />
-      </div>
-
-      <div className="flex min-h-0 w-full flex-1 md:py-2.5 md:pr-2.5 md:pl-0">
-        {/* Accordion sidebar — drawer under mobile header */}
-        <Sidebar
-          activeTab={activeTab}
-          setActiveTab={(tab) => {
-            setActiveTab(tab);
-            if (typeof window !== 'undefined' && window.innerWidth < 768) {
-              setIsSidebarOpen(false);
-            }
-          }}
-          reviewCount={reviewDocs.length}
-          activeJobsCount={activeJobsCount}
-          isOpen={isSidebarOpen}
-          onClose={() => setIsSidebarOpen(false)}
-          currentOrg={currentOrg}
-          currentWorkspace={currentWorkspace}
-          workspaces={workspaces}
-          onSelectWorkspace={(ws) => {
-            setCurrentWorkspace(ws);
-            loadWorkspaceData(ws.id);
-          }}
-          onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
-          isWorkspaceMenuOpen={isWorkspaceSwitcherOpen}
-          onWorkspaceMenuOpenChange={setIsWorkspaceSwitcherOpen}
-          onWorkspaceCreated={handleWorkspaceCreated}
-          onOpenUpload={() => handleOpenUploadWithMode('files')}
-          currentUser={currentUser}
-          isGuestMode={isGuestMode}
-          onLogout={handleLogout}
-          onOpenAuthModal={() => setIsAuthModalOpen(true)}
-          onOpenWalkthrough={() => {
-            void api.saveOnboarding({ step: 'welcome', completed: false }).catch(() => undefined);
-            setOnboarding({ completed: false, step: 'welcome' });
-          }}
-          mobileInsetTop
-        />
-
-        {/* Floating rounded canvas (solo Shell pattern) */}
-        <div className="ag-main-canvas mx-2 mb-2 flex min-w-0 flex-1 flex-col overflow-hidden md:mx-0 md:mb-0 md:ml-0 md:mr-0">
-        {/* Canvas content */}
-        <main
-          id="main-content"
-          className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 md:px-8 md:py-6 transition-colors duration-200"
-        >
-          {isLoading ? (
-            <div className="flex flex-col items-center justify-center h-full space-y-3">
-              <div 
-                className="w-8 h-8 border-2 border-t-transparent rounded-full animate-spin"
-                style={{
-                  borderColor: 'var(--accent)',
-                  borderTopColor: 'transparent',
-                }}
-              />
-              <div className="text-xs font-semibold text-[var(--text-secondary)]">Connecting to LORE Enterprise Grid...</div>
-            </div>
-          ) : (
-            <>
-              <DestinationTabs
-                activeTab={activeTab}
-                onSelect={setActiveTab}
-                counts={{
-                  review: { value: reviewDocs.length, warning: true },
-                  activity: { value: activeJobsCount },
-                }}
-              />
+      <ConsoleShell
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        workspaces={workspaces}
+        currentWorkspace={currentWorkspace}
+        onSelectWorkspace={(ws) => {
+          setCurrentWorkspace(ws);
+          loadWorkspaceData(ws.id);
+        }}
+        onOpenUpload={() => handleOpenUploadWithMode('files')}
+        onOpenSearch={() => setIsCommandPaletteOpen(true)}
+        onOpenDemoSetup={() => setOnboarding({ completed: false, step: 'welcome' })}
+        currentOrg={currentOrg}
+        isSyncing={isSyncing}
+        lastSynced={lastSyncedDate}
+      >
+        {isLoading ? (
+          <div className="flex flex-col items-center justify-center h-full space-y-3">
+            <div 
+              className="w-8 h-8 border-2 border-t-transparent rounded-full animate-spin"
+              style={{
+                borderColor: 'var(--accent)',
+                borderTopColor: 'transparent',
+              }}
+            />
+            <div className="text-xs font-semibold text-[var(--text-secondary)]">Connecting to LORE Enterprise Grid...</div>
+          </div>
+        ) : (
+          <>
+            <DestinationTabs
+              activeTab={activeTab}
+              onSelect={setActiveTab}
+              counts={{
+                review: { value: reviewDocs.length, warning: true },
+                activity: { value: activeJobsCount },
+              }}
+            />
 
               {activeTab === 'overview' && (
                 <OverviewView
@@ -503,21 +456,9 @@ export default function Home() {
                   onRefreshOrg={handleRefreshCurrentWorkspace}
                 />
               )}
-            </>
-          )}
-        </main>
-
-        {/* Quiet status strip — desktop only (solo has none on mobile) */}
-        <div className="hidden md:block shrink-0">
-          <StatusBar
-            isSyncing={isSyncing}
-            lastSynced={lastSyncedDate}
-            layersCount={9}
-            totalLayers={9}
-          />
-        </div>
-        </div>
-      </div>
+          </>
+        )}
+      </ConsoleShell>
 
       {/* 5 · ⌘K Command Palette (560px centered sheet) */}
       <CommandPalette

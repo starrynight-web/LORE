@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState, useEffect } from 'react';
 import {
@@ -166,7 +166,7 @@ export const EnterpriseConnectorsView: React.FC<EnterpriseConnectorsViewProps> =
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-lg sm:text-xl font-extrabold flex items-center gap-2 text-[var(--text-primary)]">
-            <Globe className="w-5 h-5 text-[var(--brand-accent)]" />
+            <Globe className="w-5 h-5 text-[var(--ag-text-link)]" />
             <span>Enterprise Connectors & Systems of Record</span>
           </h2>
           <p className="text-xs text-[var(--text-muted)] mt-1">
@@ -180,8 +180,8 @@ export const EnterpriseConnectorsView: React.FC<EnterpriseConnectorsViewProps> =
               onClick={onOpenWebScraperModal}
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold shadow-sm transition cursor-pointer active:scale-95"
               style={{
-                backgroundColor: 'var(--brand-accent)',
-                color: 'var(--cta-text)',
+                backgroundColor: 'var(--ag-text-link)',
+                color: 'var(--ag-text-on-cta)',
               }}
             >
               <Globe className="w-3.5 h-3.5" />
@@ -194,11 +194,11 @@ export const EnterpriseConnectorsView: React.FC<EnterpriseConnectorsViewProps> =
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer active:scale-95 disabled:opacity-50"
             style={{
               backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-color)',
+              borderColor: 'var(--ag-border-default)',
               color: 'var(--text-primary)',
             }}
           >
-            <RotateCw className={`w-3.5 h-3.5 text-[var(--brand-accent)] ${syncingId === 'all' ? 'animate-spin' : ''}`} />
+            <RotateCw className={`w-3.5 h-3.5 text-[var(--ag-text-link)] ${syncingId === 'all' ? 'animate-spin' : ''}`} />
             <span>Sync All Connectors</span>
           </button>
         </div>
@@ -208,9 +208,9 @@ export const EnterpriseConnectorsView: React.FC<EnterpriseConnectorsViewProps> =
         <div
           className="p-3.5 rounded-xl border text-xs font-medium flex items-center gap-2"
           style={{
-            backgroundColor: 'var(--accent-light)',
-            borderColor: 'var(--border-color)',
-            color: 'var(--brand-accent)',
+            backgroundColor: 'var(--ag-bg-selection)',
+            borderColor: 'var(--ag-border-default)',
+            color: 'var(--ag-text-link)',
           }}
         >
           <Sparkles className="w-4 h-4 flex-shrink-0" />
@@ -228,7 +228,7 @@ export const EnterpriseConnectorsView: React.FC<EnterpriseConnectorsViewProps> =
               className="rounded-2xl p-5 border shadow-sm flex flex-col justify-between gap-4 transition-all"
               style={{
                 backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-color)',
+                borderColor: 'var(--ag-border-default)',
               }}
             >
               <div className="space-y-3">
@@ -236,7 +236,7 @@ export const EnterpriseConnectorsView: React.FC<EnterpriseConnectorsViewProps> =
                   <div
                     className="w-10 h-10 rounded-xl border flex items-center justify-center flex-shrink-0 bg-white dark:bg-zinc-900 shadow-xs"
                     style={{
-                      borderColor: 'var(--border-color)',
+                      borderColor: 'var(--ag-border-default)',
                     }}
                   >
                     {getConnectorLogo(c.id)}
@@ -267,8 +267,8 @@ export const EnterpriseConnectorsView: React.FC<EnterpriseConnectorsViewProps> =
                 <div
                   className="p-3 rounded-xl border text-xs space-y-1.5"
                   style={{
-                    backgroundColor: 'var(--bg-surface-soft)',
-                    borderColor: 'var(--border-color)',
+                    backgroundColor: 'var(--ag-bg-control-subtle)',
+                    borderColor: 'var(--ag-border-default)',
                   }}
                 >
                   <div className="flex items-center justify-between text-[11px]">
@@ -286,7 +286,7 @@ export const EnterpriseConnectorsView: React.FC<EnterpriseConnectorsViewProps> =
                 </div>
               </div>
 
-              <div className="pt-2 border-t flex items-center justify-between" style={{ borderColor: 'var(--border-color)' }}>
+              <div className="pt-2 border-t flex items-center justify-between" style={{ borderColor: 'var(--ag-border-default)' }}>
                 <span className="text-[11px] text-[var(--text-muted)] flex items-center gap-1">
                   <Clock className="w-3 h-3" />
                   <span>Cadence: 15m</span>
@@ -296,12 +296,12 @@ export const EnterpriseConnectorsView: React.FC<EnterpriseConnectorsViewProps> =
                   disabled={isSyncing}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition active:scale-95 disabled:opacity-50 cursor-pointer"
                   style={{
-                    backgroundColor: 'var(--bg-surface-soft)',
-                    borderColor: 'var(--border-color)',
+                    backgroundColor: 'var(--ag-bg-control-subtle)',
+                    borderColor: 'var(--ag-border-default)',
                     color: 'var(--text-primary)',
                   }}
                 >
-                  <RotateCw className={`w-3 h-3 text-[var(--brand-accent)] ${isSyncing ? 'animate-spin' : ''}`} />
+                  <RotateCw className={`w-3 h-3 text-[var(--ag-text-link)] ${isSyncing ? 'animate-spin' : ''}`} />
                   <span>{isSyncing ? 'Syncing...' : 'Sync Now'}</span>
                 </button>
               </div>

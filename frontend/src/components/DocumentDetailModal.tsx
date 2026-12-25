@@ -1,12 +1,12 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { 
-  X, 
-  FileText, 
-  Eye, 
-  RefreshCw, 
-  Shield, 
+import {
+  X,
+  FileText,
+  Eye,
+  RefreshCw,
+  Shield,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
@@ -22,7 +22,7 @@ interface DocumentDetailModalProps {
 export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
   document,
   onClose,
-  onReprocessSuccess
+  onReprocessSuccess,
 }) => {
   const { t } = useI18n();
   const [activeTab, setActiveTab] = useState<'text' | 'pages'>('text');
@@ -35,12 +35,13 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
   useEffect(() => {
     if (document) {
       setIsLoadingPages(true);
-      api.getDocumentPages(document.id)
+      api
+        .getDocumentPages(document.id)
         .then((data) => {
           setPages(data);
           setSelectedPageIndex(0);
         })
-        .catch((err) => console.error("Error loading document pages:", err))
+        .catch((err) => console.error('Error loading document pages:', err))
         .finally(() => setIsLoadingPages(false));
     }
   }, [document]);
@@ -64,7 +65,7 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
       onReprocessSuccess();
       onClose();
     } catch (err) {
-      console.error("Error triggering reprocessing:", err);
+      console.error('Error triggering reprocessing:', err);
     } finally {
       setIsReprocessing(false);
     }
@@ -73,251 +74,183 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
   const currentPage = pages[selectedPageIndex] || null;
 
   return (
-    <div 
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm cursor-pointer"
-      style={{ backgroundColor: 'var(--modal-overlay)' }}
+    <div
+      className="fixed inset-0 z-50 flex cursor-pointer items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
-      <div 
-        className="w-full max-w-5xl rounded-2xl border shadow-2xl flex flex-col h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150 cursor-default"
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          borderColor: 'var(--border-color)',
-        }}
+      <div
+        className="flex h-[90vh] w-full max-w-5xl cursor-default flex-col overflow-hidden rounded-2xl border border-[var(--ag-border-default)] bg-[var(--ag-bg-surface-elevated)] shadow-2xl animate-in fade-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div 
-          className="px-6 py-4 border-b flex items-center justify-between gap-4 flex-shrink-0"
-          style={{ 
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-color)' 
-          }}
-        >
-          <div className="flex items-center gap-3 min-w-0 flex-1">
-            <div 
-              className="w-10 h-10 rounded-xl border flex items-center justify-center flex-shrink-0"
-              style={{
-                backgroundColor: 'var(--accent-light)',
-                borderColor: 'var(--border-color)',
-                color: 'var(--brand-accent)',
-              }}
-            >
-              <FileText className="w-5 h-5" />
+        <div className="flex shrink-0 items-center justify-between gap-4 border-b border-[var(--ag-border-subtle)] bg-[var(--ag-bg-surface)] px-6 py-4">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--ag-border-selection)] bg-[var(--ag-bg-selection)] text-[var(--ag-text-link)]">
+              <FileText className="h-5 w-5" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <h2 
-                  className="text-sm sm:text-base font-bold text-[var(--text-primary)] tracking-wide truncate"
+                <h2
+                  className="truncate text-sm font-bold tracking-wide text-[var(--ag-text-primary)] sm:text-base"
                   title={document.title}
                 >
                   {document.title}
                 </h2>
-                <span 
-                  className="text-[10px] font-bold px-2 py-0.5 rounded border uppercase flex-shrink-0"
-                  style={{
-                    backgroundColor: 'var(--accent-light)',
-                    borderColor: 'var(--border-color)',
-                    color: 'var(--brand-accent)',
-                  }}
-                >
+                <span className="shrink-0 rounded border border-[var(--ag-border-selection)] bg-[var(--ag-bg-selection)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--ag-text-link)] uppercase">
                   {document.document_type}
                 </span>
+                <span className="shrink-0 rounded bg-[var(--ag-bg-control)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--ag-text-link)]">
+                  R{document.authority_level}
+                </span>
               </div>
-              <div className="text-[11px] text-[var(--text-muted)] font-mono mt-0.5 flex items-center gap-2 truncate">
-                <span>SHA-256: {document.file_hash.substring(0, 20)}...</span>
-                <span>•</span>
+              <div className="mt-0.5 flex items-center gap-2 truncate font-mono text-[11px] text-[var(--ag-text-muted)]">
+                <span>SHA-256: {document.file_hash.substring(0, 20)}…</span>
+                <span>·</span>
                 <span>{(document.file_size / 1024).toFixed(1)} KB</span>
-                <span>•</span>
-                <span>Rank: {document.authority_level}</span>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-shrink-0">
+          <div className="flex shrink-0 items-center gap-2">
             <button
+              type="button"
               onClick={handleReprocess}
               disabled={isReprocessing}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer active:scale-95"
-              style={{
-                backgroundColor: 'var(--bg-surface-soft)',
-                borderColor: 'var(--border-color)',
-                color: 'var(--text-primary)',
-              }}
+              className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--ag-border-control)] bg-[var(--ag-bg-control-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--ag-text-primary)] transition hover:bg-[var(--ag-bg-control)] active:scale-95"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isReprocessing ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-3.5 w-3.5 ${isReprocessing ? 'animate-spin' : ''}`} />
               <span>{t('docs.reprocess')}</span>
             </button>
             <button
+              type="button"
               onClick={onClose}
               aria-label="Close modal"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer hover:border-[var(--brand-accent)] hover:text-[var(--text-primary)] active:scale-95"
-              style={{
-                backgroundColor: 'var(--bg-surface-soft)',
-                borderColor: 'var(--border-color)',
-                color: 'var(--text-muted)',
-              }}
+              className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--ag-border-control)] bg-[var(--ag-bg-control-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--ag-text-muted)] transition hover:bg-[var(--ag-bg-control)] hover:text-[var(--ag-text-primary)] active:scale-95"
             >
-              <X className="w-4 h-4" />
+              <X className="h-4 w-4" />
               <span>Close</span>
             </button>
           </div>
         </div>
 
         {/* Tab Navigation */}
-        <div 
-          className="flex items-center px-6 border-b text-xs sm:text-sm font-semibold"
-          style={{
-            backgroundColor: 'var(--bg-surface-soft)',
-            borderColor: 'var(--border-color)',
-          }}
-        >
+        <div className="flex items-center border-b border-[var(--ag-border-subtle)] bg-[var(--ag-bg-control-subtle)] px-6 text-xs font-semibold sm:text-sm">
           <button
+            type="button"
             onClick={() => setActiveTab('text')}
-            className="py-3 px-4 border-b-2 transition-colors flex items-center gap-2 cursor-pointer"
+            className="flex cursor-pointer items-center gap-2 border-b-2 px-4 py-3 transition-colors"
             style={{
-              borderColor: activeTab === 'text' ? 'var(--brand-accent)' : 'transparent',
-              color: activeTab === 'text' ? 'var(--brand-accent)' : 'var(--text-muted)',
+              borderColor: activeTab === 'text' ? 'var(--ag-text-link)' : 'transparent',
+              color: activeTab === 'text' ? 'var(--ag-text-link)' : 'var(--ag-text-muted)',
             }}
           >
-            <FileText className="w-4 h-4" />
+            <FileText className="h-4 w-4" />
             <span>Extracted Text</span>
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('pages')}
-            className="py-3 px-4 border-b-2 transition-colors flex items-center gap-2 cursor-pointer"
+            className="flex cursor-pointer items-center gap-2 border-b-2 px-4 py-3 transition-colors"
             style={{
-              borderColor: activeTab === 'pages' ? 'var(--brand-accent)' : 'transparent',
-              color: activeTab === 'pages' ? 'var(--brand-accent)' : 'var(--text-muted)',
+              borderColor: activeTab === 'pages' ? 'var(--ag-text-link)' : 'transparent',
+              color: activeTab === 'pages' ? 'var(--ag-text-link)' : 'var(--ag-text-muted)',
             }}
           >
-            <Eye className="w-4 h-4" />
-            <span>Pages & OCR Bounding Boxes ({pages.length})</span>
+            <Eye className="h-4 w-4" />
+            <span>Pages &amp; OCR Bounding Boxes ({pages.length})</span>
           </button>
         </div>
 
         {/* Content Body */}
-        <div 
-          className="flex-1 overflow-hidden p-6"
-          style={{ backgroundColor: 'var(--bg-primary)' }}
-        >
+        <div className="flex-1 overflow-hidden bg-[var(--ag-bg-shell)] p-6">
           {activeTab === 'text' && (
-            <div 
-              className="h-full overflow-y-auto border rounded-2xl p-6 font-mono text-xs leading-relaxed whitespace-pre-wrap select-text shadow-sm"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-color)',
-                color: 'var(--text-primary)',
-              }}
-            >
+            <div className="h-full overflow-y-auto rounded-xl border border-[var(--ag-border-default)] bg-[var(--ag-bg-code)] p-5 font-mono text-xs leading-relaxed whitespace-pre-wrap text-[var(--ag-text-primary)] select-text lore-scroll">
               {pages.length > 0 ? (
                 pages.map((p) => (
-                  <div key={p.id} className="mb-8 pb-6 border-b last:border-none" style={{ borderColor: 'var(--border-color)' }}>
-                    <div 
-                      className="flex items-center justify-between text-[11px] font-sans font-semibold mb-3 px-3.5 py-1.5 rounded-xl border"
-                      style={{
-                        backgroundColor: 'var(--bg-surface-soft)',
-                        borderColor: 'var(--border-color)',
-                        color: 'var(--text-secondary)',
-                      }}
-                    >
-                      <span>PAGE {p.page_number} • {p.extraction_type.toUpperCase()} ({p.engine})</span>
-                      <span className={p.confidence >= 0.7 ? 'text-[var(--success)] font-bold' : 'text-[var(--warning)] font-bold'}>
+                  <div
+                    key={p.id}
+                    className="mb-6 border-b border-[var(--ag-border-subtle)] pb-5 last:mb-0 last:border-none"
+                  >
+                    <div className="mb-3 flex items-center justify-between rounded-lg border border-[var(--ag-border-subtle)] bg-[var(--ag-bg-surface)] px-3.5 py-1.5 font-sans text-[11px] font-semibold text-[var(--ag-text-secondary)]">
+                      <span>
+                        PAGE {p.page_number} · {p.extraction_type.toUpperCase()} ({p.engine})
+                      </span>
+                      <span className="font-mono text-[var(--ag-text-link)]">
                         Confidence: {(p.confidence * 100).toFixed(1)}%
                       </span>
                     </div>
-                    <div className="leading-relaxed">{p.text}</div>
+                    <div className="text-[var(--ag-text-code)]">{p.text}</div>
                   </div>
                 ))
               ) : (
-                <div className="text-center py-12 text-sm text-[var(--text-muted)]">
-                  {isLoadingPages ? 'Loading extracted text...' : 'No text extracted yet or processing in progress.'}
+                <div className="py-12 text-center font-sans text-sm text-[var(--ag-text-muted)]">
+                  {isLoadingPages
+                    ? 'Loading extracted text…'
+                    : 'No text extracted yet or processing in progress.'}
                 </div>
               )}
             </div>
           )}
 
           {activeTab === 'pages' && (
-            <div className="h-full flex flex-col gap-4">
+            <div className="flex h-full flex-col gap-4">
               {/* Page Carousel Bar */}
-              <div 
-                className="flex items-center justify-between p-3 rounded-xl border shadow-sm"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-color)',
-                }}
-              >
+              <div className="flex items-center justify-between rounded-xl border border-[var(--ag-border-default)] bg-[var(--ag-bg-surface)] p-3">
                 <div className="flex items-center gap-2">
                   <button
+                    type="button"
                     onClick={() => setSelectedPageIndex(Math.max(0, selectedPageIndex - 1))}
                     disabled={selectedPageIndex === 0}
-                    className="p-1 rounded-lg border transition disabled:opacity-40 cursor-pointer"
-                    style={{
-                      backgroundColor: 'var(--bg-surface-soft)',
-                      borderColor: 'var(--border-color)',
-                      color: 'var(--text-primary)',
-                    }}
+                    className="cursor-pointer rounded-lg border border-[var(--ag-border-control)] bg-[var(--ag-bg-control-subtle)] p-1 text-[var(--ag-text-primary)] transition disabled:opacity-40"
+                    aria-label="Previous page"
                   >
-                    <ChevronLeft className="w-4 h-4" />
+                    <ChevronLeft className="h-4 w-4" />
                   </button>
-                  <span className="text-xs font-semibold px-2 text-[var(--text-primary)]">
+                  <span className="px-2 font-mono text-xs font-semibold text-[var(--ag-text-primary)]">
                     Page {selectedPageIndex + 1} of {pages.length || 1}
                   </span>
                   <button
+                    type="button"
                     onClick={() => setSelectedPageIndex(Math.min(pages.length - 1, selectedPageIndex + 1))}
                     disabled={selectedPageIndex >= pages.length - 1}
-                    className="p-1 rounded-lg border transition disabled:opacity-40 cursor-pointer"
-                    style={{
-                      backgroundColor: 'var(--bg-surface-soft)',
-                      borderColor: 'var(--border-color)',
-                      color: 'var(--text-primary)',
-                    }}
+                    className="cursor-pointer rounded-lg border border-[var(--ag-border-control)] bg-[var(--ag-bg-control-subtle)] p-1 text-[var(--ag-text-primary)] transition disabled:opacity-40"
+                    aria-label="Next page"
                   >
-                    <ChevronRight className="w-4 h-4" />
+                    <ChevronRight className="h-4 w-4" />
                   </button>
                 </div>
 
                 {currentPage && (
-                  <div className="text-xs text-[var(--text-muted)] flex items-center gap-3">
-                    <span>Engine: <b className="text-[var(--text-primary)]">{currentPage.engine}</b></span>
-                    <span>Tokens: <b className="text-[var(--text-primary)]">{currentPage.words_count}</b></span>
-                    <span>Confidence: <b className={currentPage.confidence >= 0.7 ? 'text-[var(--success)]' : 'text-[var(--warning)]'}>{(currentPage.confidence * 100).toFixed(1)}%</b></span>
+                  <div className="flex items-center gap-3 text-xs text-[var(--ag-text-muted)]">
+                    <span>
+                      Engine: <b className="font-mono text-[var(--ag-text-primary)]">{currentPage.engine}</b>
+                    </span>
+                    <span>
+                      Tokens: <b className="font-mono text-[var(--ag-text-primary)]">{currentPage.words_count}</b>
+                    </span>
+                    <span>
+                      Confidence:{' '}
+                      <b className="font-mono text-[var(--ag-text-link)]">
+                        {(currentPage.confidence * 100).toFixed(1)}%
+                      </b>
+                    </span>
                   </div>
                 )}
               </div>
 
               {/* Interactive Bounding Box Stage */}
-              <div className="flex-1 flex gap-4 overflow-hidden">
-                {/* Visualizer Canvas */}
-                <div 
-                  className="flex-1 border rounded-xl relative p-4 flex flex-col items-center justify-center overflow-auto shadow-sm"
-                  style={{
-                    backgroundColor: 'var(--bg-surface)',
-                    borderColor: 'var(--border-color)',
-                  }}
-                >
+              <div className="flex flex-1 gap-4 overflow-hidden">
+                <div className="relative flex flex-1 flex-col items-center justify-center overflow-auto rounded-xl border border-[var(--ag-border-default)] bg-[var(--ag-bg-surface)] p-4">
                   {currentPage ? (
-                    <div 
-                      className="relative w-full h-full max-w-2xl border rounded-lg overflow-hidden flex flex-col"
-                      style={{
-                        backgroundColor: 'var(--bg-surface-soft)',
-                        borderColor: 'var(--border-color)',
-                      }}
-                    >
-                      <div 
-                        className="p-3 border-b text-xs font-semibold flex items-center justify-between"
-                        style={{
-                          backgroundColor: 'var(--bg-surface)',
-                          borderColor: 'var(--border-color)',
-                          color: 'var(--text-secondary)',
-                        }}
-                      >
+                    <div className="relative flex h-full w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-[var(--ag-border-default)] bg-[var(--ag-bg-code)]">
+                      <div className="flex items-center justify-between border-b border-[var(--ag-border-subtle)] bg-[var(--ag-bg-surface)] p-3 text-xs font-semibold text-[var(--ag-text-secondary)]">
                         <span>OCR Token Spatial Grid</span>
-                        <span className="text-[11px] text-[var(--brand-accent)] font-medium">Hover token to inspect provenance</span>
+                        <span className="text-[11px] font-medium text-[var(--ag-text-link)]">
+                          Hover token to inspect provenance
+                        </span>
                       </div>
-                      
-                      {/* Interactive Token Mesh */}
-                      <div className="relative flex-1 p-6 overflow-y-auto">
+
+                      <div className="relative flex-1 overflow-y-auto p-5 lore-scroll">
                         <div className="flex flex-wrap gap-1.5 leading-relaxed">
                           {currentPage.bounding_boxes && currentPage.bounding_boxes.length > 0 ? (
                             currentPage.bounding_boxes.map((box, bIdx) => (
@@ -325,109 +258,94 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                                 key={bIdx}
                                 onMouseEnter={() => setSelectedBox(box)}
                                 onMouseLeave={() => setSelectedBox(null)}
-                                className="px-1.5 py-0.5 rounded text-xs transition cursor-pointer"
+                                className="cursor-pointer rounded border px-1.5 py-0.5 font-mono text-xs transition"
                                 style={{
-                                  backgroundColor: selectedBox === box
-                                    ? 'var(--brand-accent)'
-                                    : box.confidence >= 0.8
-                                    ? 'var(--bg-surface)'
-                                    : 'var(--warning-bg)',
-                                  color: selectedBox === box
-                                    ? 'var(--cta-text)'
-                                    : box.confidence >= 0.8
-                                    ? 'var(--text-primary)'
-                                    : 'var(--warning)',
-                                  border: selectedBox === box
-                                    ? '1px solid var(--border-focus)'
-                                    : '1px solid var(--border-color)',
+                                  backgroundColor:
+                                    selectedBox === box
+                                      ? 'var(--ag-chart-1)'
+                                      : box.confidence >= 0.8
+                                        ? 'var(--ag-bg-surface)'
+                                        : 'var(--ag-status-warning-bg)',
+                                  color:
+                                    selectedBox === box
+                                      ? '#0a0a0c'
+                                      : box.confidence >= 0.8
+                                        ? 'var(--ag-text-primary)'
+                                        : 'var(--ag-status-warning-fg)',
+                                  borderColor:
+                                    selectedBox === box
+                                      ? 'var(--ag-border-focus)'
+                                      : 'var(--ag-border-default)',
                                 }}
                               >
                                 {box.word}
                               </span>
                             ))
                           ) : (
-                            <div className="text-xs text-[var(--text-primary)] whitespace-pre-wrap">
-                              {currentPage.text || "No tokens extracted."}
+                            <div className="font-mono text-xs whitespace-pre-wrap text-[var(--ag-text-code)]">
+                              {currentPage.text || 'No tokens extracted.'}
                             </div>
                           )}
                         </div>
                       </div>
                     </div>
                   ) : (
-                    <div className="text-sm text-[var(--text-muted)]">No page selected.</div>
+                    <div className="text-sm text-[var(--ag-text-muted)]">No page selected.</div>
                   )}
                 </div>
 
                 {/* Token Provenance Inspector */}
-                <div 
-                  className="w-72 border rounded-xl p-4 flex flex-col text-xs overflow-y-auto shadow-sm"
-                  style={{
-                    backgroundColor: 'var(--bg-surface)',
-                    borderColor: 'var(--border-color)',
-                    color: 'var(--text-primary)',
-                  }}
-                >
-                  <div 
-                    className="font-bold mb-3 pb-2 border-b flex items-center gap-1.5 text-[var(--text-primary)]"
-                    style={{ borderColor: 'var(--border-color)' }}
-                  >
-                    <Shield className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
+                <div className="flex w-72 flex-col overflow-y-auto rounded-xl border border-[var(--ag-border-default)] bg-[var(--ag-bg-surface)] p-4 text-xs text-[var(--ag-text-primary)] lore-scroll">
+                  <div className="mb-3 flex items-center gap-1.5 border-b border-[var(--ag-border-subtle)] pb-2 font-bold text-[var(--ag-text-primary)]">
+                    <Shield className="h-3.5 w-3.5 text-[var(--ag-text-link)]" />
                     <span>OCR Provenance Inspector</span>
                   </div>
 
                   {selectedBox ? (
                     <div className="space-y-3">
                       <div>
-                        <span className="text-[var(--text-muted)] block text-[11px]">Selected Token</span>
-                        <span className="text-base font-bold text-[var(--brand-accent)] break-words">{selectedBox.word}</span>
+                        <span className="block text-[11px] text-[var(--ag-text-muted)]">Selected Token</span>
+                        <span className="break-words text-base font-bold text-[var(--ag-text-link)]">
+                          {selectedBox.word}
+                        </span>
                       </div>
 
-                      <div 
-                        className="p-3 rounded-xl border space-y-2"
-                        style={{
-                          backgroundColor: 'var(--bg-surface-soft)',
-                          borderColor: 'var(--border-color)',
-                        }}
-                      >
+                      <div className="space-y-2 rounded-lg border border-[var(--ag-border-subtle)] bg-[var(--ag-bg-code)] p-3 font-mono text-[11px]">
                         <div className="flex justify-between">
-                          <span className="text-[var(--text-muted)]">OCR Confidence:</span>
-                          <span className="font-bold text-[var(--success)] font-mono">
+                          <span className="text-[var(--ag-text-muted)]">OCR Confidence:</span>
+                          <span className="font-bold text-[var(--ag-status-success-fg)]">
                             {(selectedBox.confidence * 100).toFixed(1)}%
                           </span>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-[var(--text-muted)]">Pixel Left (X):</span>
-                          <span className="font-mono text-[var(--text-primary)]">{selectedBox.x} px</span>
+                          <span className="text-[var(--ag-text-muted)]">Pixel Left (X):</span>
+                          <span className="text-[var(--ag-text-primary)]">{selectedBox.x} px</span>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-[var(--text-muted)]">Pixel Top (Y):</span>
-                          <span className="font-mono text-[var(--text-primary)]">{selectedBox.y} px</span>
+                          <span className="text-[var(--ag-text-muted)]">Pixel Top (Y):</span>
+                          <span className="text-[var(--ag-text-primary)]">{selectedBox.y} px</span>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-[var(--text-muted)]">Dimensions (WxH):</span>
-                          <span className="font-mono text-[var(--text-primary)]">{selectedBox.w} x {selectedBox.h}</span>
+                          <span className="text-[var(--ag-text-muted)]">Dimensions (WxH):</span>
+                          <span className="text-[var(--ag-text-primary)]">
+                            {selectedBox.w} × {selectedBox.h}
+                          </span>
                         </div>
                       </div>
 
                       {selectedBox.normalized_box && (
                         <div>
-                          <span className="text-[var(--text-muted)] block text-[11px] mb-1">
+                          <span className="mb-1 block text-[11px] text-[var(--ag-text-muted)]">
                             Normalized Box [ymin, xmin, ymax, xmax]
                           </span>
-                          <div 
-                            className="p-2 rounded-xl border font-mono text-[11px] text-[var(--brand-accent)]"
-                            style={{
-                              backgroundColor: 'var(--bg-surface-soft)',
-                              borderColor: 'var(--border-color)',
-                            }}
-                          >
-                            [{selectedBox.normalized_box.join(', ')}]
-                          </div>
+                          <pre className="overflow-x-auto rounded-lg border border-[var(--ag-border-subtle)] bg-[var(--ag-bg-code)] p-2.5 font-mono text-[11px] text-[var(--ag-text-code)]">
+                            {JSON.stringify(selectedBox.normalized_box)}
+                          </pre>
                         </div>
                       )}
                     </div>
                   ) : (
-                    <div className="text-[var(--text-muted)] py-8 text-center leading-relaxed">
+                    <div className="py-8 text-center leading-relaxed text-[var(--ag-text-muted)]">
                       Hover over any word in the token mesh to view its exact coordinate provenance and confidence score.
                     </div>
                   )}
@@ -438,24 +356,20 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div 
-          className="px-6 py-3 border-t flex items-center justify-between text-xs flex-shrink-0"
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-color)',
-          }}
-        >
-          <div className="text-[var(--text-muted)] flex items-center gap-2">
-            <span>Press <kbd className="px-1.5 py-0.5 rounded border text-[10px] font-mono bg-[var(--bg-surface-soft)] border-[var(--border-color)] text-[var(--text-secondary)]">Esc</kbd> or click outside to dismiss</span>
+        <div className="flex shrink-0 items-center justify-between border-t border-[var(--ag-border-subtle)] bg-[var(--ag-bg-surface)] px-6 py-3 text-xs">
+          <div className="flex items-center gap-2 text-[var(--ag-text-muted)]">
+            <span>
+              Press{' '}
+              <kbd className="rounded border border-[var(--ag-border-default)] bg-[var(--ag-bg-control)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--ag-text-secondary)]">
+                Esc
+              </kbd>{' '}
+              or click outside to dismiss
+            </span>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer hover:border-[var(--brand-accent)] hover:text-[var(--text-primary)] active:scale-95"
-            style={{
-              backgroundColor: 'var(--bg-surface-soft)',
-              borderColor: 'var(--border-color)',
-              color: 'var(--text-primary)',
-            }}
+            className="cursor-pointer rounded-lg border border-[var(--ag-border-control)] bg-[var(--ag-bg-control-subtle)] px-4 py-2 text-xs font-semibold text-[var(--ag-text-primary)] transition hover:bg-[var(--ag-bg-control)] active:scale-95"
           >
             Close
           </button>

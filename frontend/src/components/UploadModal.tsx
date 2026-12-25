@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
 import { 
@@ -638,7 +638,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
   return (
     <div 
       className="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-4 backdrop-blur-sm"
-      style={{ backgroundColor: 'var(--modal-overlay)' }}
+      style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}
     >
       <div 
         className="w-full max-w-[720px] rounded-xl sonoma-card sonoma-elevation border overflow-hidden flex flex-col max-h-[92vh] animate-in fade-in zoom-in-95 duration-150"
@@ -650,15 +650,15 @@ export const UploadModal: React.FC<UploadModalProps> = ({
         {/* Modal Header */}
         <div 
           className="flex items-center justify-between px-5 sm:px-6 py-4 border-b flex-shrink-0"
-          style={{ borderColor: 'var(--border-color)' }}
+          style={{ borderColor: 'var(--ag-border-default)' }}
         >
           <div className="flex items-center gap-3">
             <div 
               className="w-9 h-9 rounded-xl flex items-center justify-center border shadow-xs"
               style={{
-                backgroundColor: 'var(--accent-light)',
-                borderColor: 'var(--border-color)',
-                color: 'var(--brand-accent)',
+                backgroundColor: 'var(--ag-bg-selection)',
+                borderColor: 'var(--ag-border-default)',
+                color: 'var(--ag-text-link)',
               }}
             >
               {zipJob || zipFile ? <Archive className="w-4 h-4" /> : <Upload className="w-4 h-4" />}
@@ -672,9 +672,9 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                   <span 
                     className="text-[11px] font-semibold px-2 py-0.5 rounded-full border"
                     style={{
-                      backgroundColor: 'var(--bg-surface-soft)',
-                      borderColor: 'var(--border-color)',
-                      color: 'var(--brand-accent)'
+                      backgroundColor: 'var(--ag-bg-control-subtle)',
+                      borderColor: 'var(--ag-border-default)',
+                      color: 'var(--ag-text-link)'
                     }}
                   >
                     {zipJob.supported_entries} Supported / {zipJob.total_entries} Files
@@ -684,9 +684,9 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                   <span 
                     className="text-[11px] font-semibold px-2 py-0.5 rounded-full border"
                     style={{
-                      backgroundColor: 'var(--bg-surface-soft)',
-                      borderColor: 'var(--border-color)',
-                      color: 'var(--brand-accent)'
+                      backgroundColor: 'var(--ag-bg-control-subtle)',
+                      borderColor: 'var(--ag-border-default)',
+                      color: 'var(--ag-text-link)'
                     }}
                   >
                     {fileList.length} {t('upload.files_selected')} ({totalSizeMB} MB)
@@ -703,10 +703,10 @@ export const UploadModal: React.FC<UploadModalProps> = ({
           <button 
             onClick={onClose}
             disabled={isUploading || isZipImporting}
-            className="p-1.5 rounded-xl border transition cursor-pointer hover:border-[var(--brand-accent)] disabled:opacity-50"
+            className="p-1.5 rounded-xl border transition cursor-pointer hover:border-[var(--ag-text-link)] disabled:opacity-50"
             style={{
-              backgroundColor: 'var(--bg-surface-soft)',
-              borderColor: 'var(--border-color)',
+              backgroundColor: 'var(--ag-bg-control-subtle)',
+              borderColor: 'var(--ag-border-default)',
               color: 'var(--text-muted)',
             }}
           >
@@ -715,13 +715,13 @@ export const UploadModal: React.FC<UploadModalProps> = ({
         </div>
 
         {/* Intake Mode Switcher */}
-        <div className="flex items-center gap-2 px-5 sm:px-6 pt-3 border-b pb-2 flex-shrink-0" style={{ borderColor: 'var(--border-color)' }}>
+        <div className="flex items-center gap-2 px-5 sm:px-6 pt-3 border-b pb-2 flex-shrink-0" style={{ borderColor: 'var(--ag-border-default)' }}>
           <button
             type="button"
             onClick={() => setIntakeMode('files')}
             className={`flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold transition cursor-pointer ${
               intakeMode === 'files'
-                ? 'bg-[var(--brand-accent)] text-[var(--cta-text)]'
+                ? 'bg-[var(--ag-text-link)] text-[var(--ag-text-on-cta)]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
@@ -733,7 +733,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
             onClick={() => setIntakeMode('scraper')}
             className={`flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold transition cursor-pointer ${
               intakeMode === 'scraper'
-                ? 'bg-[var(--brand-accent)] text-[var(--cta-text)]'
+                ? 'bg-[var(--ag-text-link)] text-[var(--ag-text-on-cta)]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
@@ -746,12 +746,12 @@ export const UploadModal: React.FC<UploadModalProps> = ({
         <div 
           className="px-5 sm:px-6 py-2 border-b flex flex-wrap items-center justify-between gap-2 text-xs flex-shrink-0" 
           style={{ 
-            borderColor: 'var(--border-color)', 
-            backgroundColor: 'var(--bg-surface-soft)' 
+            borderColor: 'var(--ag-border-default)', 
+            backgroundColor: 'var(--ag-bg-control-subtle)' 
           }}
         >
           <div className="flex items-center gap-2 min-w-0">
-            <Shield className="w-3.5 h-3.5 text-[var(--brand-accent)] shrink-0" />
+            <Shield className="w-3.5 h-3.5 text-[var(--ag-text-link)] shrink-0" />
             <span className="text-[var(--text-secondary)] font-medium shrink-0">Target Workspace:</span>
             {workspaces && workspaces.length > 1 ? (
               <select
@@ -766,7 +766,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                 className="px-2 py-0.5 rounded-lg border text-xs font-semibold focus:outline-none cursor-pointer truncate max-w-[220px]"
                 style={{
                   backgroundColor: 'var(--bg-card)',
-                  borderColor: 'var(--border-color)',
+                  borderColor: 'var(--ag-border-default)',
                   color: 'var(--text-primary)',
                 }}
               >
@@ -786,7 +786,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                 onClick={() => {
                   navigator.clipboard.writeText(effectiveWorkspaceId);
                 }}
-                className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono text-[10px] text-[var(--text-muted)] hover:text-[var(--text-primary)] bg-black/5 dark:bg-white/10 transition-colors cursor-pointer border border-[var(--border-color)]"
+                className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono text-[10px] text-[var(--text-muted)] hover:text-[var(--text-primary)] bg-black/5 dark:bg-white/10 transition-colors cursor-pointer border border-[var(--ag-border-default)]"
                 title={`Workspace UUID: ${effectiveWorkspaceId} (Click to copy)`}
               >
                 <span>UUID: {effectiveWorkspaceId.slice(0, 8)}...</span>
@@ -823,26 +823,26 @@ export const UploadModal: React.FC<UploadModalProps> = ({
             : 'Stage S3: Non-LLM Multi-ML (Default)';
 
           return (
-            <div className="border-b flex-shrink-0" style={{ borderColor: 'var(--border-color)' }}>
-              <div className="px-5 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2" style={{ backgroundColor: 'var(--bg-surface-soft)' }}>
+            <div className="border-b flex-shrink-0" style={{ borderColor: 'var(--ag-border-default)' }}>
+              <div className="px-5 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2" style={{ backgroundColor: 'var(--ag-bg-control-subtle)' }}>
                 <div className="flex items-center gap-2 text-xs">
                   <span className="font-semibold text-[var(--text-secondary)]">Extraction Pipeline:</span>
                   <span 
                     className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border flex items-center gap-1.5"
                     style={{
-                      backgroundColor: effectiveS3Enabled ? 'var(--success-bg)' : 'var(--bg-card)',
-                      borderColor: 'var(--border-color)',
-                      color: effectiveS3Enabled ? 'var(--success)' : 'var(--text-muted)',
+                      backgroundColor: effectiveS3Enabled ? 'var(--ag-status-success-bg)' : 'var(--bg-card)',
+                      borderColor: 'var(--ag-border-default)',
+                      color: effectiveS3Enabled ? 'var(--ag-status-success-fg)' : 'var(--text-muted)',
                     }}
                   >
-                    <Cpu className="w-3 h-3 text-[var(--brand-accent)]" />
+                    <Cpu className="w-3 h-3 text-[var(--ag-text-link)]" />
                     <span>{s3PillLabel}</span>
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowS3Drawer(!showS3Drawer)}
-                  className="text-[11px] font-medium text-[var(--brand-accent)] hover:underline flex items-center gap-1 cursor-pointer"
+                  className="text-[11px] font-medium text-[var(--ag-text-link)] hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   <span>{showS3Drawer ? 'Hide Extraction Options' : 'Configure Ingestion LLM'}</span>
                 </button>
@@ -862,7 +862,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setOverrideS3Enabled(!effectiveS3Enabled)}
-                      className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${effectiveS3Enabled ? 'bg-[var(--brand-accent)]' : 'bg-gray-300 dark:bg-gray-700'}`}
+                      className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${effectiveS3Enabled ? 'bg-[var(--ag-text-link)]' : 'bg-gray-300 dark:bg-gray-700'}`}
                     >
                       <span
                         className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${effectiveS3Enabled ? 'translate-x-4' : 'translate-x-0'}`}
@@ -877,7 +877,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                         <select
                           value={effectiveProvider}
                           onChange={(e) => setOverrideS3Provider(e.target.value)}
-                          className="w-full px-2 py-1.5 text-xs rounded-lg border bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--border-color)]"
+                          className="w-full px-2 py-1.5 text-xs rounded-lg border bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--ag-border-default)]"
                         >
                           <option value="ollama">Ollama (Local / Air-Gapped)</option>
                           <option value="groq">Groq Cloud</option>
@@ -893,7 +893,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                           value={effectiveModel}
                           onChange={(e) => setOverrideS3Model(e.target.value)}
                           placeholder="qwen2.5:14b"
-                          className="w-full px-2 py-1.5 text-xs rounded-lg border font-mono bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--border-color)]"
+                          className="w-full px-2 py-1.5 text-xs rounded-lg border font-mono bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--ag-border-default)]"
                         />
                       </div>
                       <div>
@@ -905,7 +905,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                               value={overrideS3OllamaUrl}
                               onChange={(e) => setOverrideS3OllamaUrl(e.target.value)}
                               placeholder="http://localhost:11434"
-                              className="w-full px-2 py-1.5 text-xs rounded-lg border font-mono bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--border-color)]"
+                              className="w-full px-2 py-1.5 text-xs rounded-lg border font-mono bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--ag-border-default)]"
                             />
                           </>
                         ) : (
@@ -916,7 +916,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                               value={overrideS3ApiKey}
                               onChange={(e) => setOverrideS3ApiKey(e.target.value)}
                               placeholder="Key (separate from chat)"
-                              className="w-full px-2 py-1.5 text-xs rounded-lg border font-mono bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--border-color)]"
+                              className="w-full px-2 py-1.5 text-xs rounded-lg border font-mono bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--ag-border-default)]"
                             />
                           </>
                         )}
@@ -942,9 +942,9 @@ export const UploadModal: React.FC<UploadModalProps> = ({
               <div 
                 className="p-3.5 rounded-xl border text-xs flex items-center justify-between"
                 style={{
-                  backgroundColor: 'var(--accent-light)',
-                  borderColor: 'var(--border-color)',
-                  color: 'var(--brand-accent)',
+                  backgroundColor: 'var(--ag-bg-selection)',
+                  borderColor: 'var(--ag-border-default)',
+                  color: 'var(--ag-text-link)',
                 }}
               >
                 <div>
@@ -969,10 +969,10 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                   placeholder="https://docs.enterprise.internal/compliance/sitemap.xml"
                   value={scraperUrl}
                   onChange={(e) => setScraperUrl(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border text-xs focus:outline-none focus:border-[var(--brand-accent)]"
+                  className="w-full px-3.5 py-2.5 rounded-xl border text-xs focus:outline-none focus:border-[var(--ag-text-link)]"
                   style={{
-                    backgroundColor: 'var(--bg-surface-soft)',
-                    borderColor: 'var(--border-color)',
+                    backgroundColor: 'var(--ag-bg-control-subtle)',
+                    borderColor: 'var(--ag-border-default)',
                     color: 'var(--text-primary)',
                   }}
                 />
@@ -988,8 +988,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                     onChange={(e) => setCrawlDepth(parseInt(e.target.value, 10))}
                     className="w-full px-3 py-2 rounded-xl border text-xs focus:outline-none"
                     style={{
-                      backgroundColor: 'var(--bg-surface-soft)',
-                      borderColor: 'var(--border-color)',
+                      backgroundColor: 'var(--ag-bg-control-subtle)',
+                      borderColor: 'var(--ag-border-default)',
                       color: 'var(--text-primary)',
                     }}
                   >
@@ -1009,8 +1009,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                     onChange={(e) => setScraperAuthority(parseInt(e.target.value, 10))}
                     className="w-full px-3 py-2 rounded-xl border text-xs focus:outline-none"
                     style={{
-                      backgroundColor: 'var(--bg-surface-soft)',
-                      borderColor: 'var(--border-color)',
+                      backgroundColor: 'var(--ag-bg-control-subtle)',
+                      borderColor: 'var(--ag-border-default)',
                       color: 'var(--text-primary)',
                     }}
                   >
@@ -1035,8 +1035,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                     onChange={(e) => setSovereigntyRegion(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border text-xs focus:outline-none"
                     style={{
-                      backgroundColor: 'var(--bg-surface-soft)',
-                      borderColor: 'var(--border-color)',
+                      backgroundColor: 'var(--ag-bg-control-subtle)',
+                      borderColor: 'var(--ag-border-default)',
                       color: 'var(--text-primary)',
                     }}
                   >
@@ -1056,8 +1056,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                     onChange={(e) => setAccessLevel(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border text-xs focus:outline-none"
                     style={{
-                      backgroundColor: 'var(--bg-surface-soft)',
-                      borderColor: 'var(--border-color)',
+                      backgroundColor: 'var(--ag-bg-control-subtle)',
+                      borderColor: 'var(--ag-border-default)',
                       color: 'var(--text-primary)',
                     }}
                   >
@@ -1075,8 +1075,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                   onClick={onClose}
                   className="px-4 py-2 rounded-xl text-xs font-bold border transition cursor-pointer"
                   style={{
-                    backgroundColor: 'var(--bg-surface-soft)',
-                    borderColor: 'var(--border-color)',
+                    backgroundColor: 'var(--ag-bg-control-subtle)',
+                    borderColor: 'var(--ag-border-default)',
                     color: 'var(--text-secondary)',
                   }}
                 >
@@ -1111,8 +1111,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                   }}
                   className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold shadow-sm transition active:scale-95 disabled:opacity-50 cursor-pointer"
                   style={{
-                    backgroundColor: 'var(--brand-accent)',
-                    color: 'var(--cta-text)',
+                    backgroundColor: 'var(--ag-text-link)',
+                    color: 'var(--ag-text-on-cta)',
                   }}
                 >
                   <Globe className="w-3.5 h-3.5" />
@@ -1127,9 +1127,9 @@ export const UploadModal: React.FC<UploadModalProps> = ({
               <div 
                 className="p-3 rounded-xl border text-xs flex items-center gap-2 animate-in fade-in"
                 style={{
-                  backgroundColor: 'var(--error-bg)',
-                  borderColor: 'var(--border-color)',
-                  color: 'var(--error)',
+                  backgroundColor: 'var(--ag-status-error-bg)',
+                  borderColor: 'var(--ag-border-default)',
+                  color: 'var(--ag-status-error-fg)',
                 }}
               >
                 <AlertCircle className="w-4 h-4 flex-shrink-0" />
@@ -1139,7 +1139,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
 
             {isZipPreviewing ? (
               <div className="py-12 flex flex-col items-center justify-center text-center space-y-3">
-                <div className="w-10 h-10 border-3 border-[var(--brand-accent)]/30 border-t-[var(--brand-accent)] rounded-full animate-spin" />
+                <div className="w-10 h-10 border-3 border-[var(--ag-text-link)]/30 border-t-[var(--ag-text-link)] rounded-full animate-spin" />
                 <span className="text-sm font-bold text-[var(--text-primary)]">
                   Inspecting ZIP archive & running security pre-scan...
                 </span>
@@ -1153,17 +1153,17 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                 <div 
                   className="p-3.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   style={{
-                    backgroundColor: 'var(--bg-surface-soft)',
-                    borderColor: 'var(--border-color)',
+                    backgroundColor: 'var(--ag-bg-control-subtle)',
+                    borderColor: 'var(--ag-border-default)',
                   }}
                 >
                   <div className="flex items-center gap-3">
                     <div 
                       className="w-10 h-10 rounded-xl border flex items-center justify-center flex-shrink-0"
                       style={{
-                        backgroundColor: 'var(--accent-light)',
-                        borderColor: 'var(--border-color)',
-                        color: 'var(--brand-accent)'
+                        backgroundColor: 'var(--ag-bg-selection)',
+                        borderColor: 'var(--ag-border-default)',
+                        color: 'var(--ag-text-link)'
                       }}
                     >
                       <Archive className="w-5 h-5" />
@@ -1190,9 +1190,9 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                     <span 
                       className="px-2.5 py-1 rounded-lg text-xs font-semibold border flex items-center gap-1"
                       style={{
-                        backgroundColor: 'var(--success-bg)',
-                        color: 'var(--success)',
-                        borderColor: 'var(--border-color)'
+                        backgroundColor: 'var(--ag-status-success-bg)',
+                        color: 'var(--ag-status-success-fg)',
+                        borderColor: 'var(--ag-border-default)'
                       }}
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
@@ -1203,9 +1203,9 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                       <span 
                         className="px-2.5 py-1 rounded-lg text-xs font-semibold border flex items-center gap-1"
                         style={{
-                          backgroundColor: 'var(--warning-bg)',
-                          color: 'var(--warning)',
-                          borderColor: 'var(--border-color)'
+                          backgroundColor: 'var(--ag-status-warning-bg)',
+                          color: 'var(--ag-status-warning-fg)',
+                          borderColor: 'var(--ag-border-default)'
                         }}
                       >
                         <AlertTriangle className="w-3.5 h-3.5" />
@@ -1218,7 +1218,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                       style={{
                         backgroundColor: 'var(--bg-surface)',
                         color: 'var(--text-secondary)',
-                        borderColor: 'var(--border-color)'
+                        borderColor: 'var(--ag-border-default)'
                       }}
                     >
                       {zipJob.status}
@@ -1227,12 +1227,12 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                 </div>
 
                 {/* Filter Tabs */}
-                <div className="flex items-center gap-2 border-b pb-2" style={{ borderColor: 'var(--border-color)' }}>
+                <div className="flex items-center gap-2 border-b pb-2" style={{ borderColor: 'var(--ag-border-default)' }}>
                   <button
                     type="button"
                     onClick={() => setZipFilter('all')}
                     className={`px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                      zipFilter === 'all' ? 'bg-[var(--accent-light)] text-[var(--brand-accent)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                      zipFilter === 'all' ? 'bg-[var(--ag-bg-selection)] text-[var(--ag-text-link)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     All Entries ({zipJob.total_entries})
@@ -1241,7 +1241,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                     type="button"
                     onClick={() => setZipFilter('supported')}
                     className={`px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                      zipFilter === 'supported' ? 'bg-[var(--accent-light)] text-[var(--brand-accent)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                      zipFilter === 'supported' ? 'bg-[var(--ag-bg-selection)] text-[var(--ag-text-link)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     Supported ({zipJob.supported_entries})
@@ -1250,7 +1250,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                     type="button"
                     onClick={() => setZipFilter('unsupported')}
                     className={`px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                      zipFilter === 'unsupported' ? 'bg-[var(--accent-light)] text-[var(--brand-accent)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                      zipFilter === 'unsupported' ? 'bg-[var(--ag-bg-selection)] text-[var(--ag-text-link)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     Unsupported / Skipped ({zipJob.unsupported_entries})
@@ -1262,7 +1262,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                   className="border rounded-2xl divide-y max-h-64 overflow-y-auto"
                   style={{
                     backgroundColor: 'var(--bg-surface)',
-                    borderColor: 'var(--border-color)'
+                    borderColor: 'var(--ag-border-default)'
                   }}
                 >
                   {filteredZipEntries.length === 0 ? (
@@ -1296,10 +1296,10 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                               <span className="text-[11px] text-[var(--text-muted)]">
                                 {(entry.file_size / 1024).toFixed(1)} KB
                                 {entry.skip_reason && (
-                                  <span className="text-[var(--warning)] ml-2">• {entry.skip_reason}</span>
+                                  <span className="text-[var(--ag-status-warning-fg)] ml-2">• {entry.skip_reason}</span>
                                 )}
                                 {entry.error_message && (
-                                  <span className="text-[var(--error)] ml-2 font-semibold">• {entry.error_message}</span>
+                                  <span className="text-[var(--ag-status-error-fg)] ml-2 font-semibold">• {entry.error_message}</span>
                                 )}
                               </span>
                             </div>
@@ -1308,13 +1308,13 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                           {/* Status Badge */}
                           <div className="flex-shrink-0">
                             {entry.status === 'imported' && (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--success)]">
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--ag-status-success-fg)]">
                                 <CheckCircle2 className="w-3.5 h-3.5" />
                                 <span>Imported</span>
                               </span>
                             )}
                             {entry.status === 'failed' && (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--error)]">
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--ag-status-error-fg)]">
                                 <AlertCircle className="w-3.5 h-3.5" />
                                 <span>Failed</span>
                               </span>
@@ -1329,7 +1329,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                               <span className="text-[11px] text-[var(--text-muted)]">Cancelled</span>
                             )}
                             {entry.status === 'pending' && (
-                              <span className="text-[11px] text-[var(--brand-accent)] font-medium">Ready</span>
+                              <span className="text-[11px] text-[var(--ag-text-link)] font-medium">Ready</span>
                             )}
                           </div>
                         </div>
@@ -1350,8 +1350,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                       onChange={(e) => setCollectionId(e.target.value)}
                       className="w-full border rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none cursor-pointer disabled:opacity-50"
                       style={{
-                        backgroundColor: 'var(--input-bg)',
-                        borderColor: 'var(--input-border)',
+                        backgroundColor: 'var(--ag-bg-input)',
+                        borderColor: 'var(--ag-border-control)',
                         color: 'var(--text-primary)',
                       }}
                     >
@@ -1373,8 +1373,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                       onChange={(e) => setAuthorityLevel(Number(e.target.value))}
                       className="w-full border rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none cursor-pointer disabled:opacity-50"
                       style={{
-                        backgroundColor: 'var(--input-bg)',
-                        borderColor: 'var(--input-border)',
+                        backgroundColor: 'var(--ag-bg-input)',
+                        borderColor: 'var(--ag-border-control)',
                         color: 'var(--text-primary)',
                       }}
                     >
@@ -1392,13 +1392,13 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                   <div 
                     className="p-3.5 rounded-xl border text-xs flex items-center justify-between animate-in fade-in"
                     style={{
-                      backgroundColor: zipJob.failed_count === 0 ? 'var(--success-bg)' : 'var(--bg-surface-soft)',
-                      borderColor: zipJob.failed_count === 0 ? 'var(--success)' : 'var(--border-color)',
-                      color: zipJob.failed_count === 0 ? 'var(--success)' : 'var(--text-primary)',
+                      backgroundColor: zipJob.failed_count === 0 ? 'var(--ag-status-success-bg)' : 'var(--ag-bg-control-subtle)',
+                      borderColor: zipJob.failed_count === 0 ? 'var(--ag-status-success-fg)' : 'var(--ag-border-default)',
+                      color: zipJob.failed_count === 0 ? 'var(--ag-status-success-fg)' : 'var(--text-primary)',
                     }}
                   >
                     <div className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-[var(--success)]" />
+                      <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-[var(--ag-status-success-fg)]" />
                       <span>
                         Import finished: <strong>{zipJob.success_count}</strong> imported, <strong>{zipJob.failed_count}</strong> failed, <strong>{zipJob.skipped_count}</strong> skipped.
                       </span>
@@ -1408,9 +1408,9 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                       href={api.getZipImportSummaryCsvUrl(zipJob.id)}
                       download
                       className="flex items-center gap-1.5 px-3 py-1 rounded-lg border text-xs font-semibold transition hover:bg-[var(--bg-surface)] text-[var(--text-primary)] cursor-pointer"
-                      style={{ borderColor: 'var(--border-color)' }}
+                      style={{ borderColor: 'var(--ag-border-default)' }}
                     >
-                      <Download className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
+                      <Download className="w-3.5 h-3.5 text-[var(--ag-text-link)]" />
                       <span>Summary CSV</span>
                     </a>
                   </div>
@@ -1421,10 +1421,10 @@ export const UploadModal: React.FC<UploadModalProps> = ({
             {/* ZIP Actions Footer */}
             <div 
               className="pt-3 flex items-center justify-between border-t flex-shrink-0"
-              style={{ borderColor: 'var(--border-color)' }}
+              style={{ borderColor: 'var(--ag-border-default)' }}
             >
               <div className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5">
-                <Shield className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
+                <Shield className="w-3.5 h-3.5 text-[var(--ag-text-link)]" />
                 <span>Zip Slip Traversal & Bomb Protected</span>
               </div>
 
@@ -1435,8 +1435,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                   disabled={isZipImporting}
                   className="px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl border transition cursor-pointer disabled:opacity-50"
                   style={{
-                    backgroundColor: 'var(--bg-surface-soft)',
-                    borderColor: 'var(--border-color)',
+                    backgroundColor: 'var(--ag-bg-control-subtle)',
+                    borderColor: 'var(--ag-border-default)',
                     color: 'var(--text-secondary)',
                   }}
                 >
@@ -1450,8 +1450,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                     disabled={zipJob.supported_entries === 0 || isZipImporting}
                     className="flex items-center gap-2 px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer active:scale-95 disabled:opacity-50"
                     style={{
-                      backgroundColor: 'var(--brand-accent)',
-                      color: 'var(--cta-text)',
+                      backgroundColor: 'var(--ag-text-link)',
+                      color: 'var(--ag-text-on-cta)',
                     }}
                   >
                     {isZipImporting ? (
@@ -1472,7 +1472,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                   <button
                     type="button"
                     onClick={handleCancelZipImport}
-                    className="px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl border transition text-[var(--error)] border-[var(--error)] cursor-pointer"
+                    className="px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl border transition text-[var(--ag-status-error-fg)] border-[var(--ag-status-error-fg)] cursor-pointer"
                   >
                     Cancel Import
                   </button>
@@ -1487,9 +1487,9 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                         disabled={isZipImporting}
                         className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition cursor-pointer active:scale-95"
                         style={{
-                          backgroundColor: 'var(--warning-bg)',
-                          borderColor: 'var(--warning)',
-                          color: 'var(--warning)'
+                          backgroundColor: 'var(--ag-status-warning-bg)',
+                          borderColor: 'var(--ag-status-warning-fg)',
+                          color: 'var(--ag-status-warning-fg)'
                         }}
                       >
                         <RefreshCw className="w-3.5 h-3.5" />
@@ -1502,8 +1502,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                       onClick={onClose}
                       className="flex items-center gap-2 px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer active:scale-95"
                       style={{
-                        backgroundColor: 'var(--brand-accent)',
-                        color: 'var(--cta-text)',
+                        backgroundColor: 'var(--ag-text-link)',
+                        color: 'var(--ag-text-on-cta)',
                       }}
                     >
                       <span>Done</span>
@@ -1523,9 +1523,9 @@ export const UploadModal: React.FC<UploadModalProps> = ({
               <div 
                 className="p-3 rounded-xl border text-xs flex items-center gap-2 animate-in fade-in"
                 style={{
-                  backgroundColor: 'var(--error-bg)',
-                  borderColor: 'var(--border-color)',
-                  color: 'var(--error)',
+                  backgroundColor: 'var(--ag-status-error-bg)',
+                  borderColor: 'var(--ag-border-default)',
+                  color: 'var(--ag-status-error-fg)',
                 }}
               >
                 <AlertCircle className="w-4 h-4 flex-shrink-0" />
@@ -1537,13 +1537,13 @@ export const UploadModal: React.FC<UploadModalProps> = ({
               <div 
                 className="p-3.5 rounded-xl border text-xs flex items-center justify-between animate-in fade-in"
                 style={{
-                  backgroundColor: uploadSummary.failed === 0 && uploadSummary.dispatchFailed === 0 ? 'var(--accent-light)' : 'var(--bg-surface-soft)',
-                  borderColor: uploadSummary.dispatchFailed > 0 ? 'var(--warning)' : 'var(--border-color)',
+                  backgroundColor: uploadSummary.failed === 0 && uploadSummary.dispatchFailed === 0 ? 'var(--ag-bg-selection)' : 'var(--ag-bg-control-subtle)',
+                  borderColor: uploadSummary.dispatchFailed > 0 ? 'var(--ag-status-warning-fg)' : 'var(--ag-border-default)',
                   color: 'var(--text-primary)',
                 }}
               >
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-[var(--brand-accent)]" />
+                  <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-[var(--ag-text-link)]" />
                   <span>
                     {uploadSummary.accepted} document{uploadSummary.accepted === 1 ? '' : 's'} durably accepted for background processing.
                     {uploadSummary.failed > 0 && ` (${uploadSummary.failed} rejected)`}
@@ -1559,12 +1559,12 @@ export const UploadModal: React.FC<UploadModalProps> = ({
               <div
                 className="p-3 rounded-xl border text-xs space-y-1.5"
                 style={{
-                  backgroundColor: 'var(--bg-surface-soft)',
-                  borderColor: 'var(--border-color)',
+                  backgroundColor: 'var(--ag-bg-control-subtle)',
+                  borderColor: 'var(--ag-border-default)',
                 }}
               >
                 <div className="flex items-center justify-between font-mono text-[11px]">
-                  <span className="font-semibold text-[var(--brand-accent)]">Uploading bytes to server...</span>
+                  <span className="font-semibold text-[var(--ag-text-link)]">Uploading bytes to server...</span>
                   <span>
                     {(uploadProgress.loaded / (1024 * 1024)).toFixed(2)} / {(uploadProgress.total / (1024 * 1024)).toFixed(2)} MB ({uploadProgress.percent}%)
                   </span>
@@ -1574,7 +1574,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                     className="h-full transition-all duration-150"
                     style={{
                       width: `${uploadProgress.percent}%`,
-                      backgroundColor: 'var(--brand-accent)',
+                      backgroundColor: 'var(--ag-text-link)',
                     }}
                   />
                 </div>
@@ -1597,20 +1597,20 @@ export const UploadModal: React.FC<UploadModalProps> = ({
               onDrop={handleDrop}
               onClick={() => !isUploading && fileInputRef.current?.click()}
               className={`border-2 border-dashed rounded-2xl p-5 text-center cursor-pointer transition-all duration-200 ${
-                isUploading ? 'opacity-50 cursor-not-allowed' : 'hover:border-[var(--brand-accent)]'
+                isUploading ? 'opacity-50 cursor-not-allowed' : 'hover:border-[var(--ag-text-link)]'
               }`}
               style={{
-                backgroundColor: 'var(--bg-surface-soft)',
-                borderColor: 'var(--border-color)',
+                backgroundColor: 'var(--ag-bg-control-subtle)',
+                borderColor: 'var(--ag-border-default)',
               }}
             >
               <div className="flex flex-col items-center">
                 <div 
                   className="w-12 h-12 rounded-2xl flex items-center justify-center mb-2.5 border"
                   style={{
-                    backgroundColor: 'var(--accent-light)',
-                    borderColor: 'var(--border-color)',
-                    color: 'var(--brand-accent)',
+                    backgroundColor: 'var(--ag-bg-selection)',
+                    borderColor: 'var(--ag-border-default)',
+                    color: 'var(--ag-text-link)',
                   }}
                 >
                   <Upload className="w-6 h-6" />
@@ -1623,16 +1623,16 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                 </span>
 
                 {/* Supported format badges including ZIP, Slack, PPTX */}
-                <div className="flex flex-wrap items-center justify-center gap-1.5 mt-3 pt-3 border-t border-[var(--border-color)]/60 max-w-md">
+                <div className="flex flex-wrap items-center justify-center gap-1.5 mt-3 pt-3 border-t border-[var(--ag-border-default)]/60 max-w-md">
                   {['ZIP Archive', 'Slack Export', 'PPTX', 'PDF', 'DOCX', 'XLSX', 'CSV', 'PNG / JPG', 'HTML', 'Markdown', 'JSON'].map(fmt => (
                     <span 
                       key={fmt} 
                       className={`text-[10px] font-medium px-2 py-0.5 rounded-md border ${
-                        fmt === 'ZIP Archive' || fmt === 'Slack Export' ? 'border-[var(--brand-accent)]/40 text-[var(--brand-accent)] font-semibold' : ''
+                        fmt === 'ZIP Archive' || fmt === 'Slack Export' ? 'border-[var(--ag-text-link)]/40 text-[var(--ag-text-link)] font-semibold' : ''
                       }`}
                       style={{
                         backgroundColor: 'var(--bg-surface)',
-                        borderColor: fmt === 'ZIP Archive' ? undefined : 'var(--border-color)',
+                        borderColor: fmt === 'ZIP Archive' ? undefined : 'var(--ag-border-default)',
                         color: fmt === 'ZIP Archive' ? undefined : 'var(--text-secondary)'
                       }}
                     >
@@ -1652,7 +1652,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                     type="button"
                     onClick={handleClearAll}
                     disabled={isUploading}
-                    className="text-[11px] text-[var(--text-muted)] hover:text-[var(--error)] transition cursor-pointer"
+                    className="text-[11px] text-[var(--text-muted)] hover:text-[var(--ag-status-error-fg)] transition cursor-pointer"
                   >
                     Clear All
                   </button>
@@ -1662,7 +1662,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                   className="border rounded-2xl divide-y max-h-56 overflow-y-auto"
                   style={{
                     backgroundColor: 'var(--bg-surface)',
-                    borderColor: 'var(--border-color)',
+                    borderColor: 'var(--ag-border-default)',
                   }}
                 >
                   {fileList.map((item) => {
@@ -1681,7 +1681,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                               value={item.title}
                               disabled={isUploading || item.status === 'accepted'}
                               onChange={(e) => handleTitleChange(item.id, e.target.value)}
-                              className="font-medium text-xs w-full bg-transparent border-b border-transparent hover:border-[var(--border-color)] focus:border-[var(--brand-accent)] focus:outline-none transition py-0.5 text-[var(--text-primary)]"
+                              className="font-medium text-xs w-full bg-transparent border-b border-transparent hover:border-[var(--ag-border-default)] focus:border-[var(--ag-text-link)] focus:outline-none transition py-0.5 text-[var(--text-primary)]"
                               placeholder="Document title"
                             />
                             <div className="flex items-center gap-2 text-[10px] text-[var(--text-muted)] font-mono">
@@ -1698,25 +1698,25 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                         {/* Status / Remove Action */}
                         <div className="flex items-center gap-2 flex-shrink-0">
                           {item.status === 'accepted' && (
-                            <span className="text-[11px] text-[var(--brand-accent)] font-semibold flex items-center gap-1">
+                            <span className="text-[11px] text-[var(--ag-text-link)] font-semibold flex items-center gap-1">
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               <span>Accepted</span>
                             </span>
                           )}
                           {item.status === 'failed' && (
-                            <span className="text-[11px] text-[var(--error)] font-semibold flex items-center gap-1" title={item.error}>
+                            <span className="text-[11px] text-[var(--ag-status-error-fg)] font-semibold flex items-center gap-1" title={item.error}>
                               <AlertCircle className="w-3.5 h-3.5" />
                               <span>Failed</span>
                             </span>
                           )}
                           {item.status === 'uploading_bytes' && (
-                            <span className="text-[11px] text-[var(--brand-accent)] font-semibold">Uploading bytes...</span>
+                            <span className="text-[11px] text-[var(--ag-text-link)] font-semibold">Uploading bytes...</span>
                           )}
                           {item.status === 'pending' && !isUploading && (
                             <button
                               type="button"
                               onClick={() => handleRemoveFile(item.id)}
-                              className="p-1 rounded-lg hover:bg-[var(--bg-surface-soft)] text-[var(--text-muted)] hover:text-[var(--error)] transition cursor-pointer"
+                              className="p-1 rounded-lg hover:bg-[var(--ag-bg-control-subtle)] text-[var(--text-muted)] hover:text-[var(--ag-status-error-fg)] transition cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1751,8 +1751,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                   onChange={(e) => setCollectionId(e.target.value)}
                   className="w-full border rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none cursor-pointer disabled:opacity-50"
                   style={{
-                    backgroundColor: 'var(--input-bg)',
-                    borderColor: 'var(--input-border)',
+                    backgroundColor: 'var(--ag-bg-input)',
+                    borderColor: 'var(--ag-border-control)',
                     color: 'var(--text-primary)',
                   }}
                 >
@@ -1774,8 +1774,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                   onChange={(e) => setAuthorityLevel(Number(e.target.value))}
                   className="w-full border rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none cursor-pointer disabled:opacity-50"
                   style={{
-                    backgroundColor: 'var(--input-bg)',
-                    borderColor: 'var(--input-border)',
+                    backgroundColor: 'var(--ag-bg-input)',
+                    borderColor: 'var(--ag-border-control)',
                     color: 'var(--text-primary)',
                   }}
                 >
@@ -1801,8 +1801,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                 placeholder="e.g. Q3 Audited Financial Statements, HR Onboarding Guidelines..."
                 className="w-full border rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none disabled:opacity-50"
                 style={{
-                  backgroundColor: 'var(--input-bg)',
-                  borderColor: 'var(--input-border)',
+                  backgroundColor: 'var(--ag-bg-input)',
+                  borderColor: 'var(--ag-border-control)',
                   color: 'var(--text-primary)',
                 }}
               />
@@ -1811,10 +1811,10 @@ export const UploadModal: React.FC<UploadModalProps> = ({
             {/* Action Buttons */}
             <div 
               className="pt-3 flex items-center justify-between border-t flex-shrink-0"
-              style={{ borderColor: 'var(--border-color)' }}
+              style={{ borderColor: 'var(--ag-border-default)' }}
             >
               <div className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5">
-                <Shield className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
+                <Shield className="w-3.5 h-3.5 text-[var(--ag-text-link)]" />
                 <span>Grounded in Six-Stage Settlement Gate</span>
               </div>
 
@@ -1825,8 +1825,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                   disabled={isUploading}
                   className="px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl border transition cursor-pointer"
                   style={{
-                    backgroundColor: 'var(--bg-surface-soft)',
-                    borderColor: 'var(--border-color)',
+                    backgroundColor: 'var(--ag-bg-control-subtle)',
+                    borderColor: 'var(--ag-border-default)',
                     color: 'var(--text-secondary)',
                   }}
                 >
@@ -1839,8 +1839,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                     disabled={fileList.length === 0 || isUploading}
                     className="flex items-center gap-2 px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer active:scale-95 disabled:opacity-50"
                     style={{
-                      backgroundColor: 'var(--brand-accent)',
-                      color: 'var(--cta-text)',
+                      backgroundColor: 'var(--ag-text-link)',
+                      color: 'var(--ag-text-on-cta)',
                     }}
                   >
                     {isUploading ? (
@@ -1865,8 +1865,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                     onClick={onClose}
                     className="flex items-center gap-2 px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer active:scale-95"
                     style={{
-                      backgroundColor: 'var(--brand-accent)',
-                      color: 'var(--cta-text)',
+                      backgroundColor: 'var(--ag-text-link)',
+                      color: 'var(--ag-text-on-cta)',
                     }}
                   >
                     <span>Done</span>

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState, useEffect } from 'react';
 import { 
@@ -161,7 +161,7 @@ export const ReviewQueueView: React.FC<ReviewQueueViewProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-lg sm:text-xl font-extrabold flex items-center gap-2 text-[var(--text-primary)]">
-            <AlertTriangle className="w-5 h-5 text-[var(--warning)]" />
+            <AlertTriangle className="w-5 h-5 text-[var(--ag-status-warning-fg)]" />
             <span>{t('review.title')}</span>
           </h2>
           <p className="text-xs text-[var(--text-muted)] mt-1">
@@ -174,11 +174,11 @@ export const ReviewQueueView: React.FC<ReviewQueueViewProps> = ({
             className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer active:scale-95 shadow-sm"
             style={{
               backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-color)',
+              borderColor: 'var(--ag-border-default)',
               color: 'var(--text-primary)',
             }}
           >
-            <RotateCw className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
+            <RotateCw className="w-3.5 h-3.5 text-[var(--ag-text-link)]" />
             <span>{t('common.refresh')}</span>
           </button>
         </div>
@@ -188,9 +188,9 @@ export const ReviewQueueView: React.FC<ReviewQueueViewProps> = ({
         <div 
           className="p-3.5 rounded-xl border text-xs font-medium flex items-center justify-between"
           style={{
-            backgroundColor: 'var(--accent-light)',
-            borderColor: 'var(--border-color)',
-            color: 'var(--brand-accent)',
+            backgroundColor: 'var(--ag-bg-selection)',
+            borderColor: 'var(--ag-border-default)',
+            color: 'var(--ag-text-link)',
           }}
         >
           <span>{batchMessage}</span>
@@ -201,12 +201,12 @@ export const ReviewQueueView: React.FC<ReviewQueueViewProps> = ({
       )}
 
       {/* Tabs: Documents vs Conflicts */}
-      <div className="flex items-center gap-3 border-b pb-2" style={{ borderColor: 'var(--border-color)' }}>
+      <div className="flex items-center gap-3 border-b pb-2" style={{ borderColor: 'var(--ag-border-default)' }}>
         <button
           onClick={() => setActiveTab('documents')}
           className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
             activeTab === 'documents'
-              ? 'bg-[var(--brand-accent)] text-[var(--cta-text)]'
+              ? 'bg-[var(--ag-text-link)] text-[var(--ag-text-on-cta)]'
               : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
         >
@@ -217,7 +217,7 @@ export const ReviewQueueView: React.FC<ReviewQueueViewProps> = ({
           onClick={() => setActiveTab('conflicts')}
           className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
             activeTab === 'conflicts'
-              ? 'bg-[var(--brand-accent)] text-[var(--cta-text)]'
+              ? 'bg-[var(--ag-text-link)] text-[var(--ag-text-on-cta)]'
               : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
           }`}
         >
@@ -234,7 +234,7 @@ export const ReviewQueueView: React.FC<ReviewQueueViewProps> = ({
             className="flex items-center gap-2 font-semibold hover:text-[var(--text-primary)] cursor-pointer"
           >
             {selectedDocIds.size === documents.length ? (
-              <CheckSquare className="w-4 h-4 text-[var(--brand-accent)]" />
+              <CheckSquare className="w-4 h-4 text-[var(--ag-text-link)]" />
             ) : (
               <Square className="w-4 h-4" />
             )}
@@ -250,7 +250,7 @@ export const ReviewQueueView: React.FC<ReviewQueueViewProps> = ({
             className="flex items-center gap-2 font-semibold hover:text-[var(--text-primary)] cursor-pointer"
           >
             {selectedConflictIds.size === conflicts.length ? (
-              <CheckSquare className="w-4 h-4 text-[var(--brand-accent)]" />
+              <CheckSquare className="w-4 h-4 text-[var(--ag-text-link)]" />
             ) : (
               <Square className="w-4 h-4" />
             )}
@@ -267,10 +267,10 @@ export const ReviewQueueView: React.FC<ReviewQueueViewProps> = ({
               className="rounded-2xl p-12 text-center border shadow-sm"
               style={{
                 backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-color)',
+                borderColor: 'var(--ag-border-default)',
               }}
             >
-              <CheckCircle className="w-8 h-8 mx-auto mb-2 text-[var(--success)] opacity-80" />
+              <CheckCircle className="w-8 h-8 mx-auto mb-2 text-[var(--ag-status-success-fg)] opacity-80" />
               <h3 className="text-sm font-bold text-[var(--text-primary)]">{t('review.empty_title')}</h3>
               <p className="text-xs text-[var(--text-muted)] mt-1">{t('review.empty_desc')}</p>
             </div>
@@ -281,11 +281,11 @@ export const ReviewQueueView: React.FC<ReviewQueueViewProps> = ({
                 <div
                   key={doc.id}
                   className={`rounded-2xl p-5 border shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all ${
-                    isSelected ? 'ring-2 ring-[var(--brand-accent)]' : ''
+                    isSelected ? 'ring-2 ring-[var(--ag-text-link)]' : ''
                   }`}
                   style={{
                     backgroundColor: 'var(--bg-surface)',
-                    borderColor: 'var(--border-color)',
+                    borderColor: 'var(--ag-border-default)',
                   }}
                 >
                   <div className="flex items-start gap-3">
@@ -294,7 +294,7 @@ export const ReviewQueueView: React.FC<ReviewQueueViewProps> = ({
                       className="mt-2.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                     >
                       {isSelected ? (
-                        <CheckSquare className="w-4 h-4 text-[var(--brand-accent)]" />
+                        <CheckSquare className="w-4 h-4 text-[var(--ag-text-link)]" />
                       ) : (
                         <Square className="w-4 h-4" />
                       )}
@@ -302,9 +302,9 @@ export const ReviewQueueView: React.FC<ReviewQueueViewProps> = ({
                     <div 
                       className="w-10 h-10 rounded-xl border flex items-center justify-center flex-shrink-0 mt-0.5"
                       style={{
-                        backgroundColor: 'var(--warning-bg)',
-                        borderColor: 'var(--border-color)',
-                        color: 'var(--warning)',
+                        backgroundColor: 'var(--ag-status-warning-bg)',
+                        borderColor: 'var(--ag-border-default)',
+                        color: 'var(--ag-status-warning-fg)',
                       }}
                     >
                       <FileText className="w-5 h-5" />
@@ -316,15 +316,15 @@ export const ReviewQueueView: React.FC<ReviewQueueViewProps> = ({
                         <span>•</span>
                         <span>Pages: {doc.page_count}</span>
                         <span>•</span>
-                        <span className="font-mono font-bold text-[var(--warning)]">
+                        <span className="font-mono font-bold text-[var(--ag-status-warning-fg)]">
                           OCR Confidence: {(doc.ocr_confidence * 100).toFixed(1)}%
                         </span>
                       </div>
                       <div 
                         className="mt-2 text-xs px-3 py-1.5 rounded-xl border inline-block"
                         style={{
-                          backgroundColor: 'var(--bg-surface-soft)',
-                          borderColor: 'var(--border-color)',
+                          backgroundColor: 'var(--ag-bg-control-subtle)',
+                          borderColor: 'var(--ag-border-default)',
                           color: 'var(--text-secondary)',
                         }}
                       >
@@ -338,12 +338,12 @@ export const ReviewQueueView: React.FC<ReviewQueueViewProps> = ({
                       onClick={() => onInspectDocument(doc)}
                       className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer"
                       style={{
-                        backgroundColor: 'var(--bg-surface-soft)',
-                        borderColor: 'var(--border-color)',
+                        backgroundColor: 'var(--ag-bg-control-subtle)',
+                        borderColor: 'var(--ag-border-default)',
                         color: 'var(--text-primary)',
                       }}
                     >
-                      <Eye className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
+                      <Eye className="w-3.5 h-3.5 text-[var(--ag-text-link)]" />
                       <span>Inspect Scan</span>
                     </button>
                     <button
@@ -351,8 +351,8 @@ export const ReviewQueueView: React.FC<ReviewQueueViewProps> = ({
                       disabled={processingId === doc.id}
                       className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold shadow-sm transition cursor-pointer active:scale-95 disabled:opacity-50"
                       style={{
-                        backgroundColor: 'var(--brand-accent)',
-                        color: 'var(--cta-text)',
+                        backgroundColor: 'var(--ag-text-link)',
+                        color: 'var(--ag-text-on-cta)',
                       }}
                     >
                       <Check className="w-3.5 h-3.5" />
@@ -363,9 +363,9 @@ export const ReviewQueueView: React.FC<ReviewQueueViewProps> = ({
                       disabled={processingId === doc.id}
                       className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer active:scale-95 disabled:opacity-50"
                       style={{
-                        backgroundColor: 'var(--error-bg)',
-                        borderColor: 'var(--border-color)',
-                        color: 'var(--error)',
+                        backgroundColor: 'var(--ag-status-error-bg)',
+                        borderColor: 'var(--ag-border-default)',
+                        color: 'var(--ag-status-error-fg)',
                       }}
                     >
                       <X className="w-3.5 h-3.5" />
@@ -387,10 +387,10 @@ export const ReviewQueueView: React.FC<ReviewQueueViewProps> = ({
               className="rounded-2xl p-12 text-center border shadow-sm"
               style={{
                 backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-color)',
+                borderColor: 'var(--ag-border-default)',
               }}
             >
-              <CheckCircle className="w-8 h-8 mx-auto mb-2 text-[var(--success)] opacity-80" />
+              <CheckCircle className="w-8 h-8 mx-auto mb-2 text-[var(--ag-status-success-fg)] opacity-80" />
               <h3 className="text-sm font-bold text-[var(--text-primary)]">No Active Contradictions Found</h3>
               <p className="text-xs text-[var(--text-muted)] mt-1">All ingested rules adhere to the 7-rank Authority Ladder with zero unresolved ties.</p>
             </div>
@@ -405,11 +405,11 @@ export const ReviewQueueView: React.FC<ReviewQueueViewProps> = ({
                 <div
                   key={conflict.id}
                   className={`rounded-2xl p-5 border shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all ${
-                    isSelected ? 'ring-2 ring-[var(--brand-accent)]' : ''
+                    isSelected ? 'ring-2 ring-[var(--ag-text-link)]' : ''
                   }`}
                   style={{
                     backgroundColor: 'var(--bg-surface)',
-                    borderColor: 'var(--border-color)',
+                    borderColor: 'var(--ag-border-default)',
                   }}
                 >
                   <div className="flex items-start gap-3">
@@ -418,7 +418,7 @@ export const ReviewQueueView: React.FC<ReviewQueueViewProps> = ({
                       className="mt-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                     >
                       {isSelected ? (
-                        <CheckSquare className="w-4 h-4 text-[var(--brand-accent)]" />
+                        <CheckSquare className="w-4 h-4 text-[var(--ag-text-link)]" />
                       ) : (
                         <Square className="w-4 h-4" />
                       )}
@@ -426,9 +426,9 @@ export const ReviewQueueView: React.FC<ReviewQueueViewProps> = ({
                     <div 
                       className="w-10 h-10 rounded-xl border flex items-center justify-center flex-shrink-0 mt-0.5"
                       style={{
-                        backgroundColor: 'var(--error-bg)',
-                        borderColor: 'var(--border-color)',
-                        color: 'var(--error)',
+                        backgroundColor: 'var(--ag-status-error-bg)',
+                        borderColor: 'var(--ag-border-default)',
+                        color: 'var(--ag-status-error-fg)',
                       }}
                     >
                       <Scale className="w-5 h-5" />
@@ -452,11 +452,11 @@ export const ReviewQueueView: React.FC<ReviewQueueViewProps> = ({
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                        <div className="p-2.5 rounded-xl border bg-[var(--bg-surface-soft)]" style={{ borderColor: 'var(--border-color)' }}>
+                        <div className="p-2.5 rounded-xl border bg-[var(--ag-bg-control-subtle)]" style={{ borderColor: 'var(--ag-border-default)' }}>
                           <span className="font-bold text-[var(--text-primary)]">Claim A:</span>
                           <p className="text-[var(--text-secondary)] mt-0.5">{conflict.claim_a}</p>
                         </div>
-                        <div className="p-2.5 rounded-xl border bg-[var(--bg-surface-soft)]" style={{ borderColor: 'var(--border-color)' }}>
+                        <div className="p-2.5 rounded-xl border bg-[var(--ag-bg-control-subtle)]" style={{ borderColor: 'var(--ag-border-default)' }}>
                           <span className="font-bold text-[var(--text-primary)]">Claim B:</span>
                           <p className="text-[var(--text-secondary)] mt-0.5">{conflict.claim_b}</p>
                         </div>
@@ -480,8 +480,8 @@ export const ReviewQueueView: React.FC<ReviewQueueViewProps> = ({
                       }}
                       className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold shadow-sm transition cursor-pointer active:scale-95"
                       style={{
-                        backgroundColor: 'var(--brand-accent)',
-                        color: 'var(--cta-text)',
+                        backgroundColor: 'var(--ag-text-link)',
+                        color: 'var(--ag-text-on-cta)',
                       }}
                     >
                       <Check className="w-3.5 h-3.5" />
@@ -501,12 +501,12 @@ export const ReviewQueueView: React.FC<ReviewQueueViewProps> = ({
           className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-5 py-3 rounded-2xl shadow-xl border backdrop-blur-md transition-all animate-in fade-in slide-in-from-bottom-4"
           style={{
             backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--brand-accent)',
+            borderColor: 'var(--ag-text-link)',
             boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.2), 0 8px 10px -6px rgba(0, 0, 0, 0.2)'
           }}
         >
-          <div className="flex items-center gap-2 text-xs font-bold text-[var(--text-primary)] pr-2 border-r" style={{ borderColor: 'var(--border-color)' }}>
-            <Layers className="w-4 h-4 text-[var(--brand-accent)]" />
+          <div className="flex items-center gap-2 text-xs font-bold text-[var(--text-primary)] pr-2 border-r" style={{ borderColor: 'var(--ag-border-default)' }}>
+            <Layers className="w-4 h-4 text-[var(--ag-text-link)]" />
             <span>{totalSelected} selected</span>
           </div>
 
@@ -517,8 +517,8 @@ export const ReviewQueueView: React.FC<ReviewQueueViewProps> = ({
                 disabled={isBatchProcessing}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition active:scale-95 disabled:opacity-50 cursor-pointer"
                 style={{
-                  backgroundColor: 'var(--brand-accent)',
-                  color: 'var(--cta-text)',
+                  backgroundColor: 'var(--ag-text-link)',
+                  color: 'var(--ag-text-on-cta)',
                 }}
               >
                 <Check className="w-3.5 h-3.5" />
@@ -529,9 +529,9 @@ export const ReviewQueueView: React.FC<ReviewQueueViewProps> = ({
                 disabled={isBatchProcessing}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition active:scale-95 disabled:opacity-50 cursor-pointer"
                 style={{
-                  backgroundColor: 'var(--error-bg)',
-                  borderColor: 'var(--border-color)',
-                  color: 'var(--error)',
+                  backgroundColor: 'var(--ag-status-error-bg)',
+                  borderColor: 'var(--ag-border-default)',
+                  color: 'var(--ag-status-error-fg)',
                 }}
               >
                 <X className="w-3.5 h-3.5" />
@@ -546,8 +546,8 @@ export const ReviewQueueView: React.FC<ReviewQueueViewProps> = ({
               disabled={isBatchProcessing}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition active:scale-95 disabled:opacity-50 cursor-pointer"
               style={{
-                backgroundColor: 'var(--brand-accent)',
-                color: 'var(--cta-text)',
+                backgroundColor: 'var(--ag-text-link)',
+                color: 'var(--ag-text-on-cta)',
               }}
             >
               <Scale className="w-3.5 h-3.5" />

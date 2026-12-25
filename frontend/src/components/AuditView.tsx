@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { AuditEvent, api, ZkAttestationEnvelope, ZkVerifyResponse } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import { verdictPillClass } from '@/components/TraceSteps';
 
 interface AuditViewProps {
   events: AuditEvent[];
@@ -81,7 +82,7 @@ export const AuditView: React.FC<AuditViewProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-lg sm:text-xl font-extrabold flex items-center gap-2 text-[var(--text-primary)]">
-            <ShieldCheck className="w-5 h-5 text-[var(--brand-accent)]" />
+            <ShieldCheck className="w-5 h-5 text-[var(--ag-text-link)]" />
             <span>{t('audit.title')}</span>
           </h2>
           <p className="text-xs text-[var(--text-muted)] mt-1">
@@ -91,11 +92,11 @@ export const AuditView: React.FC<AuditViewProps> = ({
         <div className="flex items-center gap-2.5">
           <button
             onClick={() => setShowVerifyModal(true)}
-            className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer active:scale-95 shadow-sm hover:bg-[var(--accent-light)]"
+            className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer active:scale-95 shadow-sm hover:bg-[var(--ag-bg-selection)]"
             style={{
               backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-color)',
-              color: 'var(--brand-accent)',
+              borderColor: 'var(--ag-border-default)',
+              color: 'var(--ag-text-link)',
             }}
           >
             <Key className="w-3.5 h-3.5" />
@@ -106,11 +107,11 @@ export const AuditView: React.FC<AuditViewProps> = ({
             className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer active:scale-95 shadow-sm"
             style={{
               backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-color)',
+              borderColor: 'var(--ag-border-default)',
               color: 'var(--text-primary)',
             }}
           >
-            <RotateCw className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
+            <RotateCw className="w-3.5 h-3.5 text-[var(--ag-text-link)]" />
             <span>{t('common.refresh')}</span>
           </button>
         </div>
@@ -120,7 +121,7 @@ export const AuditView: React.FC<AuditViewProps> = ({
         className="rounded-2xl border overflow-hidden shadow-sm"
         style={{
           backgroundColor: 'var(--bg-surface)',
-          borderColor: 'var(--border-color)',
+          borderColor: 'var(--ag-border-default)',
         }}
       >
         <div className="overflow-x-auto">
@@ -128,8 +129,8 @@ export const AuditView: React.FC<AuditViewProps> = ({
             <thead 
               className="text-xs font-bold uppercase tracking-wider border-b"
               style={{
-                backgroundColor: 'var(--table-header-bg)',
-                borderColor: 'var(--border-color)',
+                backgroundColor: 'var(--ag-bg-control-subtle)',
+                borderColor: 'var(--ag-border-default)',
                 color: 'var(--text-muted)',
               }}
             >
@@ -141,7 +142,7 @@ export const AuditView: React.FC<AuditViewProps> = ({
                 <th className="px-5 py-3.5">{t('audit.details')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y font-mono text-xs" style={{ borderColor: 'var(--border-color)' }}>
+            <tbody className="divide-y font-mono text-xs" style={{ borderColor: 'var(--ag-border-default)' }}>
               {events.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-6 py-12 text-center text-sm font-sans text-[var(--text-muted)]">
@@ -153,23 +154,29 @@ export const AuditView: React.FC<AuditViewProps> = ({
                   <tr 
                     key={ev.id} 
                     className="transition-colors duration-150"
-                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--table-row-hover)')}
+                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--ag-bg-control-subtle)')}
                     onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
                   >
                     <td className="px-5 py-3.5 text-[var(--text-muted)] whitespace-nowrap">
                       {new Date(ev.created_at).toLocaleString()}
                     </td>
                     <td className="px-4 py-3.5">
-                      <span 
-                        className="px-2 py-0.5 rounded font-bold text-[11px] border"
-                        style={{
-                          backgroundColor: 'var(--accent-light)',
-                          borderColor: 'var(--border-color)',
-                          color: 'var(--brand-accent)',
-                        }}
-                      >
-                        {ev.event_type}
-                      </span>
+                      {(() => {
+                        const verdictMatch = ev.event_type?.startsWith('rag.query.')
+                          ? ev.event_type.replace('rag.query.', '')
+                          : (ev.details as Record<string, unknown> | undefined)?.verdict as string | undefined;
+                        return (
+                          <span
+                            className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold ${
+                              verdictMatch
+                                ? verdictPillClass(verdictMatch)
+                                : 'border-[var(--ag-border-default)] bg-[var(--ag-bg-selection)] text-[var(--ag-text-link)]'
+                            }`}
+                          >
+                            {ev.event_type}
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td className="px-4 py-3.5 text-[var(--text-primary)] font-sans font-medium">
                       {ev.username || 'System'}
@@ -177,8 +184,10 @@ export const AuditView: React.FC<AuditViewProps> = ({
                     <td className="px-4 py-3.5 text-[var(--text-muted)]">
                       {ev.target_type} ({ev.target_id.substring(0, 8)}...)
                     </td>
-                    <td className="px-5 py-3.5 text-[var(--text-secondary)] truncate max-w-xs font-mono">
-                      {JSON.stringify(ev.details)}
+                    <td className="px-5 py-3.5 max-w-xs">
+                      <code className="block truncate rounded bg-[var(--ag-bg-code)] px-2 py-0.5 font-mono text-[10.5px] text-[var(--ag-text-code)]">
+                        {JSON.stringify(ev.details)}
+                      </code>
                     </td>
                   </tr>
                 ))
@@ -195,26 +204,26 @@ export const AuditView: React.FC<AuditViewProps> = ({
             className="w-full max-w-2xl rounded-2xl border shadow-2xl p-6 relative max-h-[90vh] overflow-y-auto space-y-5"
             style={{
               backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-color)',
+              borderColor: 'var(--ag-border-default)',
               color: 'var(--text-primary)'
             }}
           >
             <button 
               onClick={handleCloseModal}
-              className="absolute top-4 right-4 p-1.5 rounded-lg border hover:bg-[var(--accent-light)] transition"
-              style={{ borderColor: 'var(--border-color)' }}
+              className="absolute top-4 right-4 p-1.5 rounded-lg border hover:bg-[var(--ag-bg-selection)] transition"
+              style={{ borderColor: 'var(--ag-border-default)' }}
             >
               <X className="w-4 h-4 text-[var(--text-muted)]" />
             </button>
 
             <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-[var(--accent-light)] text-[var(--brand-accent)]">
+              <div className="p-2.5 rounded-xl bg-[var(--ag-bg-selection)] text-[var(--ag-text-link)]">
                 <Key className="w-5 h-5" />
               </div>
               <div>
                 <h3 className="text-base font-extrabold flex items-center gap-2">
                   <span>Verify External Zero-Knowledge Proof</span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border bg-[var(--accent-light)] text-[var(--brand-accent)] border-[var(--border-color)]">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border bg-[var(--ag-bg-selection)] text-[var(--ag-text-link)] border-[var(--ag-border-default)]">
                     Audit Verification
                   </span>
                 </h3>
@@ -247,7 +256,7 @@ export const AuditView: React.FC<AuditViewProps> = ({
                     };
                     setProofJsonInput(JSON.stringify(sample, null, 2));
                   }}
-                  className="text-[11px] text-[var(--brand-accent)] hover:underline"
+                  className="text-[11px] text-[var(--ag-text-link)] hover:underline"
                 >
                   Load Sample
                 </button>
@@ -257,8 +266,8 @@ export const AuditView: React.FC<AuditViewProps> = ({
                 onChange={(e) => setProofJsonInput(e.target.value)}
                 placeholder='Paste {"proof_system": "...", "workspace_state_root": "...", "public_inputs": {...}, "proof_b64": "..."}'
                 rows={7}
-                className="w-full text-xs font-mono p-3 rounded-xl border bg-[var(--bg-main)] text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-accent)]"
-                style={{ borderColor: 'var(--border-color)' }}
+                className="w-full text-xs font-mono p-3 rounded-xl border bg-[var(--bg-main)] text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--ag-text-link)]"
+                style={{ borderColor: 'var(--ag-border-default)' }}
               />
             </div>
 
@@ -293,12 +302,12 @@ export const AuditView: React.FC<AuditViewProps> = ({
                       </p>
                     </div>
                   </div>
-                  <span className="text-[11px] font-mono px-2 py-0.5 rounded border bg-[var(--bg-surface)]" style={{ borderColor: 'var(--border-color)' }}>
+                  <span className="text-[11px] font-mono px-2 py-0.5 rounded border bg-[var(--bg-surface)]" style={{ borderColor: 'var(--ag-border-default)' }}>
                     {verifyResult.proof_system}
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-mono pt-2 border-t" style={{ borderColor: 'var(--border-color)' }}>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-mono pt-2 border-t" style={{ borderColor: 'var(--ag-border-default)' }}>
                   <div>
                     <span className="text-[var(--text-muted)] block">Workspace State Root:</span>
                     <span className="truncate block font-semibold text-[var(--text-primary)]" title={verifyResult.workspace_state_root}>
@@ -325,14 +334,14 @@ export const AuditView: React.FC<AuditViewProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 pt-2 text-[11px] text-[var(--text-muted)] border-t" style={{ borderColor: 'var(--border-color)' }}>
+                <div className="flex items-center gap-2 pt-2 text-[11px] text-[var(--text-muted)] border-t" style={{ borderColor: 'var(--ag-border-default)' }}>
                   <Lock className="w-3.5 h-3.5 text-green-500" />
                   <span>Zero-Leakage Guarantee: Confirmed. No confidential policy statements or raw text disclosed in proof payload.</span>
                 </div>
               </div>
             )}
 
-            <div className="flex items-center justify-between pt-3 border-t" style={{ borderColor: 'var(--border-color)' }}>
+            <div className="flex items-center justify-between pt-3 border-t" style={{ borderColor: 'var(--ag-border-default)' }}>
               <button
                 type="button"
                 onClick={() => {
@@ -348,8 +357,8 @@ export const AuditView: React.FC<AuditViewProps> = ({
                 <button
                   type="button"
                   onClick={handleCloseModal}
-                  className="px-3.5 py-1.5 rounded-lg border text-xs font-semibold hover:bg-[var(--accent-light)] transition cursor-pointer"
-                  style={{ borderColor: 'var(--border-color)' }}
+                  className="px-3.5 py-1.5 rounded-lg border text-xs font-semibold hover:bg-[var(--ag-bg-selection)] transition cursor-pointer"
+                  style={{ borderColor: 'var(--ag-border-default)' }}
                 >
                   Close
                 </button>
@@ -357,7 +366,7 @@ export const AuditView: React.FC<AuditViewProps> = ({
                   type="button"
                   disabled={isVerifying || !proofJsonInput.trim()}
                   onClick={handleVerify}
-                  className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold bg-[var(--brand-accent)] text-white hover:opacity-90 disabled:opacity-50 transition cursor-pointer"
+                  className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold bg-[var(--ag-text-link)] text-white hover:opacity-90 disabled:opacity-50 transition cursor-pointer"
                 >
                   {isVerifying ? (
                     <RotateCw className="w-3.5 h-3.5 animate-spin" />

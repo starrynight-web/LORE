@@ -27,6 +27,7 @@ import {
   SourceDocument,
 } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import { validateCanonicalEnvelope } from '@/lib/contract';
 import { ConversationHistoryPanel } from './chat/ConversationHistoryPanel';
 import { GovernedMessageCard } from './chat/GovernedMessageCard';
 import { SourcesPanel } from './chat/SourcesPanel';
@@ -187,6 +188,8 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [attachedFile, setAttachedFile] = useState<File | null>(null);
+  const [deepContext, setDeepContext] = useState(false);
+  const [showTelemetry, setShowTelemetry] = useState(false);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -428,6 +431,8 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
           fileToUpload || undefined
         );
 
+        validateCanonicalEnvelope(res as unknown as Record<string, unknown>);
+
         if (res.conversation_id) {
           setActiveConversationId(res.conversation_id);
           // Fetch full conversation with persisted turns
@@ -473,11 +478,11 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
 
   const renderComposer = () => (
     <div
-      className="rounded-2xl border transition-colors focus-within:border-[var(--brand-accent)]"
+      className="rounded-xl border transition-colors focus-within:border-[var(--ag-border-focus)]"
       style={{
         backgroundColor: 'var(--ag-bg-surface)',
         borderColor: 'var(--ag-border-default)',
-        boxShadow: '0 1px 2px rgba(0,0,0,0.04), 0 4px 16px rgba(0,0,0,0.04)',
+        boxShadow: 'var(--lore-card-shadow)',
       }}
     >
       <input
@@ -499,7 +504,7 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
             className="inline-flex max-w-full items-center gap-2 rounded-lg border py-1.5 pl-2.5 pr-1 text-[12px]"
             style={{ backgroundColor: 'var(--ag-bg-control-subtle)', borderColor: 'var(--ag-border-default)' }}
           >
-            <Paperclip className="h-3.5 w-3.5 shrink-0 text-[var(--brand-accent)]" />
+            <Paperclip className="h-3.5 w-3.5 shrink-0 text-[var(--ag-text-link)]" />
             <span className="truncate font-medium text-[var(--ag-text-primary)]">{attachedFile.name}</span>
             <span className="shrink-0 text-[var(--ag-text-muted)]">{(attachedFile.size / 1024).toFixed(1)} KB · reviewed ephemerally</span>
             <button
@@ -573,7 +578,37 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
           </select>
         </label>
 
-        <span className="ml-auto hidden text-[11px] text-[var(--ag-text-muted)] md:inline">
+        {/* Solo segmented budget toggle (800 / 2400) */}
+        <div
+          className="hidden h-8 shrink-0 items-center rounded-lg border border-[var(--ag-border-control)] bg-[var(--ag-bg-control-subtle)] p-0.5 text-[11px] sm:inline-flex"
+          role="group"
+          aria-label="Context token budget"
+        >
+          <button
+            type="button"
+            onClick={() => setDeepContext(false)}
+            className={`h-full rounded-md px-2 font-mono font-medium transition-colors ${
+              !deepContext
+                ? 'bg-[var(--ag-bg-segmented-active)] text-[var(--ag-text-primary)] shadow-xs'
+                : 'text-[var(--ag-text-muted)] hover:text-[var(--ag-text-primary)]'
+            }`}
+          >
+            800t
+          </button>
+          <button
+            type="button"
+            onClick={() => setDeepContext(true)}
+            className={`h-full rounded-md px-2 font-mono font-medium transition-colors ${
+              deepContext
+                ? 'bg-[var(--ag-bg-segmented-active)] text-[var(--ag-text-primary)] shadow-xs'
+                : 'text-[var(--ag-text-muted)] hover:text-[var(--ag-text-primary)]'
+            }`}
+          >
+            2400t
+          </button>
+        </div>
+
+        <span className="ml-auto hidden text-[11px] text-[var(--ag-text-muted)] lg:inline">
           Enter to send · Shift+Enter for new line
         </span>
 
@@ -604,7 +639,7 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
         onClick={() => setIsExportMenuOpen(!isExportMenuOpen)}
         disabled={isExporting}
         aria-expanded={isExportMenuOpen}
-        className="ag-control-btn inline-flex h-8 items-center gap-1.5 px-2.5 text-[12px] font-medium text-[var(--ag-text-primary)]"
+        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--ag-border-control)] bg-[var(--ag-bg-surface)] px-2.5 text-[12px] font-medium text-[var(--ag-text-primary)] transition-colors hover:bg-[var(--ag-bg-control)]"
         title="Export conversation audit (questions, answers, layers, sources, latency)"
       >
         <Download className="h-3.5 w-3.5" />
@@ -673,10 +708,10 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
             setQuery(sq);
             handleExecute(sq);
           }}
-          className="group flex cursor-pointer items-start gap-2.5 rounded-xl border px-3.5 py-3 text-left text-[13px] leading-snug text-[var(--ag-text-secondary)] transition-colors hover:border-[var(--brand-accent)] hover:text-[var(--ag-text-primary)]"
+          className="group flex cursor-pointer items-start gap-2.5 rounded-xl border px-3.5 py-3 text-left text-[13px] leading-snug text-[var(--ag-text-secondary)] shadow-[var(--lore-card-shadow)] transition-colors hover:border-[var(--ag-border-selection)] hover:text-[var(--ag-text-primary)]"
           style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
         >
-          <Search className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--ag-text-muted)] group-hover:text-[var(--brand-accent)]" />
+          <Search className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--ag-text-muted)] group-hover:text-[var(--ag-text-link)]" />
           <span>{sq}</span>
         </button>
       ))}
@@ -685,8 +720,8 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
 
   const errorBanner = error && (
     <div
-      className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-[12px]"
-      style={{ backgroundColor: 'var(--error-bg)', color: 'var(--error)' }}
+      className="flex items-center justify-between gap-3 rounded-lg border border-[var(--ag-status-error-fg)]/25 px-3 py-2 text-[12px]"
+      style={{ backgroundColor: 'var(--ag-status-error-bg)', color: 'var(--ag-status-error-fg)' }}
       role="alert"
     >
       <span>{error}</span>
@@ -716,6 +751,15 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
                 {reviewCount} in review
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setShowTelemetry((v) => !v)}
+              aria-expanded={showTelemetry}
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--ag-border-control)] bg-[var(--ag-bg-surface)] px-2.5 font-mono text-[11px] font-medium text-[var(--ag-text-secondary)] transition-colors hover:bg-[var(--ag-bg-control)] hover:text-[var(--ag-text-primary)]"
+            >
+              <FileCode className="h-3.5 w-3.5" />
+              Telemetry
+            </button>
             {hasMessages && exportMenu}
             {(hasMessages || isLoading) && (
               <button
@@ -724,7 +768,7 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
                   setSourcesView(null);
                   handleNewConversation();
                 }}
-                className="ag-control-btn inline-flex h-8 cursor-pointer items-center gap-1.5 px-2.5 text-[12px] font-medium text-[var(--ag-text-primary)]"
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--ag-border-control)] bg-[var(--ag-bg-surface)] px-2.5 text-[12px] font-medium text-[var(--ag-text-primary)] transition-colors hover:bg-[var(--ag-bg-control)]"
               >
                 <Plus className="h-3.5 w-3.5" />
                 New
@@ -733,10 +777,39 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
           </div>
         </div>
 
+        {/* Dark code-style telemetry drawer */}
+        {showTelemetry && (
+          <div className="mx-auto mt-2 w-full max-w-[760px] shrink-0 overflow-hidden rounded-xl border border-[var(--ag-border-default)] bg-[var(--ag-bg-code)]">
+            <div className="flex items-center justify-between border-b border-[var(--ag-border-subtle)] px-3 py-1.5 text-[11px] text-[var(--ag-text-muted)]">
+              <span className="font-mono font-medium">pipeline.telemetry</span>
+              <span className="font-mono text-[10px]">
+                budget: {deepContext ? '2400t' : '800t'} · model: {activeModel} · {hasGroqKey ? 'groq-live' : 'deterministic'}
+              </span>
+            </div>
+            <pre className="max-h-40 overflow-auto p-3 font-mono text-[11px] leading-relaxed text-[var(--ag-text-code)] lore-scroll">
+              {JSON.stringify(
+                {
+                  workspace_id: workspaceId,
+                  scope: selectedDocId,
+                  context_budget_tokens: deepContext ? 2400 : 800,
+                  messages_count: activeConversation?.messages.length ?? 0,
+                  review_queue_count: reviewCount,
+                  recent_audit_events: auditSnapshot.slice(0, 3).map((e) => ({
+                    event_type: e.event_type,
+                    target_type: e.target_type,
+                  })),
+                },
+                null,
+                2
+              )}
+            </pre>
+          </div>
+        )}
+
         {exportNotification && (
           <div
-            className="mx-auto mt-2 flex w-full max-w-[760px] shrink-0 items-center justify-between gap-2 rounded-lg px-3 py-2 text-[12px] font-medium"
-            style={{ backgroundColor: 'var(--success-bg)', color: 'var(--success)' }}
+            className="mx-auto mt-2 flex w-full max-w-[760px] shrink-0 items-center justify-between gap-2 rounded-lg border border-[var(--ag-status-success-fg)]/25 px-3 py-2 text-[12px] font-medium"
+            style={{ backgroundColor: 'var(--ag-status-success-bg)', color: 'var(--ag-status-success-fg)' }}
             role="status"
           >
             <span className="flex items-center gap-2">
@@ -791,7 +864,7 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
                     <div className="flex items-center gap-2.5">
                       <span
                         className="h-4 w-4 shrink-0 animate-spin rounded-full border-2"
-                        style={{ borderColor: 'var(--brand-accent)', borderTopColor: 'transparent' }}
+                        style={{ borderColor: 'var(--ag-chart-1)', borderTopColor: 'transparent' }}
                       />
                       <span className="text-[13px] font-medium text-[var(--ag-text-primary)]">
                         Running 9-layer fail-closed governance pipeline…
@@ -812,16 +885,16 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
                             key={stage}
                             className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] transition-colors"
                             style={{
-                              borderColor: active ? 'var(--brand-accent)' : 'var(--ag-border-default)',
+                              borderColor: active ? 'var(--ag-border-selection)' : 'var(--ag-border-default)',
                               backgroundColor: done
-                                ? 'var(--success-bg)'
+                                ? 'var(--ag-status-success-bg)'
                                 : active
-                                  ? 'var(--accent-light)'
+                                  ? 'var(--ag-bg-selection)'
                                   : 'var(--ag-bg-control-subtle)',
                               color: done
-                                ? 'var(--success)'
+                                ? 'var(--ag-status-success-fg)'
                                 : active
-                                  ? 'var(--brand-accent)'
+                                  ? 'var(--ag-text-link)'
                                   : 'var(--ag-text-muted)',
                             }}
                           >

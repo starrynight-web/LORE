@@ -209,7 +209,7 @@ export const ConversationHistoryPanel: React.FC<ConversationHistoryPanelProps> =
                       <button
                         type="button"
                         onClick={(e) => handleDelete(conv.id, e)}
-                        className="grid h-6 w-6 place-items-center rounded text-[var(--ag-text-muted)] hover:text-[var(--error)]"
+                        className="grid h-6 w-6 place-items-center rounded text-[var(--ag-text-muted)] hover:text-[var(--ag-status-error-fg)]"
                         aria-label="Delete"
                         title="Delete"
                       >
@@ -220,8 +220,12 @@ export const ConversationHistoryPanel: React.FC<ConversationHistoryPanelProps> =
 
                   {isConfirming && (
                     <div
-                      className="mx-1 my-1 flex items-center justify-between gap-2 rounded-md px-2 py-1 text-[11px]"
-                      style={{ backgroundColor: 'var(--error-bg)', color: 'var(--error)' }}
+                      className="mx-1 my-1 flex items-center justify-between gap-2 rounded-md border px-2 py-1 text-[11px]"
+                      style={{
+                        backgroundColor: 'var(--ag-status-error-bg)',
+                        borderColor: 'color-mix(in srgb, var(--ag-status-error-fg) 25%, transparent)',
+                        color: 'var(--ag-status-error-fg)',
+                      }}
                     >
                       <span className="flex items-center gap-1 font-medium">
                         <AlertCircle className="h-3 w-3" />
@@ -233,7 +237,7 @@ export const ConversationHistoryPanel: React.FC<ConversationHistoryPanelProps> =
                           onClick={(e) => handleDelete(conv.id, e)}
                           disabled={isDeleting}
                           className="rounded px-1.5 py-0.5 font-medium text-white"
-                          style={{ backgroundColor: 'var(--error)' }}
+                          style={{ backgroundColor: 'var(--ag-status-error-fg)' }}
                         >
                           Delete
                         </button>

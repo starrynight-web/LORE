@@ -9,6 +9,7 @@ import {
   type DemoJob,
   type EnterpriseDemoState,
 } from "@/lib/demo/store"
+import { runEnterpriseContext } from "@/lib/demo/playground-engine"
 
 function wait(ms: number) {
   return new Promise<void>((resolve) => {
@@ -751,6 +752,43 @@ export async function demoEnterpriseRequest<T>(endpoint: string, options: Reques
   if (path.includes("/ingestion/jobs") && method === "GET") {
     const wsId = url.searchParams.get("workspace_id") || url.searchParams.get("workspace")
     return state.jobs.filter((j) => !wsId || !j.workspace || j.workspace === wsId) as T
+  }
+
+  // Canonical Playground Governed Query (lore.result/2 + 19-step trace)
+  if (path.includes("/retrieval/governed-query") && method === "POST") {
+    await wait(350)
+    const query = String(payload.query || "Summarize workspace policy.")
+    const wsId = String(payload.workspace || "ws-gov")
+    const asOf = payload.as_of ? String(payload.as_of) : payload.asOf ? String(payload.asOf) : null
+    const deepContext = Boolean(payload.deep_context ?? payload.deepContext)
+    const role = (payload.role as "admin" | "reviewer" | "viewer") || "admin"
+
+    const result = runEnterpriseContext(state, {
+      query,
+      workspace: wsId,
+      asOf,
+      deepContext,
+      role,
+    })
+
+    updateEnterpriseDemo((draft) => {
+      draft.auditEvents.unshift({
+        id: `aud_rag_${Date.now().toString(36)}`,
+        username: DEMO_USER.username,
+        event_type: `rag.query.${result.envelope.state}`,
+        target_type: "playground",
+        target_id: result.envelope.decision_id,
+        details: {
+          trace_id: result.envelope.trace_id,
+          verdict: result.envelope.state,
+          directive: result.envelope.directive,
+          query: query.slice(0, 80),
+        },
+        created_at: new Date().toISOString(),
+      })
+    })
+
+    return result.envelope as unknown as T
   }
 
   // Conversations & Governed RAG

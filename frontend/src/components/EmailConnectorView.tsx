@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState, useEffect } from 'react';
 import { 
@@ -170,9 +170,9 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
             <span 
               className="px-2 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wider"
               style={{
-                backgroundColor: 'var(--accent-light)',
-                borderColor: 'var(--border-color)',
-                color: 'var(--brand-accent)'
+                backgroundColor: 'var(--ag-bg-selection)',
+                borderColor: 'var(--ag-border-default)',
+                color: 'var(--ag-text-link)'
               }}
             >
               OAuth 2.0 Read-Only
@@ -188,10 +188,10 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
             type="button"
             onClick={loadConnections}
             disabled={isLoading}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer hover:border-[var(--brand-accent)] active:scale-95 disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer hover:border-[var(--ag-text-link)] active:scale-95 disabled:opacity-50"
             style={{
-              backgroundColor: 'var(--bg-surface-soft)',
-              borderColor: 'var(--border-color)',
+              backgroundColor: 'var(--ag-bg-control-subtle)',
+              borderColor: 'var(--ag-border-default)',
               color: 'var(--text-primary)'
             }}
           >
@@ -204,8 +204,8 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
             onClick={() => setIsConnectModalOpen(true)}
             className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer active:scale-95"
             style={{
-              backgroundColor: 'var(--brand-accent)',
-              color: 'var(--cta-text)'
+              backgroundColor: 'var(--ag-text-link)',
+              color: 'var(--ag-text-on-cta)'
             }}
           >
             <Plus className="w-4 h-4" />
@@ -219,9 +219,9 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
         <div 
           className="p-3.5 rounded-2xl border text-xs flex items-center justify-between gap-3 animate-in fade-in"
           style={{
-            backgroundColor: 'var(--error-bg)',
-            borderColor: 'var(--border-color)',
-            color: 'var(--error)'
+            backgroundColor: 'var(--ag-status-error-bg)',
+            borderColor: 'var(--ag-border-default)',
+            color: 'var(--ag-status-error-fg)'
           }}
         >
           <div className="flex items-center gap-2">
@@ -242,9 +242,9 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
         <div 
           className="p-3.5 rounded-2xl border text-xs flex items-center justify-between gap-3 animate-in fade-in"
           style={{
-            backgroundColor: 'var(--success-bg)',
-            borderColor: 'var(--success)',
-            color: 'var(--success)'
+            backgroundColor: 'var(--ag-status-success-bg)',
+            borderColor: 'var(--ag-status-success-fg)',
+            color: 'var(--ag-status-success-fg)'
           }}
         >
           <div className="flex items-center gap-2">
@@ -265,11 +265,11 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
       <div 
         className="p-4 rounded-2xl border flex items-start gap-3 text-xs"
         style={{
-          backgroundColor: 'var(--bg-surface-soft)',
-          borderColor: 'var(--border-color)',
+          backgroundColor: 'var(--ag-bg-control-subtle)',
+          borderColor: 'var(--ag-border-default)',
         }}
       >
-        <ShieldCheck className="w-5 h-5 text-[var(--brand-accent)] flex-shrink-0 mt-0.5" />
+        <ShieldCheck className="w-5 h-5 text-[var(--ag-text-link)] flex-shrink-0 mt-0.5" />
         <div className="space-y-1">
           <span className="font-bold text-[var(--text-primary)] block">
             Mailbox Privacy & Settlement Gate Isolation
@@ -282,24 +282,24 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
 
       {/* Connection List */}
       {isLoading && connections.length === 0 ? (
-        <div className="p-12 text-center border rounded-2xl space-y-3" style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-surface)' }}>
-          <RefreshCw className="w-6 h-6 animate-spin mx-auto text-[var(--brand-accent)]" />
+        <div className="p-12 text-center border rounded-2xl space-y-3" style={{ borderColor: 'var(--ag-border-default)', backgroundColor: 'var(--bg-surface)' }}>
+          <RefreshCw className="w-6 h-6 animate-spin mx-auto text-[var(--ag-text-link)]" />
           <span className="text-xs text-[var(--text-muted)] block">Loading workspace email connections...</span>
         </div>
       ) : connections.length === 0 ? (
         <div 
           className="p-10 border-2 border-dashed rounded-2xl text-center space-y-4"
           style={{
-            borderColor: 'var(--border-color)',
+            borderColor: 'var(--ag-border-default)',
             backgroundColor: 'var(--bg-surface)'
           }}
         >
           <div 
             className="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto border"
             style={{
-              backgroundColor: 'var(--accent-light)',
-              borderColor: 'var(--border-color)',
-              color: 'var(--brand-accent)'
+              backgroundColor: 'var(--ag-bg-selection)',
+              borderColor: 'var(--ag-border-default)',
+              color: 'var(--ag-text-link)'
             }}
           >
             <Inbox className="w-7 h-7" />
@@ -317,8 +317,8 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
             onClick={() => setIsConnectModalOpen(true)}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold shadow-sm transition cursor-pointer active:scale-95"
             style={{
-              backgroundColor: 'var(--brand-accent)',
-              color: 'var(--cta-text)'
+              backgroundColor: 'var(--ag-text-link)',
+              color: 'var(--ag-text-on-cta)'
             }}
           >
             <Plus className="w-4 h-4" />
@@ -332,10 +332,10 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
             return (
               <div 
                 key={conn.id}
-                className="border rounded-2xl p-5 space-y-4 flex flex-col justify-between transition-all duration-200 hover:border-[var(--brand-accent)]/40 shadow-xs"
+                className="border rounded-2xl p-5 space-y-4 flex flex-col justify-between transition-all duration-200 hover:border-[var(--ag-text-link)]/40 shadow-xs"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-color)'
+                  borderColor: 'var(--ag-border-default)'
                 }}
               >
                 {/* Account Header */}
@@ -344,10 +344,10 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
                     <div 
                       className="w-11 h-11 rounded-2xl border flex items-center justify-center flex-shrink-0 shadow-xs bg-white dark:bg-zinc-900"
                       style={{
-                        borderColor: 'var(--border-color)',
+                        borderColor: 'var(--ag-border-default)',
                       }}
                     >
-                      {conn.provider === 'gmail' ? <GoogleWorkspaceLogo className="w-5 h-5" /> : <Mail className="w-5 h-5 text-[var(--brand-accent)]" />}
+                      {conn.provider === 'gmail' ? <GoogleWorkspaceLogo className="w-5 h-5" /> : <Mail className="w-5 h-5 text-[var(--ag-text-link)]" />}
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
@@ -357,9 +357,9 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
                         <span 
                           className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border flex items-center gap-1"
                           style={{
-                            backgroundColor: 'var(--bg-surface-soft)',
-                            borderColor: 'var(--border-color)',
-                            color: 'var(--brand-accent)'
+                            backgroundColor: 'var(--ag-bg-control-subtle)',
+                            borderColor: 'var(--ag-border-default)',
+                            color: 'var(--ag-text-link)'
                           }}
                         >
                           {conn.provider}
@@ -377,9 +377,9 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
                       <span 
                         className="px-2.5 py-1 rounded-lg text-xs font-semibold border flex items-center gap-1"
                         style={{
-                          backgroundColor: 'var(--success-bg)',
-                          borderColor: 'var(--success)',
-                          color: 'var(--success)'
+                          backgroundColor: 'var(--ag-status-success-bg)',
+                          borderColor: 'var(--ag-status-success-fg)',
+                          color: 'var(--ag-status-success-fg)'
                         }}
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
@@ -398,9 +398,9 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
                       <span 
                         className="px-2.5 py-1 rounded-lg text-xs font-semibold border flex items-center gap-1"
                         style={{
-                          backgroundColor: 'var(--error-bg)',
-                          borderColor: 'var(--error)',
-                          color: 'var(--error)'
+                          backgroundColor: 'var(--ag-status-error-bg)',
+                          borderColor: 'var(--ag-status-error-fg)',
+                          color: 'var(--ag-status-error-fg)'
                         }}
                       >
                         <AlertCircle className="w-3.5 h-3.5" />
@@ -419,8 +419,8 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
                 <div 
                   className="p-3 rounded-xl border grid grid-cols-2 gap-2 text-xs"
                   style={{
-                    backgroundColor: 'var(--bg-surface-soft)',
-                    borderColor: 'var(--border-color)'
+                    backgroundColor: 'var(--ag-bg-control-subtle)',
+                    borderColor: 'var(--ag-border-default)'
                   }}
                 >
                   <div>
@@ -441,9 +441,9 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
                   <div 
                     className="p-2.5 rounded-xl border text-[11px] flex items-center gap-2"
                     style={{
-                      backgroundColor: 'var(--error-bg)',
-                      borderColor: 'var(--border-color)',
-                      color: 'var(--error)'
+                      backgroundColor: 'var(--ag-status-error-bg)',
+                      borderColor: 'var(--ag-border-default)',
+                      color: 'var(--ag-status-error-fg)'
                     }}
                   >
                     <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
@@ -452,17 +452,17 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
                 )}
 
                 {/* Actions Bar */}
-                <div className="pt-2 border-t flex items-center justify-between gap-2" style={{ borderColor: 'var(--border-color)' }}>
+                <div className="pt-2 border-t flex items-center justify-between gap-2" style={{ borderColor: 'var(--ag-border-default)' }}>
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => handleTriggerSync(conn.id, false)}
                       disabled={isSyncing || conn.status === 'disconnected'}
-                      className="px-3 py-1.5 rounded-lg text-xs font-semibold border flex items-center gap-1.5 transition cursor-pointer hover:border-[var(--brand-accent)] active:scale-95 disabled:opacity-50"
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold border flex items-center gap-1.5 transition cursor-pointer hover:border-[var(--ag-text-link)] active:scale-95 disabled:opacity-50"
                       style={{
-                        backgroundColor: 'var(--accent-light)',
-                        borderColor: 'var(--border-color)',
-                        color: 'var(--brand-accent)'
+                        backgroundColor: 'var(--ag-bg-selection)',
+                        borderColor: 'var(--ag-border-default)',
+                        color: 'var(--ag-text-link)'
                       }}
                     >
                       <RefreshCw className={`w-3 h-3 ${isSyncing ? 'animate-spin' : ''}`} />
@@ -499,22 +499,22 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
       {/* MODAL 1: CONNECT EMAIL ACCOUNT MODAL */}
       {/* ===================================================================== */}
       {isConnectModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 backdrop-blur-sm" style={{ backgroundColor: 'var(--modal-overlay)' }}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 backdrop-blur-sm" style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}>
           <div 
             className="w-full max-w-lg rounded-2xl border shadow-2xl overflow-hidden p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150"
             style={{
               backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-color)',
+              borderColor: 'var(--ag-border-default)',
             }}
           >
-            <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--border-color)' }}>
+            <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--ag-border-default)' }}>
               <div className="flex items-center gap-2.5">
                 <div 
                   className="w-9 h-9 rounded-xl flex items-center justify-center border"
                   style={{
-                    backgroundColor: 'var(--accent-light)',
-                    borderColor: 'var(--border-color)',
-                    color: 'var(--brand-accent)'
+                    backgroundColor: 'var(--ag-bg-selection)',
+                    borderColor: 'var(--ag-border-default)',
+                    color: 'var(--ag-text-link)'
                   }}
                 >
                   <Mail className="w-5 h-5" />
@@ -540,15 +540,15 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
             <div className="space-y-3">
               {/* Google Workspace / Gmail */}
               <div 
-                className="p-4 rounded-xl border flex items-center justify-between gap-3 cursor-pointer transition hover:border-[var(--brand-accent)]"
+                className="p-4 rounded-xl border flex items-center justify-between gap-3 cursor-pointer transition hover:border-[var(--ag-text-link)]"
                 style={{
-                  backgroundColor: 'var(--bg-surface-soft)',
-                  borderColor: 'var(--border-color)'
+                  backgroundColor: 'var(--ag-bg-control-subtle)',
+                  borderColor: 'var(--ag-border-default)'
                 }}
                 onClick={handleInitiateOAuth}
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-white dark:bg-zinc-900 border border-[var(--border-color)] flex items-center justify-center shadow-xs">
+                  <div className="w-10 h-10 rounded-xl bg-white dark:bg-zinc-900 border border-[var(--ag-border-default)] flex items-center justify-center shadow-xs">
                     <GoogleWorkspaceLogo className="w-5 h-5" />
                   </div>
                   <div>
@@ -565,8 +565,8 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
                   disabled={isAuthorizing}
                   className="px-3 py-1.5 rounded-lg text-xs font-semibold border shadow-xs transition"
                   style={{
-                    backgroundColor: 'var(--brand-accent)',
-                    color: 'var(--cta-text)'
+                    backgroundColor: 'var(--ag-text-link)',
+                    color: 'var(--ag-text-on-cta)'
                   }}
                 >
                   {isAuthorizing ? 'Opening...' : 'Connect'}
@@ -577,8 +577,8 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
               <div 
                 className="p-4 rounded-xl border flex items-center justify-between gap-3 opacity-60"
                 style={{
-                  backgroundColor: 'var(--bg-surface-soft)',
-                  borderColor: 'var(--border-color)'
+                  backgroundColor: 'var(--ag-bg-control-subtle)',
+                  borderColor: 'var(--ag-border-default)'
                 }}
               >
                 <div className="flex items-center gap-3">
@@ -594,7 +594,7 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
                     </span>
                   </div>
                 </div>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded border text-[var(--text-muted)] border-[var(--border-color)]">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded border text-[var(--text-muted)] border-[var(--ag-border-default)]">
                   Upcoming
                 </span>
               </div>
@@ -605,11 +605,11 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
               className="p-3.5 rounded-xl border text-[11px] text-[var(--text-muted)] space-y-1.5"
               style={{
                 backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-color)'
+                borderColor: 'var(--ag-border-default)'
               }}
             >
               <div className="flex items-center gap-1.5 font-bold text-[var(--text-primary)]">
-                <Lock className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
+                <Lock className="w-3.5 h-3.5 text-[var(--ag-text-link)]" />
                 <span>Zero-Trust Credential Security Guarantee</span>
               </div>
               <p>
@@ -624,10 +624,10 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
                   setIsConnectModalOpen(false);
                   setAuthUrlData(null);
                 }}
-                className="px-4 py-2 rounded-xl text-xs font-semibold border cursor-pointer hover:border-[var(--brand-accent)]"
+                className="px-4 py-2 rounded-xl text-xs font-semibold border cursor-pointer hover:border-[var(--ag-text-link)]"
                 style={{
-                  backgroundColor: 'var(--bg-surface-soft)',
-                  borderColor: 'var(--border-color)',
+                  backgroundColor: 'var(--ag-bg-control-subtle)',
+                  borderColor: 'var(--ag-border-default)',
                   color: 'var(--text-primary)'
                 }}
               >
@@ -642,12 +642,12 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
       {/* MODAL 2: DISCONNECT & RETENTION POLICY MODAL (Step 4 & 5) */}
       {/* ===================================================================== */}
       {disconnectTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 backdrop-blur-sm" style={{ backgroundColor: 'var(--modal-overlay)' }}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 backdrop-blur-sm" style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}>
           <div 
             className="w-full max-w-md rounded-2xl border shadow-2xl p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150"
             style={{
               backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-color)',
+              borderColor: 'var(--ag-border-default)',
             }}
           >
             <div className="flex items-center gap-3 text-rose-500">
@@ -665,7 +665,7 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
             <div className="space-y-2.5 pt-1">
               <label 
                 className={`p-3 rounded-xl border flex items-start gap-3 cursor-pointer transition ${
-                  retainContent ? 'border-[var(--brand-accent)] bg-[var(--accent-light)]' : 'border-[var(--border-color)] bg-[var(--bg-surface-soft)]'
+                  retainContent ? 'border-[var(--ag-text-link)] bg-[var(--ag-bg-selection)]' : 'border-[var(--ag-border-default)] bg-[var(--ag-bg-control-subtle)]'
                 }`}
               >
                 <input 
@@ -673,7 +673,7 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
                   name="retention_choice" 
                   checked={retainContent} 
                   onChange={() => setRetainContent(true)}
-                  className="mt-0.5 text-[var(--brand-accent)]"
+                  className="mt-0.5 text-[var(--ag-text-link)]"
                 />
                 <div>
                   <span className="font-bold text-xs block text-[var(--text-primary)]">
@@ -687,7 +687,7 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
 
               <label 
                 className={`p-3 rounded-xl border flex items-start gap-3 cursor-pointer transition ${
-                  !retainContent ? 'border-rose-500 bg-rose-500/10' : 'border-[var(--border-color)] bg-[var(--bg-surface-soft)]'
+                  !retainContent ? 'border-rose-500 bg-rose-500/10' : 'border-[var(--ag-border-default)] bg-[var(--ag-bg-control-subtle)]'
                 }`}
               >
                 <input 
@@ -708,15 +708,15 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
               </label>
             </div>
 
-            <div className="pt-3 flex items-center justify-end gap-2.5 border-t" style={{ borderColor: 'var(--border-color)' }}>
+            <div className="pt-3 flex items-center justify-end gap-2.5 border-t" style={{ borderColor: 'var(--ag-border-default)' }}>
               <button
                 type="button"
                 onClick={() => setDisconnectTarget(null)}
                 disabled={isDisconnecting}
-                className="px-4 py-2 rounded-xl text-xs font-semibold border cursor-pointer hover:border-[var(--brand-accent)] disabled:opacity-50"
+                className="px-4 py-2 rounded-xl text-xs font-semibold border cursor-pointer hover:border-[var(--ag-text-link)] disabled:opacity-50"
                 style={{
-                  backgroundColor: 'var(--bg-surface-soft)',
-                  borderColor: 'var(--border-color)',
+                  backgroundColor: 'var(--ag-bg-control-subtle)',
+                  borderColor: 'var(--ag-border-default)',
                   color: 'var(--text-primary)'
                 }}
               >
@@ -740,15 +740,15 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
       {/* DRAWER / MODAL 3: SYNC JOB HISTORY INSPECTOR */}
       {/* ===================================================================== */}
       {selectedConnForJobs && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 backdrop-blur-sm" style={{ backgroundColor: 'var(--modal-overlay)' }}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 backdrop-blur-sm" style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}>
           <div 
             className="w-full max-w-xl rounded-2xl border shadow-2xl p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150"
             style={{
               backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-color)',
+              borderColor: 'var(--ag-border-default)',
             }}
           >
-            <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--border-color)' }}>
+            <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--ag-border-default)' }}>
               <div>
                 <h3 className="font-bold text-base text-[var(--text-primary)]">
                   Sync History: {selectedConnForJobs.email_address}
@@ -766,15 +766,15 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
 
             {isLoadingJobs ? (
               <div className="p-8 text-center text-xs text-[var(--text-muted)]">
-                <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-[var(--brand-accent)]" />
+                <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-[var(--ag-text-link)]" />
                 Loading synchronization history...
               </div>
             ) : jobsList.length === 0 ? (
-              <div className="p-6 text-center text-xs text-[var(--text-muted)] border rounded-xl" style={{ borderColor: 'var(--border-color)' }}>
+              <div className="p-6 text-center text-xs text-[var(--text-muted)] border rounded-xl" style={{ borderColor: 'var(--ag-border-default)' }}>
                 No recorded synchronization runs yet.
               </div>
             ) : (
-              <div className="max-h-64 overflow-y-auto space-y-2.5 divide-y" style={{ borderColor: 'var(--border-color)' }}>
+              <div className="max-h-64 overflow-y-auto space-y-2.5 divide-y" style={{ borderColor: 'var(--ag-border-default)' }}>
                 {jobsList.map(job => (
                   <div key={job.id} className="pt-2 text-xs flex items-center justify-between gap-3">
                     <div>
@@ -790,7 +790,7 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
                         {job.messages_imported} message(s) imported • {job.attachments_imported} attachment(s)
                       </span>
                       {job.errors.length > 0 && (
-                        <span className="text-[10px] text-[var(--error)] block mt-0.5">
+                        <span className="text-[10px] text-[var(--ag-status-error-fg)] block mt-0.5">
                           {job.errors[0]}
                         </span>
                       )}
@@ -803,14 +803,14 @@ export const EmailConnectorView: React.FC<EmailConnectorViewProps> = ({
               </div>
             )}
 
-            <div className="pt-3 flex justify-end border-t" style={{ borderColor: 'var(--border-color)' }}>
+            <div className="pt-3 flex justify-end border-t" style={{ borderColor: 'var(--ag-border-default)' }}>
               <button
                 type="button"
                 onClick={() => setSelectedConnForJobs(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold border cursor-pointer hover:border-[var(--brand-accent)]"
+                className="px-4 py-2 rounded-xl text-xs font-semibold border cursor-pointer hover:border-[var(--ag-text-link)]"
                 style={{
-                  backgroundColor: 'var(--bg-surface-soft)',
-                  borderColor: 'var(--border-color)',
+                  backgroundColor: 'var(--ag-bg-control-subtle)',
+                  borderColor: 'var(--ag-border-default)',
                   color: 'var(--text-primary)'
                 }}
               >

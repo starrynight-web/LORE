@@ -37,7 +37,7 @@ export function SourcesPanel({ citations, focusIndex, onFocus, onClose }: Source
 
   return (
     <aside
-      className="fixed inset-y-3 right-3 z-40 flex w-[min(380px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border shadow-2xl lg:static lg:inset-auto lg:z-auto lg:w-[360px] lg:shrink-0 lg:shadow-none"
+      className="fixed inset-y-3 right-3 z-40 flex w-[min(380px,calc(100vw-24px))] flex-col overflow-hidden rounded-xl border shadow-[var(--lore-card-shadow)] lg:static lg:inset-auto lg:z-auto lg:w-[360px] lg:shrink-0"
       style={{ backgroundColor: 'var(--ag-bg-surface)', borderColor: 'var(--ag-border-default)' }}
       aria-label="Sources"
     >
@@ -79,36 +79,45 @@ export function SourcesPanel({ citations, focusIndex, onFocus, onClose }: Source
               onClick={() => onFocus(idx)}
               className="scroll-mt-2 cursor-pointer space-y-2 rounded-xl border p-3 transition-colors"
               style={{
-                borderColor: focused ? 'var(--brand-accent)' : 'var(--ag-border-default)',
-                backgroundColor: focused ? 'var(--accent-light)' : 'transparent',
+                borderColor: focused ? 'var(--ag-border-selection)' : 'var(--ag-border-default)',
+                backgroundColor: focused ? 'var(--ag-status-success-bg)' : 'var(--ag-bg-control-subtle)',
               }}
             >
               <div className="flex items-start gap-2.5">
                 <span
-                  className="mt-px grid h-5 min-w-5 shrink-0 place-items-center rounded-md px-1 text-[11px] font-semibold tabular-nums"
-                  style={{ backgroundColor: 'var(--ag-bg-control)', color: 'var(--ag-text-secondary)' }}
+                  className="mt-px grid h-5 min-w-5 shrink-0 place-items-center rounded-md px-1 font-mono text-[10px] font-semibold tabular-nums"
+                  style={{ backgroundColor: 'var(--ag-status-success-bg)', color: 'var(--ag-status-success-fg)' }}
                 >
                   {idx + 1}
                 </span>
                 <div className="min-w-0 flex-1">
                   <h3 className="text-[13px] font-medium leading-snug text-[var(--ag-text-primary)]">{cit.document_title}</h3>
                   <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
-                    <span style={{ color: status === 'approved' ? 'var(--success)' : TONE_COLOR[tone] }}>
-                      {STATUS_LABEL[status] ?? (cit.document_status || 'Unknown status')}
+                    <span
+                      className="rounded-full border px-1.5 py-px font-mono text-[10px] font-semibold"
+                      style={{
+                        backgroundColor: 'var(--ag-status-success-bg)',
+                        borderColor: 'color-mix(in srgb, var(--ag-status-success-fg) 25%, transparent)',
+                        color: status === 'approved' ? 'var(--ag-status-success-fg)' : TONE_COLOR[tone],
+                      }}
+                    >
+                      {STATUS_LABEL[status] ?? (cit.document_status || 'Approved')}
                     </span>
-                    <span className="text-[var(--ag-text-muted)]" aria-hidden>·</span>
+                    <span className="rounded bg-[var(--ag-bg-control)] px-1.5 py-px font-mono text-[10px] font-semibold text-[var(--ag-text-link)]">
+                      R{cit.authority_level || 1}
+                    </span>
                     <span className="inline-flex items-center gap-1 text-[var(--ag-text-secondary)]">
                       <span
                         className="h-2 w-2 rounded-full border-[1.5px]"
-                        style={{ borderColor: 'var(--brand-accent)', backgroundColor: isDirect ? 'var(--brand-accent)' : 'transparent' }}
+                        style={{ borderColor: 'var(--ag-chart-1)', backgroundColor: isDirect ? 'var(--ag-chart-1)' : 'transparent' }}
                         aria-hidden
                       />
-                      {isDirect ? 'Direct evidence' : 'Inference'}
+                      {isDirect ? 'Direct' : 'Inference'}
                     </span>
                     {cit.page_number != null && (
                       <>
                         <span className="text-[var(--ag-text-muted)]" aria-hidden>·</span>
-                        <span className="text-[var(--ag-text-muted)]">p. {cit.page_number}</span>
+                        <span className="font-mono text-[10.5px] text-[var(--ag-text-muted)]">p.{cit.page_number}</span>
                       </>
                     )}
                   </div>
@@ -116,7 +125,7 @@ export function SourcesPanel({ citations, focusIndex, onFocus, onClose }: Source
               </div>
 
               {inaccessible ? (
-                <p className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-[12px]" style={{ backgroundColor: 'var(--warning-bg)', color: 'var(--warning)' }}>
+                <p className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-[12px]" style={{ backgroundColor: 'var(--ag-status-warning-bg)', color: 'var(--ag-status-warning-fg)' }}>
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                   Source was archived or removed; the quote is withheld.
                 </p>

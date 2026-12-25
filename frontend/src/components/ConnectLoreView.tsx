@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -26,16 +26,16 @@ interface ConnectLoreViewProps {
 }
 
 const STATUS_BADGE: Record<string, { label: string; color: string; bg: string }> = {
-  LOCAL_READY: { label: 'LOCAL_READY', color: 'var(--success)', bg: 'color-mix(in srgb, var(--success) 12%, transparent)' },
-  ENROLLMENT_REQUIRED: { label: 'ENROLLMENT_REQUIRED', color: 'var(--warning)', bg: 'color-mix(in srgb, var(--warning) 12%, transparent)' },
+  LOCAL_READY: { label: 'LOCAL_READY', color: 'var(--ag-status-success-fg)', bg: 'color-mix(in srgb, var(--ag-status-success-fg) 12%, transparent)' },
+  ENROLLMENT_REQUIRED: { label: 'ENROLLMENT_REQUIRED', color: 'var(--ag-status-warning-fg)', bg: 'color-mix(in srgb, var(--ag-status-warning-fg) 12%, transparent)' },
   CONNECTING: { label: 'CONNECTING', color: 'var(--ag-text-link)', bg: 'color-mix(in srgb, var(--ag-text-link) 12%, transparent)' },
   RELAY_CONNECTED: { label: 'RELAY_CONNECTED', color: 'var(--ag-text-link)', bg: 'color-mix(in srgb, var(--ag-text-link) 12%, transparent)' },
-  PUBLIC_HTTPS_READY: { label: 'PUBLIC_HTTPS_READY', color: 'var(--success)', bg: 'color-mix(in srgb, var(--success) 14%, transparent)' },
-  MCP_READY: { label: 'MCP_READY', color: 'var(--success)', bg: 'color-mix(in srgb, var(--success) 16%, transparent)' },
-  AUTHORIZATION_REQUIRED: { label: 'AUTHORIZATION_REQUIRED', color: 'var(--warning)', bg: 'color-mix(in srgb, var(--warning) 14%, transparent)' },
-  RECONNECTING: { label: 'RECONNECTING', color: 'var(--warning)', bg: 'color-mix(in srgb, var(--warning) 14%, transparent)' },
-  OFFLINE: { label: 'OFFLINE', color: 'var(--error)', bg: 'color-mix(in srgb, var(--error) 12%, transparent)' },
-  REVOKED: { label: 'REVOKED', color: 'var(--error)', bg: 'color-mix(in srgb, var(--error) 14%, transparent)' },
+  PUBLIC_HTTPS_READY: { label: 'PUBLIC_HTTPS_READY', color: 'var(--ag-status-success-fg)', bg: 'color-mix(in srgb, var(--ag-status-success-fg) 14%, transparent)' },
+  MCP_READY: { label: 'MCP_READY', color: 'var(--ag-status-success-fg)', bg: 'color-mix(in srgb, var(--ag-status-success-fg) 16%, transparent)' },
+  AUTHORIZATION_REQUIRED: { label: 'AUTHORIZATION_REQUIRED', color: 'var(--ag-status-warning-fg)', bg: 'color-mix(in srgb, var(--ag-status-warning-fg) 14%, transparent)' },
+  RECONNECTING: { label: 'RECONNECTING', color: 'var(--ag-status-warning-fg)', bg: 'color-mix(in srgb, var(--ag-status-warning-fg) 14%, transparent)' },
+  OFFLINE: { label: 'OFFLINE', color: 'var(--ag-status-error-fg)', bg: 'color-mix(in srgb, var(--ag-status-error-fg) 12%, transparent)' },
+  REVOKED: { label: 'REVOKED', color: 'var(--ag-status-error-fg)', bg: 'color-mix(in srgb, var(--ag-status-error-fg) 14%, transparent)' },
 };
 
 function getErrorMessage(err: unknown, fallback: string): string {
@@ -225,15 +225,15 @@ export const ConnectLoreView: React.FC<ConnectLoreViewProps> = ({ workspaceId })
       </div>
 
       {error && (
-        <div className="p-3 rounded-xl border border-[var(--error)] bg-[var(--error)]/10 text-xs text-[var(--error)] flex items-center gap-2">
+        <div className="p-3 rounded-xl border border-[var(--ag-status-error-fg)] bg-[var(--ag-status-error-fg)]/10 text-xs text-[var(--ag-status-error-fg)] flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {data?.last_error && (
-        <div className="p-3 rounded-xl border border-[var(--warning)] bg-[var(--warning)]/10 text-xs text-[var(--ag-text-primary)] flex items-center gap-2">
-          <WifiOff className="w-4 h-4 text-[var(--warning)] shrink-0" />
+        <div className="p-3 rounded-xl border border-[var(--ag-status-warning-fg)] bg-[var(--ag-status-warning-fg)]/10 text-xs text-[var(--ag-text-primary)] flex items-center gap-2">
+          <WifiOff className="w-4 h-4 text-[var(--ag-status-warning-fg)] shrink-0" />
           <span className="font-mono">{data.last_error}</span>
         </div>
       )}
@@ -342,7 +342,7 @@ export const ConnectLoreView: React.FC<ConnectLoreViewProps> = ({ workspaceId })
               disabled={!data?.public_mcp_url}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--ag-border-default)] bg-[var(--ag-bg-control-subtle)] text-[var(--ag-text-primary)] disabled:opacity-40"
             >
-              {copiedUrl ? <Check className="w-3.5 h-3.5 text-[var(--success)]" /> : <Copy className="w-3.5 h-3.5" />}
+              {copiedUrl ? <Check className="w-3.5 h-3.5 text-[var(--ag-status-success-fg)]" /> : <Copy className="w-3.5 h-3.5" />}
               {copiedUrl ? 'Copied Endpoint' : 'Copy Endpoint'}
             </button>
             <button
@@ -356,7 +356,7 @@ export const ConnectLoreView: React.FC<ConnectLoreViewProps> = ({ workspaceId })
             <button
               onClick={handleRevoke}
               disabled={Boolean(busyAction) || st === 'REVOKED'}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--error)] text-[var(--error)] hover:bg-[var(--error)]/10 disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--ag-status-error-fg)] text-[var(--ag-status-error-fg)] hover:bg-[var(--ag-status-error-fg)]/10 disabled:opacity-40"
             >
               <ShieldAlert className="w-3.5 h-3.5" />
               Revoke Installation
@@ -369,7 +369,7 @@ export const ConnectLoreView: React.FC<ConnectLoreViewProps> = ({ workspaceId })
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="p-4 rounded-xl border border-[var(--ag-border-default)] bg-[var(--ag-bg-surface)] space-y-3">
           <div className="flex items-center gap-2 text-sm font-bold text-[var(--ag-text-primary)]">
-            <KeyRound className="w-4 h-4 text-[var(--warning)]" />
+            <KeyRound className="w-4 h-4 text-[var(--ag-status-warning-fg)]" />
             Pending AI Client Authorizations ({data?.pending_consents?.length || 0})
           </div>
           {!data?.pending_consents?.length ? (
@@ -379,7 +379,7 @@ export const ConnectLoreView: React.FC<ConnectLoreViewProps> = ({ workspaceId })
           ) : (
             <div className="space-y-2.5">
               {data.pending_consents.map((pc) => (
-                <div key={pc.consent_id} className="p-3 rounded-lg border border-[var(--warning)]/60 bg-[var(--warning)]/5 space-y-2 text-xs">
+                <div key={pc.consent_id} className="p-3 rounded-lg border border-[var(--ag-status-warning-fg)]/60 bg-[var(--ag-status-warning-fg)]/5 space-y-2 text-xs">
                   <div className="flex items-center justify-between font-semibold text-[var(--ag-text-primary)]">
                     <span>{pc.client_name}</span>
                     <span className="font-mono text-[10px] text-[var(--ag-text-muted)]">{pc.consent_id}</span>
@@ -391,14 +391,14 @@ export const ConnectLoreView: React.FC<ConnectLoreViewProps> = ({ workspaceId })
                     <button
                       onClick={() => handleConsentDecision(pc.consent_id, 'approve')}
                       disabled={Boolean(busyAction)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[var(--success)] text-white font-semibold"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[var(--ag-status-success-fg)] text-white font-semibold"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" /> Approve Workspace Access
                     </button>
                     <button
                       onClick={() => handleConsentDecision(pc.consent_id, 'deny')}
                       disabled={Boolean(busyAction)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[var(--error)] text-[var(--error)] font-semibold"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[var(--ag-status-error-fg)] text-[var(--ag-status-error-fg)] font-semibold"
                     >
                       <XCircle className="w-3.5 h-3.5" /> Deny
                     </button>
@@ -411,7 +411,7 @@ export const ConnectLoreView: React.FC<ConnectLoreViewProps> = ({ workspaceId })
 
         <div className="p-4 rounded-xl border border-[var(--ag-border-default)] bg-[var(--ag-bg-surface)] space-y-3">
           <div className="flex items-center gap-2 text-sm font-bold text-[var(--ag-text-primary)]">
-            <Shield className="w-4 h-4 text-[var(--success)]" />
+            <Shield className="w-4 h-4 text-[var(--ag-status-success-fg)]" />
             Authorized AI Clients ({data?.connected_clients?.length || 0})
           </div>
           {!data?.connected_clients?.length ? (
@@ -486,7 +486,7 @@ export const ConnectLoreView: React.FC<ConnectLoreViewProps> = ({ workspaceId })
                 onClick={handleCopyGeminiSnippet}
                 className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[var(--ag-border-default)] text-[11px]"
               >
-                {copiedGemini ? <Check className="w-3 h-3 text-[var(--success)]" /> : <Copy className="w-3 h-3" />}
+                {copiedGemini ? <Check className="w-3 h-3 text-[var(--ag-status-success-fg)]" /> : <Copy className="w-3 h-3" />}
                 {copiedGemini ? 'Copied' : 'Copy JSON'}
               </button>
             </div>

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React from 'react';
 import {
@@ -82,11 +82,11 @@ export const TrackedIngestionList: React.FC<TrackedIngestionListProps> = ({
               style={{
                 backgroundColor: 'var(--ag-bg-surface)',
                 borderColor: isStalled
-                  ? 'var(--warning)'
+                  ? 'var(--ag-status-warning-fg)'
                   : isFailed
-                  ? 'var(--error)'
+                  ? 'var(--ag-status-error-fg)'
                   : isReady
-                  ? 'var(--success)'
+                  ? 'var(--ag-status-success-fg)'
                   : 'var(--ag-border-default)',
               }}
             >
@@ -106,13 +106,13 @@ export const TrackedIngestionList: React.FC<TrackedIngestionListProps> = ({
 
                 <div className="flex items-center gap-1.5 flex-shrink-0">
                   {isReady && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--success-bg)] text-[var(--success)] border border-[var(--ag-border-default)]">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--ag-status-success-bg)] text-[var(--ag-status-success-fg)] border border-[var(--ag-border-default)]">
                       <CheckCircle2 className="w-3 h-3" />
                       <span>Ready</span>
                     </span>
                   )}
                   {isFailed && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--error-bg)] text-[var(--error)] border border-[var(--ag-border-default)]">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--ag-status-error-bg)] text-[var(--ag-status-error-fg)] border border-[var(--ag-border-default)]">
                       <XCircle className="w-3 h-3" />
                       <span>{rec.dispatchStatus === 'dispatch_failed' && !liveJob?.started_at ? 'Dispatch Failed' : 'Failed'}</span>
                     </span>
@@ -124,19 +124,19 @@ export const TrackedIngestionList: React.FC<TrackedIngestionListProps> = ({
                     </span>
                   )}
                   {isNeedsReview && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--warning-bg)] text-[var(--warning)] border border-[var(--ag-border-default)]">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--ag-status-warning-bg)] text-[var(--ag-status-warning-fg)] border border-[var(--ag-border-default)]">
                       <ShieldAlert className="w-3 h-3" />
                       <span>{status === 'quarantined' ? 'Quarantined' : 'Needs Review'}</span>
                     </span>
                   )}
                   {isStalled && !isTerminal && !isFailed && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--warning-bg)] text-[var(--warning)] border border-[var(--ag-border-default)]">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--ag-status-warning-bg)] text-[var(--ag-status-warning-fg)] border border-[var(--ag-border-default)]">
                       <AlertTriangle className="w-3 h-3" />
                       <span>Stalled</span>
                     </span>
                   )}
                   {isActive && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--accent-light)] text-[var(--brand-accent)] border border-[var(--ag-border-default)]">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--ag-bg-selection)] text-[var(--ag-text-link)] border border-[var(--ag-border-default)]">
                       <Clock className="w-3 h-3 animate-spin" />
                       <span>{getStageDisplayLabel(stageKey)}</span>
                     </span>
@@ -166,11 +166,11 @@ export const TrackedIngestionList: React.FC<TrackedIngestionListProps> = ({
                       key={st.key}
                       className={`px-1.5 py-0.5 rounded text-[9px] font-mono border ${
                         isDoneStep
-                          ? 'bg-[var(--success-bg)] text-[var(--success)] border-[var(--ag-border-default)]'
+                          ? 'bg-[var(--ag-status-success-bg)] text-[var(--ag-status-success-fg)] border-[var(--ag-border-default)]'
                           : isCurrentStep
                           ? isStalled
-                            ? 'bg-[var(--warning-bg)] text-[var(--warning)] border-[var(--warning)] font-bold'
-                            : 'bg-[var(--accent-light)] text-[var(--brand-accent)] border-[var(--brand-accent)] font-bold'
+                            ? 'bg-[var(--ag-status-warning-bg)] text-[var(--ag-status-warning-fg)] border-[var(--ag-status-warning-fg)] font-bold'
+                            : 'bg-[var(--ag-bg-selection)] text-[var(--ag-text-link)] border-[var(--ag-text-link)] font-bold'
                           : 'bg-[var(--ag-bg-control-subtle)] text-[var(--ag-text-muted)] border-[var(--ag-border-default)] opacity-60'
                       }`}
                     >
@@ -189,7 +189,7 @@ export const TrackedIngestionList: React.FC<TrackedIngestionListProps> = ({
                   )}
                   <span>Elapsed: <strong className="text-[var(--ag-text-primary)]">{formatDurationSeconds(elapsedSec)}</strong></span>
                   {hbAgeSec !== null && hbAgeSec !== undefined && (
-                    <span className={isStalled ? 'text-[var(--warning)] font-bold' : ''}>
+                    <span className={isStalled ? 'text-[var(--ag-status-warning-fg)] font-bold' : ''}>
                       Last heartbeat: {formatDurationSeconds(hbAgeSec)} ago
                     </span>
                   )}
@@ -205,7 +205,7 @@ export const TrackedIngestionList: React.FC<TrackedIngestionListProps> = ({
                       type="button"
                       disabled={isBusy}
                       onClick={() => onCancelJob(rec.jobId)}
-                      className="px-2 py-0.5 rounded-lg border text-[10px] font-semibold text-[var(--error)] border-[var(--error)] hover:bg-[var(--error-bg)] disabled:opacity-50 cursor-pointer"
+                      className="px-2 py-0.5 rounded-lg border text-[10px] font-semibold text-[var(--ag-status-error-fg)] border-[var(--ag-status-error-fg)] hover:bg-[var(--ag-status-error-bg)] disabled:opacity-50 cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -215,7 +215,7 @@ export const TrackedIngestionList: React.FC<TrackedIngestionListProps> = ({
                       type="button"
                       disabled={isBusy}
                       onClick={() => onRetryJob(rec.jobId)}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[10px] font-semibold bg-[var(--warning-bg)] text-[var(--warning)] border-[var(--warning)] disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[10px] font-semibold bg-[var(--ag-status-warning-bg)] text-[var(--ag-status-warning-fg)] border-[var(--ag-status-warning-fg)] disabled:opacity-50 cursor-pointer"
                     >
                       <RefreshCw className={`w-2.5 h-2.5 ${isBusy ? 'animate-spin' : ''}`} />
                       <span>Retry</span>
@@ -226,7 +226,7 @@ export const TrackedIngestionList: React.FC<TrackedIngestionListProps> = ({
 
               {/* Stale heartbeat warning */}
               {isStalled && !isTerminal && (
-                <div className="p-2 rounded-lg border bg-[var(--warning-bg)] border-[var(--warning)] text-[var(--warning)] text-[11px] flex items-center gap-1.5">
+                <div className="p-2 rounded-lg border bg-[var(--ag-status-warning-bg)] border-[var(--ag-status-warning-fg)] text-[var(--ag-status-warning-fg)] text-[11px] flex items-center gap-1.5">
                   <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                   <span>
                     {rec.dispatchStatus === 'dispatch_failed' || liveJob?.dispatch_status === 'dispatch_failed'
@@ -238,7 +238,7 @@ export const TrackedIngestionList: React.FC<TrackedIngestionListProps> = ({
 
               {/* Useful failure reason */}
               {errMsg && (isFailed || isStalled || isCancelled) && (
-                <div className="p-2 rounded-lg border bg-[var(--error-bg)] border-[var(--ag-border-default)] text-[var(--error)] text-[11px] font-mono flex items-start gap-1.5">
+                <div className="p-2 rounded-lg border bg-[var(--ag-status-error-bg)] border-[var(--ag-border-default)] text-[var(--ag-status-error-fg)] text-[11px] font-mono flex items-start gap-1.5">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                   <span className="break-words">{errMsg}</span>
                 </div>

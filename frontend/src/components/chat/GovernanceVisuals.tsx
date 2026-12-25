@@ -11,23 +11,24 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { Citation, LayerBreakdown } from '@/lib/api';
+import { TraceSteps, verdictPillClass, type TraceStepStatus } from '@/components/TraceSteps';
 
 export type Tone = 'ok' | 'note' | 'warn' | 'fail' | 'idle';
 
 export const TONE_COLOR: Record<Tone, string> = {
-  ok: 'var(--success)',
-  note: 'var(--brand-accent)',
-  warn: 'var(--warning)',
-  fail: 'var(--error)',
-  idle: 'var(--text-muted)',
+  ok: 'var(--ag-status-success-fg)',
+  note: 'var(--ag-text-link)',
+  warn: 'var(--ag-status-warning-fg)',
+  fail: 'var(--ag-status-error-fg)',
+  idle: 'var(--ag-text-muted)',
 };
 
 export const TONE_BG: Record<Tone, string> = {
-  ok: 'var(--success-bg)',
-  note: 'var(--accent-light)',
-  warn: 'var(--warning-bg)',
-  fail: 'var(--error-bg)',
-  idle: 'var(--bg-surface-soft)',
+  ok: 'var(--ag-status-success-bg)',
+  note: 'var(--ag-bg-selection)',
+  warn: 'var(--ag-status-warning-bg)',
+  fail: 'var(--ag-status-error-bg)',
+  idle: 'var(--ag-bg-control)',
 };
 
 /* ------------------------------------------------------------------ */
@@ -41,7 +42,7 @@ const VERDICT_LADDER: { id: string; label: string; summary: string; tone: Tone }
   { id: 'conflicting', label: 'Conflicting sources', summary: 'Sources of equal authority disagree.', tone: 'warn' },
   { id: 'insufficient', label: 'Insufficient evidence', summary: 'Mandatory evidence is missing.', tone: 'warn' },
   { id: 'abstain', label: 'Abstained', summary: 'Not enough confidence to answer.', tone: 'warn' },
-  { id: 'human_review', label: 'Needs human review', summary: 'A reviewer has to sign off first.', tone: 'warn' },
+  { id: 'human_review', label: 'Needs human review', summary: 'A reviewer has to sign off first.', tone: 'note' },
   { id: 'qualified', label: 'Qualified', summary: 'Backed by sources, with conditions attached.', tone: 'ok' },
   { id: 'supported', label: 'Supported', summary: 'Fully backed by authoritative sources.', tone: 'ok' },
   { id: 'no_knowledge', label: 'No knowledge', summary: 'Nothing in this workspace covers it.', tone: 'idle' },
@@ -51,7 +52,7 @@ const DIRECTIVES: Record<string, { label: string; icon: LucideIcon; tone: Tone }
   proceed: { label: 'Proceed', icon: Check, tone: 'ok' },
   proceed_and_cite: { label: 'Proceed, cite sources', icon: Quote, tone: 'ok' },
   ask_user: { label: 'Ask the user', icon: CircleHelp, tone: 'warn' },
-  escalate: { label: 'Escalate', icon: ArrowUpRight, tone: 'warn' },
+  escalate: { label: 'Escalate', icon: ArrowUpRight, tone: 'note' },
   stop: { label: 'Stop', icon: OctagonX, tone: 'fail' },
 };
 
@@ -132,10 +133,12 @@ export function VerdictLine({ state, directive }: { state?: string; directive?: 
       >
         <DirectiveIcon className="h-3.5 w-3.5" strokeWidth={2.5} />
       </span>
-      <span className="text-[13px] font-semibold" style={{ color: TONE_COLOR[tone] }}>
+      <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase ${verdictPillClass(state)}`}>
         {verdict?.label ?? (state || 'Unknown state')}
       </span>
-      <span className="text-[13px] text-[var(--ag-text-secondary)]">{d ? d.label : directive}</span>
+      <span className="rounded-md border border-[var(--ag-border-default)] bg-[var(--ag-bg-control)] px-2 py-0.5 font-mono text-[11px] text-[var(--ag-text-secondary)]">
+        {d ? d.label : directive}
+      </span>
       <span
         className="flex w-24 items-center gap-[2px]"
         role="img"
@@ -272,11 +275,11 @@ export function LayerChecks({
       type="button"
       onClick={onToggle}
       aria-expanded={expanded}
-      className="group flex w-full flex-col gap-2 rounded-lg p-1 text-left transition-colors hover:bg-[var(--bg-surface-soft)]"
+      className="group flex w-full flex-col gap-2 rounded-lg p-1 text-left transition-colors hover:bg-[var(--ag-bg-control-subtle)]"
     >
-      <span className="flex items-center justify-between text-[11px] font-medium text-[var(--text-muted)]">
+      <span className="flex items-center justify-between text-[11px] font-medium text-[var(--ag-text-muted)]">
         <span>Governance layers</span>
-        <span style={{ color: flagged ? 'var(--warning)' : 'var(--success)' }}>
+        <span style={{ color: flagged ? 'var(--ag-status-warning-fg)' : 'var(--ag-status-success-fg)' }}>
           {flagged ? `${flagged} flagged` : `${checks.length}/${checks.length} clear`}
         </span>
       </span>
@@ -299,19 +302,23 @@ export function LayerChecks({
 
 export function LayerCheckList({ breakdown, state }: { breakdown: LayerBreakdown; state?: string }) {
   const checks = deriveLayerChecks(breakdown, state);
+  const toneToStatus = (tone: Tone): TraceStepStatus => {
+    if (tone === 'fail') return 'blocked';
+    if (tone === 'warn') return 'warn';
+    if (tone === 'idle') return 'skipped';
+    return 'passed';
+  };
   return (
-    <ul className="grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2">
-      {checks.map((c) => (
-        <li key={c.id} className="flex items-center gap-2 text-xs">
-          <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: TONE_COLOR[c.tone] }} />
-          <span className="w-6 shrink-0 font-mono text-[10px] text-[var(--text-muted)]">{c.id}</span>
-          <span className="w-24 shrink-0 font-medium text-[var(--text-primary)]">{c.name}</span>
-          <span className="min-w-0 truncate text-[var(--text-secondary)]" title={c.detail}>
-            {c.detail}
-          </span>
-        </li>
-      ))}
-    </ul>
+    <TraceSteps
+      title="Governance engine"
+      columns={2}
+      steps={checks.map((c) => ({
+        id: c.id,
+        label: `${c.id} · ${c.name}`,
+        status: toneToStatus(c.tone),
+        detail: c.detail,
+      }))}
+    />
   );
 }
 
@@ -394,8 +401,8 @@ export function AuthorityLadder({
               <span
                 className="h-1 w-full rounded-full"
                 style={{
-                  backgroundColor: items.length ? 'var(--brand-accent)' : 'var(--ag-border-default)',
-                  opacity: items.length ? 0.2 + (rank / 7) * 0.8 : 1,
+                  backgroundColor: items.length ? 'var(--ag-chart-1)' : 'var(--ag-border-default)',
+                  opacity: items.length ? 0.25 + (rank / 7) * 0.75 : 1,
                 }}
               />
               <span
@@ -424,7 +431,7 @@ export function RankPips({ level }: { level: number }) {
             className="w-[3px] rounded-full"
             style={{
               height: 4 + i,
-              backgroundColor: i <= rank ? 'var(--brand-accent)' : 'var(--ag-border-default)',
+              backgroundColor: i <= rank ? 'var(--ag-chart-1)' : 'var(--ag-border-default)',
             }}
           />
         ))}

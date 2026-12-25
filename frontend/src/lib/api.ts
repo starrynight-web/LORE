@@ -1028,6 +1028,37 @@ class ApiClient {
     });
   }
 
+  /**
+   * Canonical Playground Governed Query (`lore.result/2`).
+   * Routes through `demoEnterpriseRequest` when NEXT_PUBLIC_DEMO_MODE==="true",
+   * or hits Django's `POST /api/v1/retrieval/governed-query/` in live mode.
+   */
+  async runGovernedPlayground(payload: {
+    query: string;
+    workspace: string;
+    as_of?: string | null;
+    deep_context?: boolean;
+    role?: 'admin' | 'reviewer' | 'viewer';
+  }) {
+    return this.request<Record<string, unknown>>('/retrieval/governed-query/', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  /** Append an audit event via the single `api()` boundary. */
+  async logAuditEvent(payload: {
+    event_type: string;
+    target_type: string;
+    target_id: string;
+    details: Record<string, unknown>;
+  }) {
+    return this.request<Record<string, unknown>>('/audit/events/', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
   // Persistent Chat History & Conversations
   async getConversations(workspaceId: string, search?: string, archived?: boolean): Promise<ConversationSummary[]> {
     let url = `/decisions/conversations/?workspace=${workspaceId}`;

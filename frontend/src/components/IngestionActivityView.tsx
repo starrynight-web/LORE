@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { TraceSteps, type TraceStepStatus } from '@/components/TraceSteps';
 import {
   CheckCircle2,
   AlertCircle,
@@ -57,13 +58,13 @@ function stageTone(status?: string): StageTone {
 function toneColor(tone: StageTone) {
   switch (tone) {
     case 'ok':
-      return 'var(--success)';
+      return 'var(--ag-status-success-fg)';
     case 'run':
-      return 'var(--brand-accent)';
+      return 'var(--ag-text-link)';
     case 'fail':
-      return 'var(--error)';
+      return 'var(--ag-status-error-fg)';
     case 'warn':
-      return 'var(--warning)';
+      return 'var(--ag-status-warning-fg)';
     default:
       return 'var(--ag-text-muted)';
   }
@@ -359,8 +360,8 @@ export const IngestionActivityView: React.FC<IngestionActivityViewProps> = ({
           role="status"
           className="flex items-start gap-2 rounded-[var(--ag-radius-lg)] px-3.5 py-2.5 text-[13px]"
           style={{
-            backgroundColor: /fail/i.test(actionMessage) ? 'var(--error-bg)' : 'var(--success-bg)',
-            color: /fail/i.test(actionMessage) ? 'var(--error)' : 'var(--success)',
+            backgroundColor: /fail/i.test(actionMessage) ? 'var(--ag-status-error-bg)' : 'var(--ag-status-success-bg)',
+            color: /fail/i.test(actionMessage) ? 'var(--ag-status-error-fg)' : 'var(--ag-status-success-fg)',
           }}
         >
           <span className="min-w-0 flex-1">{actionMessage}</span>
@@ -495,32 +496,34 @@ export const IngestionActivityView: React.FC<IngestionActivityViewProps> = ({
                       {isStalled ? ' · stalled' : ''}
                     </p>
 
-                    {/* Compact stage strip — one visual that earns its space */}
-                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5" role="list" aria-label="Pipeline stages">
-                      {STAGES.map((st, i) => {
+                    {/* S1–S6 stage progress using shared TraceSteps visual */}
+                    <TraceSteps
+                      className="mt-2.5"
+                      columns={2}
+                      steps={STAGES.map((st) => {
                         const run = runsMap[st.id];
                         let stStatus = run?.status as string | undefined;
                         if (!stStatus) stStatus = isDone ? 'passed' : 'pending';
                         const tone = stageTone(stStatus);
-                        return (
-                          <React.Fragment key={st.id}>
-                            {i > 0 && <span className="text-[10px] text-[var(--ag-text-muted)]" aria-hidden>→</span>}
-                            <span
-                              role="listitem"
-                              title={`${st.short}: ${stStatus}`}
-                              className="inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px]"
-                              style={{ backgroundColor: 'var(--ag-bg-control-subtle)', color: toneColor(tone) }}
-                            >
-                              <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: toneColor(tone) }} />
-                              {st.short}
-                              {run?.duration_ms != null && (
-                                <span className="tabular-nums text-[var(--ag-text-muted)]">{run.duration_ms}ms</span>
-                              )}
-                            </span>
-                          </React.Fragment>
-                        );
+                        const mapped: TraceStepStatus =
+                          tone === 'ok'
+                            ? 'passed'
+                            : tone === 'run'
+                              ? 'active'
+                              : tone === 'fail'
+                                ? 'blocked'
+                                : tone === 'warn'
+                                  ? 'warn'
+                                  : 'pending';
+                        return {
+                          id: st.id,
+                          label: st.short,
+                          status: mapped,
+                          detail: stStatus,
+                          ms: run?.duration_ms,
+                        };
                       })}
-                    </div>
+                    />
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
@@ -573,7 +576,7 @@ export const IngestionActivityView: React.FC<IngestionActivityViewProps> = ({
                     </dl>
 
                     {job.error_message && (
-                      <p className="rounded-[var(--ag-radius-md)] px-3 py-2 text-[12.5px]" style={{ backgroundColor: 'var(--error-bg)', color: 'var(--error)' }}>
+                      <p className="rounded-[var(--ag-radius-md)] px-3 py-2 text-[12.5px]" style={{ backgroundColor: 'var(--ag-status-error-bg)', color: 'var(--ag-status-error-fg)' }}>
                         {job.error_message}
                       </p>
                     )}
@@ -621,7 +624,7 @@ export const IngestionActivityView: React.FC<IngestionActivityViewProps> = ({
                                   </td>
                                   <td
                                     className="px-3 py-1.5 tabular-nums"
-                                    style={{ color: good == null ? 'var(--ag-text-muted)' : good ? 'var(--success)' : 'var(--error)' }}
+                                    style={{ color: good == null ? 'var(--ag-text-muted)' : good ? 'var(--ag-status-success-fg)' : 'var(--ag-status-error-fg)' }}
                                   >
                                     {delta == null
                                       ? '—'
@@ -692,7 +695,7 @@ export const IngestionActivityView: React.FC<IngestionActivityViewProps> = ({
                           </div>
 
                           {qDecision.regressions_detected?.length > 0 ? (
-                            <ul className="space-y-1 text-[12.5px]" style={{ color: 'var(--error)' }}>
+                            <ul className="space-y-1 text-[12.5px]" style={{ color: 'var(--ag-status-error-fg)' }}>
                               {qDecision.regressions_detected.map((r: any, idx: number) => (
                                 <li key={idx}>
                                   <ShieldAlert className="mr-1 inline h-3.5 w-3.5" />
@@ -702,7 +705,7 @@ export const IngestionActivityView: React.FC<IngestionActivityViewProps> = ({
                             </ul>
                           ) : (
                             <p className="flex items-center gap-1.5 text-[12.5px] text-[var(--ag-text-muted)]">
-                              <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success)]" />
+                              <CheckCircle2 className="h-3.5 w-3.5 text-[var(--ag-status-success-fg)]" />
                               {qDecision.decision_notes || 'No regressions detected.'}
                             </p>
                           )}
@@ -719,7 +722,7 @@ export const IngestionActivityView: React.FC<IngestionActivityViewProps> = ({
                     })()}
 
                     {qRefine.issues_detected?.length > 0 && (
-                      <p className="text-[12.5px] text-[var(--warning)]">Quality notes: {qRefine.issues_detected.join(' · ')}</p>
+                      <p className="text-[12.5px] text-[var(--ag-status-warning-fg)]">Quality notes: {qRefine.issues_detected.join(' · ')}</p>
                     )}
                   </div>
                 )}
@@ -778,7 +781,7 @@ export const IngestionActivityView: React.FC<IngestionActivityViewProps> = ({
                             {rec.case_id} · {rec.category}
                           </div>
                           <p className="mt-1 text-[var(--ag-text-secondary)]">“{rec.query}”</p>
-                          <p className="mt-1" style={{ color: 'var(--error)' }}>
+                          <p className="mt-1" style={{ color: 'var(--ag-status-error-fg)' }}>
                             {rec.failure_detail}
                           </p>
                           {rec.proposed_remedy && <p className="mt-1 text-[var(--ag-text-muted)]">Remedy: {rec.proposed_remedy}</p>}

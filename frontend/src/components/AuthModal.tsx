@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState } from 'react';
 import { 
@@ -117,13 +117,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onClose }) => {
   return (
     <div 
       className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm"
-      style={{ backgroundColor: 'var(--modal-overlay)' }}
+      style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}
     >
       <div 
         className="rounded-2xl border w-full max-w-xl shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150"
         style={{
           backgroundColor: 'var(--bg-surface)',
-          borderColor: 'var(--border-color)',
+          borderColor: 'var(--ag-border-default)',
         }}
       >
         {/* Header */}
@@ -131,7 +131,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onClose }) => {
           className="p-6 border-b"
           style={{
             backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-color)',
+            borderColor: 'var(--ag-border-default)',
           }}
         >
           <div className="flex items-center justify-between mb-2">
@@ -141,8 +141,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onClose }) => {
                 alt="LORE Logo" 
                 className="w-10 h-10 rounded-xl border object-contain p-0.5 shadow-sm"
                 style={{
-                  backgroundColor: 'var(--bg-surface-soft)',
-                  borderColor: 'var(--border-color)',
+                  backgroundColor: 'var(--ag-bg-control-subtle)',
+                  borderColor: 'var(--ag-border-default)',
                 }}
               />
               <div>
@@ -151,9 +151,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onClose }) => {
                   <span 
                     className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border"
                     style={{
-                      backgroundColor: 'var(--accent-light)',
-                      borderColor: 'var(--border-color)',
-                      color: 'var(--brand-accent)',
+                      backgroundColor: 'var(--ag-bg-selection)',
+                      borderColor: 'var(--ag-border-default)',
+                      color: 'var(--ag-text-link)',
                     }}
                   >
                     SaaS Auth
@@ -165,10 +165,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onClose }) => {
             {onClose && (
               <button
                 onClick={onClose}
-                className="p-1.5 rounded-xl border transition cursor-pointer hover:border-[var(--brand-accent)]"
+                className="p-1.5 rounded-xl border transition cursor-pointer hover:border-[var(--ag-text-link)]"
                 style={{
-                  backgroundColor: 'var(--bg-surface-soft)',
-                  borderColor: 'var(--border-color)',
+                  backgroundColor: 'var(--ag-bg-control-subtle)',
+                  borderColor: 'var(--ag-border-default)',
                   color: 'var(--text-muted)',
                 }}
                 title="Continue as Guest"
@@ -182,16 +182,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onClose }) => {
           <div 
             className="flex items-center gap-1.5 mt-4 p-1 rounded-xl border"
             style={{
-              backgroundColor: 'var(--bg-surface-soft)',
-              borderColor: 'var(--border-color)',
+              backgroundColor: 'var(--ag-bg-control-subtle)',
+              borderColor: 'var(--ag-border-default)',
             }}
           >
             <button
               onClick={() => { setMode('demo'); setError(null); }}
               className="flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer"
               style={{
-                backgroundColor: mode === 'demo' ? 'var(--brand-accent)' : 'transparent',
-                color: mode === 'demo' ? 'var(--cta-text)' : 'var(--text-secondary)',
+                backgroundColor: mode === 'demo' ? 'var(--ag-text-link)' : 'transparent',
+                color: mode === 'demo' ? 'var(--ag-text-on-cta)' : 'var(--text-secondary)',
               }}
             >
               1-Click Demo Profiles
@@ -200,8 +200,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onClose }) => {
               onClick={() => { setMode('signin'); setError(null); }}
               className="flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer"
               style={{
-                backgroundColor: mode === 'signin' ? 'var(--brand-accent)' : 'transparent',
-                color: mode === 'signin' ? 'var(--cta-text)' : 'var(--text-secondary)',
+                backgroundColor: mode === 'signin' ? 'var(--ag-text-link)' : 'transparent',
+                color: mode === 'signin' ? 'var(--ag-text-on-cta)' : 'var(--text-secondary)',
               }}
             >
               Sign In
@@ -210,8 +210,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onClose }) => {
               onClick={() => { setMode('register'); setError(null); }}
               className="flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer"
               style={{
-                backgroundColor: mode === 'register' ? 'var(--brand-accent)' : 'transparent',
-                color: mode === 'register' ? 'var(--cta-text)' : 'var(--text-secondary)',
+                backgroundColor: mode === 'register' ? 'var(--ag-text-link)' : 'transparent',
+                color: mode === 'register' ? 'var(--ag-text-on-cta)' : 'var(--text-secondary)',
               }}
             >
               Register
@@ -225,9 +225,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onClose }) => {
             <div 
               className="p-3 rounded-xl border text-xs flex items-center gap-2"
               style={{
-                backgroundColor: 'var(--error-bg)',
-                borderColor: 'var(--border-color)',
-                color: 'var(--error)',
+                backgroundColor: 'var(--ag-status-error-bg)',
+                borderColor: 'var(--ag-border-default)',
+                color: 'var(--ag-status-error-fg)',
               }}
             >
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -239,7 +239,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onClose }) => {
             <div className="space-y-3">
               <div className="flex items-center justify-between text-xs text-[var(--text-muted)] pb-1">
                 <span>Select a persona to test role-based access & isolation:</span>
-                <span className="text-[11px] font-mono text-[var(--brand-accent)] font-semibold">Password: Northstar2026!</span>
+                <span className="text-[11px] font-mono text-[var(--ag-text-link)] font-semibold">Password: Northstar2026!</span>
               </div>
 
               <div className="grid grid-cols-1 gap-2.5">
@@ -250,20 +250,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onClose }) => {
                     onClick={() => handleDemoLogin(acc.email, acc.pass)}
                     className="flex items-center justify-between p-3.5 rounded-xl border text-left transition-all cursor-pointer group hover:scale-[1.01]"
                     style={{
-                      backgroundColor: 'var(--bg-surface-soft)',
-                      borderColor: 'var(--border-color)',
+                      backgroundColor: 'var(--ag-bg-control-subtle)',
+                      borderColor: 'var(--ag-border-default)',
                     }}
                   >
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-[var(--text-primary)] group-hover:text-[var(--brand-accent)] transition">
+                        <span className="text-sm font-bold text-[var(--text-primary)] group-hover:text-[var(--ag-text-link)] transition">
                           {acc.name}
                         </span>
                         <span 
                           className="text-[10px] px-2 py-0.5 rounded-full border font-semibold"
                           style={{
                             backgroundColor: 'var(--bg-surface)',
-                            borderColor: 'var(--border-color)',
+                            borderColor: 'var(--ag-border-default)',
                             color: 'var(--text-muted)',
                           }}
                         >
@@ -275,11 +275,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onClose }) => {
                         <span>•</span>
                         <span className="text-[11px]">{acc.email}</span>
                       </div>
-                      <div className="text-[11px] text-[var(--brand-accent)] mt-1 font-semibold">
+                      <div className="text-[11px] text-[var(--ag-text-link)] mt-1 font-semibold">
                         {acc.badge}
                       </div>
                     </div>
-                    <ArrowRight className="w-4 h-4 text-[var(--brand-accent)] opacity-70 group-hover:opacity-100 group-hover:translate-x-1 transition shrink-0" />
+                    <ArrowRight className="w-4 h-4 text-[var(--ag-text-link)] opacity-70 group-hover:opacity-100 group-hover:translate-x-1 transition shrink-0" />
                   </button>
                 ))}
               </div>
@@ -288,11 +288,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onClose }) => {
               <div 
                 className="mt-4 p-3 rounded-xl border flex items-center gap-2.5 text-xs text-[var(--text-muted)]"
                 style={{
-                  backgroundColor: 'var(--bg-surface-soft)',
-                  borderColor: 'var(--border-color)',
+                  backgroundColor: 'var(--ag-bg-control-subtle)',
+                  borderColor: 'var(--ag-border-default)',
                 }}
               >
-                <Sparkles className="w-4 h-4 text-[var(--brand-accent)] shrink-0" />
+                <Sparkles className="w-4 h-4 text-[var(--ag-text-link)] shrink-0" />
                 <span>
                   <strong>Google OAuth 2.0 SSO</strong> connector placeholder is ready; multi-tenant identity federation will link to this boundary.
                 </span>
@@ -315,8 +315,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onClose }) => {
                     placeholder="admin@northstar.demo"
                     className="w-full border rounded-xl pl-9 pr-3 py-2 text-xs sm:text-sm focus:outline-none"
                     style={{
-                      backgroundColor: 'var(--input-bg)',
-                      borderColor: 'var(--input-border)',
+                      backgroundColor: 'var(--ag-bg-input)',
+                      borderColor: 'var(--ag-border-control)',
                       color: 'var(--text-primary)',
                     }}
                     required
@@ -337,8 +337,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onClose }) => {
                     placeholder="••••••••••••"
                     className="w-full border rounded-xl pl-9 pr-3 py-2 text-xs sm:text-sm focus:outline-none"
                     style={{
-                      backgroundColor: 'var(--input-bg)',
-                      borderColor: 'var(--input-border)',
+                      backgroundColor: 'var(--ag-bg-input)',
+                      borderColor: 'var(--ag-border-control)',
                       color: 'var(--text-primary)',
                     }}
                     required
@@ -351,8 +351,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onClose }) => {
                 disabled={isLoading}
                 className="w-full py-2.5 rounded-xl font-semibold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-2 cursor-pointer active:scale-95 disabled:opacity-50"
                 style={{
-                  backgroundColor: 'var(--brand-accent)',
-                  color: 'var(--cta-text)',
+                  backgroundColor: 'var(--ag-text-link)',
+                  color: 'var(--ag-text-on-cta)',
                 }}
               >
                 {isLoading ? 'Signing In...' : 'Sign In to Workspace'}
@@ -376,8 +376,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onClose }) => {
                     placeholder="Northstar Digital"
                     className="w-full border rounded-xl pl-9 pr-3 py-2 text-xs sm:text-sm focus:outline-none"
                     style={{
-                      backgroundColor: 'var(--input-bg)',
-                      borderColor: 'var(--input-border)',
+                      backgroundColor: 'var(--ag-bg-input)',
+                      borderColor: 'var(--ag-border-control)',
                       color: 'var(--text-primary)',
                     }}
                     required
@@ -396,8 +396,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onClose }) => {
                   placeholder="sarah.chen@northstar.demo"
                   className="w-full border rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none"
                   style={{
-                    backgroundColor: 'var(--input-bg)',
-                    borderColor: 'var(--input-border)',
+                    backgroundColor: 'var(--ag-bg-input)',
+                    borderColor: 'var(--ag-border-control)',
                     color: 'var(--text-primary)',
                   }}
                 />
@@ -414,8 +414,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onClose }) => {
                   placeholder="sarah_admin"
                   className="w-full border rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none"
                   style={{
-                    backgroundColor: 'var(--input-bg)',
-                    borderColor: 'var(--input-border)',
+                    backgroundColor: 'var(--ag-bg-input)',
+                    borderColor: 'var(--ag-border-control)',
                     color: 'var(--text-primary)',
                   }}
                   required
@@ -433,8 +433,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onClose }) => {
                   placeholder="••••••••••••"
                   className="w-full border rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none"
                   style={{
-                    backgroundColor: 'var(--input-bg)',
-                    borderColor: 'var(--input-border)',
+                    backgroundColor: 'var(--ag-bg-input)',
+                    borderColor: 'var(--ag-border-control)',
                     color: 'var(--text-primary)',
                   }}
                   required
@@ -446,8 +446,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onClose }) => {
                 disabled={isLoading}
                 className="w-full py-2.5 rounded-xl font-semibold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-2 cursor-pointer active:scale-95 disabled:opacity-50 mt-2"
                 style={{
-                  backgroundColor: 'var(--brand-accent)',
-                  color: 'var(--cta-text)',
+                  backgroundColor: 'var(--ag-text-link)',
+                  color: 'var(--ag-text-on-cta)',
                 }}
               >
                 {isLoading ? 'Creating Enterprise Account...' : 'Create Organization & Join'}
@@ -461,8 +461,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onClose }) => {
         <div 
           className="p-4 border-t flex items-center justify-between text-[11px]"
           style={{
-            backgroundColor: 'var(--bg-surface-soft)',
-            borderColor: 'var(--border-color)',
+            backgroundColor: 'var(--ag-bg-control-subtle)',
+            borderColor: 'var(--ag-border-default)',
             color: 'var(--text-muted)',
           }}
         >
@@ -473,8 +473,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onClose }) => {
                 className="px-2.5 py-1 rounded-xl border text-xs font-semibold transition cursor-pointer flex items-center gap-1.5"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-color)',
-                  color: 'var(--brand-accent)',
+                  borderColor: 'var(--ag-border-default)',
+                  color: 'var(--ag-text-link)',
                 }}
               >
                 <span>Continue as Guest</span>
@@ -483,7 +483,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess, onClose }) => {
             )}
             <span className="hidden sm:inline">Tenant Isolation Active</span>
           </div>
-          <span className="flex items-center gap-1 text-[var(--success)] font-semibold">
+          <span className="flex items-center gap-1 text-[var(--ag-status-success-fg)] font-semibold">
             <CheckCircle2 className="w-3.5 h-3.5" />
             Zero Data Leakage
           </span>

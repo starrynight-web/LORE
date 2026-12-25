@@ -22,11 +22,11 @@ function renderInline(text: string): React.ReactNode[] {
       return (
         <code
           key={i}
-          className="rounded px-1.5 py-0.5 font-mono text-[0.88em] border"
+          className="rounded border px-1.5 py-0.5 font-mono text-[0.88em]"
           style={{
-            backgroundColor: 'var(--ag-bg-control-subtle)',
+            backgroundColor: 'var(--ag-bg-code)',
             borderColor: 'var(--ag-border-subtle)',
-            color: 'var(--ag-text-primary)',
+            color: 'var(--ag-text-code)',
           }}
         >
           {part.slice(1, -1)}

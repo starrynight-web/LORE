@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState, useEffect } from 'react';
 import { 
@@ -504,7 +504,7 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
   const banners = (
     <>
       {message && (
-        <div role="status" className="flex items-center gap-2 rounded-[var(--ag-radius-lg)] px-3.5 py-2.5 text-[13px]" style={{ backgroundColor: 'var(--success-bg)', color: 'var(--success)' }}>
+        <div role="status" className="flex items-center gap-2 rounded-[var(--ag-radius-lg)] px-3.5 py-2.5 text-[13px]" style={{ backgroundColor: 'var(--ag-status-success-bg)', color: 'var(--ag-status-success-fg)' }}>
           <Check className="h-4 w-4 shrink-0" />
           <span className="min-w-0 flex-1">{message}</span>
           <button type="button" onClick={() => setMessage(null)} className="cursor-pointer opacity-70 hover:opacity-100" aria-label="Dismiss">
@@ -513,7 +513,7 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
         </div>
       )}
       {error && (
-        <div role="alert" className="flex items-center gap-2 rounded-[var(--ag-radius-lg)] px-3.5 py-2.5 text-[13px]" style={{ backgroundColor: 'var(--error-bg)', color: 'var(--error)' }}>
+        <div role="alert" className="flex items-center gap-2 rounded-[var(--ag-radius-lg)] px-3.5 py-2.5 text-[13px]" style={{ backgroundColor: 'var(--ag-status-error-bg)', color: 'var(--ag-status-error-fg)' }}>
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span className="min-w-0 flex-1">{error}</span>
           <button type="button" onClick={() => setError(null)} className="cursor-pointer opacity-70 hover:opacity-100" aria-label="Dismiss">
@@ -533,14 +533,14 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
           className="p-6 rounded-2xl border shadow-sm space-y-6"
           style={{
             backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-color)',
+            borderColor: 'var(--ag-border-default)',
           }}
         >
           {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4" style={{ borderColor: 'var(--border-color)' }}>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4" style={{ borderColor: 'var(--ag-border-default)' }}>
             <div>
               <h2 className="text-sm sm:text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-                <Shield className="w-4 h-4 text-[var(--brand-accent)]" />
+                <Shield className="w-4 h-4 text-[var(--ag-text-link)]" />
                 <span>Enterprise 9-Layer Governance Stack & Policy Engine</span>
               </h2>
               <p className="text-xs text-[var(--text-muted)] mt-0.5">
@@ -552,9 +552,9 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
               <span 
                 className="px-2.5 py-1 rounded-full text-[11px] font-bold border flex items-center gap-1.5"
                 style={{
-                  backgroundColor: 'var(--success-bg)',
-                  borderColor: 'var(--border-color)',
-                  color: 'var(--success)',
+                  backgroundColor: 'var(--ag-status-success-bg)',
+                  borderColor: 'var(--ag-border-default)',
+                  color: 'var(--ag-status-success-fg)',
                 }}
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
@@ -563,9 +563,9 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
               <span 
                 className="px-2.5 py-1 rounded-full text-[11px] font-mono border"
                 style={{
-                  backgroundColor: 'var(--bg-surface-soft)',
-                  borderColor: 'var(--border-color)',
-                  color: 'var(--brand-accent)',
+                  backgroundColor: 'var(--ag-bg-control-subtle)',
+                  borderColor: 'var(--ag-border-default)',
+                  color: 'var(--ag-text-link)',
                 }}
               >
                 Zero-Bypass Enforcement
@@ -576,7 +576,7 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
           {/* 9-Layer Architecture Matrix */}
           <div>
             <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] mb-3 flex items-center gap-2">
-              <Layers className="w-4 h-4 text-[var(--brand-accent)]" />
+              <Layers className="w-4 h-4 text-[var(--ag-text-link)]" />
               <span>Layer Status & Architectural Decision Gates</span>
             </h3>
 
@@ -594,10 +594,10 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
               ]).map((ly, idx) => (
                 <div 
                   key={idx}
-                  className="p-3.5 rounded-xl border flex flex-col justify-between space-y-2 transition-all hover:border-[var(--brand-accent)]"
+                  className="p-3.5 rounded-xl border flex flex-col justify-between space-y-2 transition-all hover:border-[var(--ag-text-link)]"
                   style={{
-                    backgroundColor: 'var(--bg-surface-soft)',
-                    borderColor: 'var(--border-color)',
+                    backgroundColor: 'var(--ag-bg-control-subtle)',
+                    borderColor: 'var(--ag-border-default)',
                   }}
                 >
                   <div className="space-y-1">
@@ -605,9 +605,9 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
                       <span 
                         className="px-2 py-0.5 rounded text-[10px] font-mono font-bold border"
                         style={{
-                          backgroundColor: 'var(--accent-light)',
-                          borderColor: 'var(--border-color)',
-                          color: 'var(--brand-accent)',
+                          backgroundColor: 'var(--ag-bg-selection)',
+                          borderColor: 'var(--ag-border-default)',
+                          color: 'var(--ag-text-link)',
                         }}
                       >
                         {ly.layer}
@@ -615,19 +615,19 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
                       <span 
                         className="text-[10px] font-bold px-2 py-0.5 rounded-full"
                         style={{
-                          backgroundColor: 'var(--success-bg)',
-                          color: 'var(--success)',
+                          backgroundColor: 'var(--ag-status-success-bg)',
+                          color: 'var(--ag-status-success-fg)',
                         }}
                       >
                         {ly.status.toUpperCase()}
                       </span>
                     </div>
                     <div className="font-bold text-xs text-[var(--text-primary)] pt-1">{ly.name}</div>
-                    <p className="text-[11px] italic text-[var(--brand-accent)] font-medium leading-snug">
+                    <p className="text-[11px] italic text-[var(--ag-text-link)] font-medium leading-snug">
                       &quot;{ly.decides}&quot;
                     </p>
                   </div>
-                  <div className="text-[10px] text-[var(--text-muted)] border-t pt-2" style={{ borderColor: 'var(--border-color)' }}>
+                  <div className="text-[10px] text-[var(--text-muted)] border-t pt-2" style={{ borderColor: 'var(--ag-border-default)' }}>
                     {ly.mechanism}
                   </div>
                 </div>
@@ -636,13 +636,13 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
           </div>
 
           {/* L4: Scoped Exceptions Policy Studio */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-2 border-t" style={{ borderColor: 'var(--border-color)' }}>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-2 border-t" style={{ borderColor: 'var(--ag-border-default)' }}>
             {/* Left: Active Exceptions */}
             <div className="lg:col-span-2 space-y-3">
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)] flex items-center gap-1.5">
-                    <Key className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
+                    <Key className="w-3.5 h-3.5 text-[var(--ag-text-link)]" />
                     <span>Active Scoped Exceptions (Layer 4)</span>
                   </h3>
                   <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
@@ -652,8 +652,8 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
                 <span 
                   className="px-2 py-0.5 rounded text-[10px] font-mono font-bold border"
                   style={{
-                    backgroundColor: 'var(--bg-surface-soft)',
-                    borderColor: 'var(--border-color)',
+                    backgroundColor: 'var(--ag-bg-control-subtle)',
+                    borderColor: 'var(--ag-border-default)',
                     color: 'var(--text-secondary)',
                   }}
                 >
@@ -668,21 +668,21 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
                       key={ex.id}
                       className="p-3 rounded-xl border text-xs space-y-1.5"
                       style={{
-                        backgroundColor: 'var(--bg-surface-soft)',
-                        borderColor: 'var(--border-color)',
+                        backgroundColor: 'var(--ag-bg-control-subtle)',
+                        borderColor: 'var(--ag-border-default)',
                       }}
                     >
                       <div className="flex items-center justify-between font-bold text-[var(--text-primary)]">
                         <div className="flex items-center gap-2">
                           <span>{ex.name}</span>
-                          <span className="font-mono text-[10px] text-[var(--brand-accent)]">[{ex.rule_code}]</span>
+                          <span className="font-mono text-[10px] text-[var(--ag-text-link)]">[{ex.rule_code}]</span>
                         </div>
                         <span 
                           className="px-2 py-0.5 rounded text-[10px] font-mono uppercase border"
                           style={{
-                            backgroundColor: 'var(--accent-light)',
-                            borderColor: 'var(--border-color)',
-                            color: 'var(--brand-accent)',
+                            backgroundColor: 'var(--ag-bg-selection)',
+                            borderColor: 'var(--ag-border-default)',
+                            color: 'var(--ag-text-link)',
                           }}
                         >
                           {ex.scope_type}: {ex.scope_value}
@@ -691,8 +691,8 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
                       <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
                         {ex.justification}
                       </p>
-                      <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)] pt-1 border-t" style={{ borderColor: 'var(--border-color)' }}>
-                        <span>Action: <strong className="uppercase text-[var(--brand-accent)]">{ex.action}</strong> • Override State: <strong className="text-[var(--text-primary)]">{ex.override_state}</strong></span>
+                      <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)] pt-1 border-t" style={{ borderColor: 'var(--ag-border-default)' }}>
+                        <span>Action: <strong className="uppercase text-[var(--ag-text-link)]">{ex.action}</strong> • Override State: <strong className="text-[var(--text-primary)]">{ex.override_state}</strong></span>
                         <span>Approved by: {ex.approved_by_username || 'Admin'}</span>
                       </div>
                     </div>
@@ -702,8 +702,8 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
                 <div 
                   className="p-6 rounded-xl border text-center text-xs text-[var(--text-muted)]"
                   style={{
-                    backgroundColor: 'var(--bg-surface-soft)',
-                    borderColor: 'var(--border-color)',
+                    backgroundColor: 'var(--ag-bg-control-subtle)',
+                    borderColor: 'var(--ag-border-default)',
                   }}
                 >
                   No custom scoped exceptions registered yet. Enterprise rules apply uniformly to all workspaces.
@@ -716,12 +716,12 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
               onSubmit={handleCreateException}
               className="p-4 rounded-xl border space-y-3"
               style={{
-                backgroundColor: 'var(--bg-surface-soft)',
-                borderColor: 'var(--border-color)',
+                backgroundColor: 'var(--ag-bg-control-subtle)',
+                borderColor: 'var(--ag-border-default)',
               }}
             >
               <div className="font-bold text-xs text-[var(--text-primary)] flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
+                <ShieldCheck className="w-3.5 h-3.5 text-[var(--ag-text-link)]" />
                 <span>Register Scoped Exception</span>
               </div>
 
@@ -736,8 +736,8 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
                   placeholder="e.g. EU Cloud Waiver #419"
                   className="w-full border rounded-lg px-2.5 py-1.5 text-xs focus:outline-none"
                   style={{
-                    backgroundColor: 'var(--input-bg)',
-                    borderColor: 'var(--input-border)',
+                    backgroundColor: 'var(--ag-bg-input)',
+                    borderColor: 'var(--ag-border-control)',
                     color: 'var(--text-primary)',
                   }}
                 />
@@ -755,8 +755,8 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
                     placeholder="CLOUD-001"
                     className="w-full border rounded-lg px-2.5 py-1.5 text-xs font-mono focus:outline-none"
                     style={{
-                      backgroundColor: 'var(--input-bg)',
-                      borderColor: 'var(--input-border)',
+                      backgroundColor: 'var(--ag-bg-input)',
+                      borderColor: 'var(--ag-border-control)',
                       color: 'var(--text-primary)',
                     }}
                   />
@@ -770,8 +770,8 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
                     onChange={(e) => setNewException({ ...newException, scope_type: e.target.value })}
                     className="w-full border rounded-lg px-2 py-1.5 text-xs focus:outline-none cursor-pointer"
                     style={{
-                      backgroundColor: 'var(--input-bg)',
-                      borderColor: 'var(--input-border)',
+                      backgroundColor: 'var(--ag-bg-input)',
+                      borderColor: 'var(--ag-border-control)',
                       color: 'var(--text-primary)',
                     }}
                   >
@@ -794,8 +794,8 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
                   placeholder="e.g. engineering or AWS-GovCloud"
                   className="w-full border rounded-lg px-2.5 py-1.5 text-xs focus:outline-none"
                   style={{
-                    backgroundColor: 'var(--input-bg)',
-                    borderColor: 'var(--input-border)',
+                    backgroundColor: 'var(--ag-bg-input)',
+                    borderColor: 'var(--ag-border-control)',
                     color: 'var(--text-primary)',
                   }}
                 />
@@ -812,8 +812,8 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
                   placeholder="Official audit committee rationale..."
                   className="w-full border rounded-lg px-2.5 py-1.5 text-xs focus:outline-none resize-none"
                   style={{
-                    backgroundColor: 'var(--input-bg)',
-                    borderColor: 'var(--input-border)',
+                    backgroundColor: 'var(--ag-bg-input)',
+                    borderColor: 'var(--ag-border-control)',
                     color: 'var(--text-primary)',
                   }}
                 />
@@ -824,8 +824,8 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
                 disabled={submittingException}
                 className="w-full py-2 rounded-xl text-xs font-semibold shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 disabled:opacity-50"
                 style={{
-                  backgroundColor: 'var(--brand-accent)',
-                  color: 'var(--cta-text)',
+                  backgroundColor: 'var(--ag-text-link)',
+                  color: 'var(--ag-text-on-cta)',
                 }}
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
@@ -835,29 +835,29 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
           </div>
 
           {/* L2 Precedence Ladder Reference */}
-          <div className="pt-2 border-t space-y-2" style={{ borderColor: 'var(--border-color)' }}>
+          <div className="pt-2 border-t space-y-2" style={{ borderColor: 'var(--ag-border-default)' }}>
             <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1.5">
-              <Scale className="w-3.5 h-3.5 text-[var(--brand-accent)]" />
+              <Scale className="w-3.5 h-3.5 text-[var(--ag-text-link)]" />
               <span>Layer 2: Governed 9-State Precedence Ladder (lore.md §3)</span>
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-9 gap-1.5 text-center">
               {[
-                { rank: 1, state: 'denied', dir: 'stop', color: 'var(--error)' },
-                { rank: 2, state: 'violation', dir: 'stop', color: 'var(--error)' },
-                { rank: 3, state: 'conflicting', dir: 'ask_user', color: 'var(--warning)' },
-                { rank: 4, state: 'insufficient', dir: 'ask_user', color: 'var(--warning)' },
+                { rank: 1, state: 'denied', dir: 'stop', color: 'var(--ag-status-error-fg)' },
+                { rank: 2, state: 'violation', dir: 'stop', color: 'var(--ag-status-error-fg)' },
+                { rank: 3, state: 'conflicting', dir: 'ask_user', color: 'var(--ag-status-warning-fg)' },
+                { rank: 4, state: 'insufficient', dir: 'ask_user', color: 'var(--ag-status-warning-fg)' },
                 { rank: 5, state: 'abstain', dir: 'ask_user', color: 'var(--text-muted)' },
-                { rank: 6, state: 'human_review', dir: 'escalate', color: 'var(--brand-accent)' },
-                { rank: 7, state: 'qualified', dir: 'proceed_cite', color: 'var(--warning)' },
-                { rank: 8, state: 'supported', dir: 'proceed_cite', color: 'var(--success)' },
+                { rank: 6, state: 'human_review', dir: 'escalate', color: 'var(--ag-text-link)' },
+                { rank: 7, state: 'qualified', dir: 'proceed_cite', color: 'var(--ag-status-warning-fg)' },
+                { rank: 8, state: 'supported', dir: 'proceed_cite', color: 'var(--ag-status-success-fg)' },
                 { rank: 9, state: 'no_knowledge', dir: 'proceed', color: 'var(--text-muted)' },
               ].map((item) => (
                 <div 
                   key={item.rank}
                   className="p-2 rounded-lg border text-[10px] space-y-0.5"
                   style={{
-                    backgroundColor: 'var(--bg-surface-soft)',
-                    borderColor: 'var(--border-color)',
+                    backgroundColor: 'var(--ag-bg-control-subtle)',
+                    borderColor: 'var(--ag-border-default)',
                   }}
                 >
                   <div className="font-mono text-[9px] text-[var(--text-muted)]">#{item.rank}</div>
@@ -902,7 +902,7 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
                       className={`ag-nav-item flex shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap text-left text-[13px] transition-colors md:w-full ${
                         active ? 'ag-nav-item-active font-medium' : 'border border-transparent hover:bg-[var(--ag-bg-control-subtle)]'
                       }`}
-                      style={{ color: item.danger ? 'var(--error)' : active ? 'var(--ag-text-primary)' : 'var(--ag-text-secondary)' }}
+                      style={{ color: item.danger ? 'var(--ag-status-error-fg)' : active ? 'var(--ag-text-primary)' : 'var(--ag-text-secondary)' }}
                     >
                       <item.icon className="h-4 w-4 shrink-0 stroke-[1.75]" aria-hidden />
                       {item.label}
@@ -977,7 +977,7 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
                       {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </div>
-                  {groqStatus?.error && <p className="mt-1.5 text-[12px] text-[var(--error)]">{groqStatus.error}</p>}
+                  {groqStatus?.error && <p className="mt-1.5 text-[12px] text-[var(--ag-status-error-fg)]">{groqStatus.error}</p>}
                 </SettingRow>
                 <SettingRow label="Model" htmlFor="groq-model">
                   <select id="groq-model" value={groqModel} onChange={(e) => setGroqModel(e.target.value)} className={`${inputClass} cursor-pointer`}>
@@ -1112,7 +1112,7 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
                       <span className="truncate font-mono text-[11.5px] text-[var(--ag-text-muted)]">{MCP_CONFIG_PATH[mcpPlatform]}</span>
                       <span className="flex shrink-0 items-center gap-1">
                         <button type="button" onClick={handleCopyMcp} className={ghostBtn}>
-                          {copiedMcp ? <Check className="h-3.5 w-3.5 text-[var(--success)]" /> : <Copy className="h-3.5 w-3.5" />}
+                          {copiedMcp ? <Check className="h-3.5 w-3.5 text-[var(--ag-status-success-fg)]" /> : <Copy className="h-3.5 w-3.5" />}
                           {copiedMcp ? 'Copied' : 'Copy'}
                         </button>
                         <button type="button" onClick={handleDownloadMcp} className={ghostBtn}>
@@ -1188,7 +1188,7 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
                       </div>
                       <span className="shrink-0 text-[12px] capitalize text-[var(--ag-text-secondary)]">{m.role}</span>
                       {isOwnerOrAdmin && m.role !== 'owner' ? (
-                        <button type="button" onClick={() => handleRemoveMember(m.id)} className={`${ghostBtn} hover:text-[var(--error)]`} aria-label={`Remove ${name}`}>
+                        <button type="button" onClick={() => handleRemoveMember(m.id)} className={`${ghostBtn} hover:text-[var(--ag-status-error-fg)]`} aria-label={`Remove ${name}`}>
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       ) : (
@@ -1210,7 +1210,7 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
                         </div>
                       </div>
                       <button type="button" onClick={() => copyToClipboard(inv.token)} className={ghostBtn}>
-                        {copiedToken === inv.token ? <Check className="h-3.5 w-3.5 text-[var(--success)]" /> : <Copy className="h-3.5 w-3.5" />}
+                        {copiedToken === inv.token ? <Check className="h-3.5 w-3.5 text-[var(--ag-status-success-fg)]" /> : <Copy className="h-3.5 w-3.5" />}
                         {copiedToken === inv.token ? 'Copied' : 'Copy invite token'}
                       </button>
                     </div>
@@ -1242,8 +1242,8 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
                       className="flex flex-col rounded-[var(--ag-radius-xl)] border p-5"
                       style={{
                         backgroundColor: 'var(--ag-bg-surface)',
-                        borderColor: isCurrent ? 'var(--brand-accent)' : 'var(--ag-border-default)',
-                        boxShadow: isCurrent ? '0 0 0 1px var(--brand-accent)' : undefined,
+                        borderColor: isCurrent ? 'var(--ag-text-link)' : 'var(--ag-border-default)',
+                        boxShadow: isCurrent ? '0 0 0 1px var(--ag-text-link)' : undefined,
                       }}
                     >
                       <div className="flex items-baseline justify-between gap-2">
@@ -1264,7 +1264,7 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
                       </ul>
                       <div className="mt-auto pt-5">
                         {isCurrent ? (
-                          <span className="text-[12.5px] font-medium text-[var(--brand-accent)]">Current plan</span>
+                          <span className="text-[12.5px] font-medium text-[var(--ag-text-link)]">Current plan</span>
                         ) : isOwnerOrAdmin ? (
                           <button type="button" onClick={() => handleChangePlan(p.slug)} className={secondaryBtn}>
                             Switch to {p.name}
@@ -1301,9 +1301,9 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
                       >
                         <span
                           className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full border"
-                          style={{ borderColor: selected ? 'var(--brand-accent)' : 'var(--ag-border-control)' }}
+                          style={{ borderColor: selected ? 'var(--ag-text-link)' : 'var(--ag-border-control)' }}
                         >
-                          {selected && <span className="h-2 w-2 rounded-full bg-[var(--brand-accent)]" />}
+                          {selected && <span className="h-2 w-2 rounded-full bg-[var(--ag-text-link)]" />}
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block text-[13px] font-medium text-[var(--ag-text-primary)]">{region.name}</span>
@@ -1317,7 +1317,7 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
               </SettingsCard>
 
               <SettingsCard title="Compliance packs" description="Adding a pack loads its rules into the policy engine and ranks its sources on the authority ladder.">
-                {packMessage && <p className="py-3 text-[12.5px] text-[var(--success)]">{packMessage}</p>}
+                {packMessage && <p className="py-3 text-[12.5px] text-[var(--ag-status-success-fg)]">{packMessage}</p>}
                 {packs.map((pack) => {
                   const evidence = pack.evidence_types_required || pack.evidence_requirements?.map((r) => r.evidence_type) || [];
                   const isProvisioning = provisioningPackId === pack.id;
@@ -1346,8 +1346,8 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
             <>
               <SectionHeader title="Danger zone" description="Irreversible actions for the current workspace." />
 
-              {purgeSuccessMsg && <p className="text-[13px] text-[var(--success)]">{purgeSuccessMsg}</p>}
-              {purgeError && <p className="text-[13px] text-[var(--error)]">{purgeError}</p>}
+              {purgeSuccessMsg && <p className="text-[13px] text-[var(--ag-status-success-fg)]">{purgeSuccessMsg}</p>}
+              {purgeError && <p className="text-[13px] text-[var(--ag-status-error-fg)]">{purgeError}</p>}
 
               <SettingsCard
                 danger
@@ -1364,7 +1364,7 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
                     disabled={!purgeUnderstood || purgeConfirmText.trim() !== 'DELETE' || isPurging || !currentWorkspace}
                     onClick={handlePurgeDatabase}
                     className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[var(--ag-radius-lg)] px-3.5 text-[13px] font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-                    style={{ backgroundColor: 'var(--error)' }}
+                    style={{ backgroundColor: 'var(--ag-status-error-fg)' }}
                   >
                     {isPurging ? 'Deleting…' : 'Delete workspace data'}
                   </button>
@@ -1375,12 +1375,12 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
                 </SettingRow>
                 <div className="space-y-3 py-4">
                   <label className="flex cursor-pointer items-start gap-2.5 text-[13px] text-[var(--ag-text-primary)]">
-                    <input type="checkbox" checked={purgeUnderstood} onChange={(e) => setPurgeUnderstood(e.target.checked)} className="mt-0.5 h-4 w-4 cursor-pointer accent-[var(--error)]" />
+                    <input type="checkbox" checked={purgeUnderstood} onChange={(e) => setPurgeUnderstood(e.target.checked)} className="mt-0.5 h-4 w-4 cursor-pointer accent-[var(--ag-status-error-fg)]" />
                     I understand this can&apos;t be undone.
                   </label>
                   <div>
                     <label htmlFor="purge-confirm" className="mb-1.5 block text-[12px] text-[var(--ag-text-secondary)]">
-                      Type <span className="font-mono font-semibold text-[var(--error)]">DELETE</span> to confirm
+                      Type <span className="font-mono font-semibold text-[var(--ag-status-error-fg)]">DELETE</span> to confirm
                     </label>
                     <input id="purge-confirm" value={purgeConfirmText} onChange={(e) => setPurgeConfirmText(e.target.value)} autoComplete="off" className={`${inputClass} max-w-xs font-mono`} />
                   </div>

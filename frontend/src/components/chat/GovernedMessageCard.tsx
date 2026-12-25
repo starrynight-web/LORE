@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useMemo, useState } from 'react';
 import {
@@ -128,7 +128,7 @@ export const GovernedMessageCard: React.FC<GovernedMessageCardProps> = ({
             className="inline-flex max-w-full items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[12px]"
             style={{ borderColor: 'var(--ag-border-default)', backgroundColor: 'var(--ag-bg-surface)' }}
           >
-            <Paperclip className="h-3.5 w-3.5 shrink-0 text-[var(--brand-accent)]" />
+            <Paperclip className="h-3.5 w-3.5 shrink-0 text-[var(--ag-text-link)]" />
             <span className="truncate font-medium text-[var(--ag-text-primary)]">{attachedDoc.filename}</span>
             <span className="shrink-0 text-[var(--ag-text-muted)]">
               {[attachedDoc.doc_type, attachedDoc.pages_count > 0 && `${attachedDoc.pages_count} pp`, 'reviewed ephemerally']
@@ -143,7 +143,7 @@ export const GovernedMessageCard: React.FC<GovernedMessageCardProps> = ({
 
   if (message.status === 'failed') {
     return (
-      <div className="flex items-start gap-3 rounded-xl px-4 py-3" style={{ backgroundColor: 'var(--error-bg)', color: 'var(--error)' }} role="alert">
+      <div className="flex items-start gap-3 rounded-xl border border-[var(--ag-status-error-fg)]/25 px-4 py-3" style={{ backgroundColor: 'var(--ag-status-error-bg)', color: 'var(--ag-status-error-fg)' }} role="alert">
         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
         <div className="min-w-0 flex-1 space-y-1">
           <p className="text-[13px] font-semibold">The governed query failed</p>
@@ -155,7 +155,7 @@ export const GovernedMessageCard: React.FC<GovernedMessageCardProps> = ({
           <button
             type="button"
             onClick={() => onRetry(message.content)}
-            className="ag-control-btn inline-flex h-8 shrink-0 items-center gap-1.5 px-2.5 text-[12px] font-medium text-[var(--ag-text-primary)]"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--ag-border-control)] bg-[var(--ag-bg-surface)] px-2.5 text-[12px] font-medium text-[var(--ag-text-primary)] hover:bg-[var(--ag-bg-control)]"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Retry
@@ -170,7 +170,7 @@ export const GovernedMessageCard: React.FC<GovernedMessageCardProps> = ({
   const canAttest = message.governance_state === 'supported' || message.governance_state === 'qualified' || !!zkEnvelope;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 rounded-xl border border-[var(--ag-border-default)] bg-[var(--ag-bg-surface)] p-5 shadow-[var(--lore-card-shadow)]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <VerdictLine state={message.governance_state} directive={message.governance_directive} />
         <span
@@ -187,8 +187,8 @@ export const GovernedMessageCard: React.FC<GovernedMessageCardProps> = ({
       <RichText text={message.content} className="text-[15px] leading-7 text-[var(--ag-text-primary)]" />
 
       {message.evidence_missing && message.evidence_missing.length > 0 && (
-        <div className="space-y-1.5 rounded-xl px-4 py-3" style={{ backgroundColor: 'var(--warning-bg)' }}>
-          <p className="flex items-center gap-1.5 text-[12px] font-semibold" style={{ color: 'var(--warning)' }}>
+        <div className="space-y-1.5 rounded-xl border border-[var(--ag-status-warning-fg)]/25 px-4 py-3" style={{ backgroundColor: 'var(--ag-status-warning-bg)' }}>
+          <p className="flex items-center gap-1.5 text-[12px] font-semibold" style={{ color: 'var(--ag-status-warning-fg)' }}>
             <AlertTriangle className="h-3.5 w-3.5" />
             Missing mandatory evidence
           </p>
@@ -213,14 +213,14 @@ export const GovernedMessageCard: React.FC<GovernedMessageCardProps> = ({
               type="button"
               onClick={() => onOpenSources?.(effectiveCitations, g.firstIndex)}
               title={`${g.title} · authority rank ${g.rank}${g.direct ? ' · direct evidence' : ''}`}
-              className="inline-flex h-7 max-w-[260px] cursor-pointer items-center gap-1.5 rounded-full border pl-1 pr-2.5 text-[12px] text-[var(--ag-text-secondary)] transition-colors hover:border-[var(--brand-accent)] hover:text-[var(--ag-text-primary)]"
-              style={{ borderColor: 'var(--ag-border-default)', backgroundColor: 'var(--ag-bg-surface)' }}
+              className="inline-flex h-7 max-w-[260px] cursor-pointer items-center gap-1.5 rounded-full border pl-1 pr-2.5 text-[12px] transition-colors hover:border-[var(--ag-border-selection)]"
+              style={{ borderColor: 'color-mix(in srgb, var(--ag-status-success-fg) 25%, transparent)', backgroundColor: 'var(--ag-status-success-bg)', color: 'var(--ag-status-success-fg)' }}
             >
               <span
-                className="rounded-full px-1.5 py-px text-[10px] font-semibold tabular-nums"
+                className="rounded-full px-1.5 py-px font-mono text-[10px] font-semibold tabular-nums"
                 style={{
-                  backgroundColor: g.direct ? 'var(--brand-accent)' : 'var(--ag-bg-control)',
-                  color: g.direct ? '#fff' : 'var(--ag-text-secondary)',
+                  backgroundColor: g.direct ? 'var(--ag-chart-1)' : 'var(--ag-bg-control)',
+                  color: g.direct ? '#0a0a0c' : 'var(--ag-text-secondary)',
                 }}
               >
                 R{g.rank}
@@ -243,7 +243,7 @@ export const GovernedMessageCard: React.FC<GovernedMessageCardProps> = ({
             <ShieldCheck className="h-3.5 w-3.5" />
             <span>
               Checked by {layerSummary.total} governance layers
-              <span style={{ color: layerSummary.flagged ? 'var(--warning)' : 'var(--success)' }}>
+              <span style={{ color: layerSummary.flagged ? 'var(--ag-status-warning-fg)' : 'var(--ag-status-success-fg)' }}>
                 {' '}· {layerSummary.flagged ? `${layerSummary.flagged} flagged` : 'all clear'}
               </span>
             </span>
@@ -251,7 +251,7 @@ export const GovernedMessageCard: React.FC<GovernedMessageCardProps> = ({
             <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showLayers ? 'rotate-180' : ''}`} />
           </button>
           {showLayers && (
-            <div className="mt-2 rounded-xl border px-3.5 py-3" style={{ borderColor: 'var(--ag-border-default)' }}>
+            <div className="mt-2">
               <LayerCheckList breakdown={layersBreakdown} state={message.governance_state} />
             </div>
           )}
@@ -317,20 +317,20 @@ export const GovernedMessageCard: React.FC<GovernedMessageCardProps> = ({
               className="w-full max-w-xl rounded-2xl border p-6 space-y-4 shadow-2xl relative"
               style={{
                 backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-color)',
+                borderColor: 'var(--ag-border-default)',
                 color: 'var(--text-primary)'
               }}
             >
               <button 
                 onClick={() => setShowZkModal(false)}
-                className="absolute top-4 right-4 p-1.5 rounded-lg border hover:bg-[var(--accent-light)] transition"
-                style={{ borderColor: 'var(--border-color)' }}
+                className="absolute top-4 right-4 p-1.5 rounded-lg border hover:bg-[var(--ag-bg-selection)] transition"
+                style={{ borderColor: 'var(--ag-border-default)' }}
               >
                 <X className="w-4 h-4 text-[var(--text-muted)]" />
               </button>
 
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-[var(--accent-light)] text-[var(--brand-accent)]">
+                <div className="p-2 rounded-xl bg-[var(--ag-bg-selection)] text-[var(--ag-text-link)]">
                   <Key className="w-5 h-5" />
                 </div>
                 <div>
@@ -339,9 +339,9 @@ export const GovernedMessageCard: React.FC<GovernedMessageCardProps> = ({
                     <span 
                       className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border"
                       style={{
-                        backgroundColor: zkEnvelope.proof_system.includes('noir') ? 'var(--success-bg)' : 'var(--accent-light)',
-                        borderColor: 'var(--border-color)',
-                        color: zkEnvelope.proof_system.includes('noir') ? 'var(--success)' : 'var(--brand-accent)',
+                        backgroundColor: zkEnvelope.proof_system.includes('noir') ? 'var(--ag-status-success-bg)' : 'var(--ag-bg-selection)',
+                        borderColor: 'var(--ag-border-default)',
+                        color: zkEnvelope.proof_system.includes('noir') ? 'var(--ag-status-success-fg)' : 'var(--ag-text-link)',
                       }}
                     >
                       {zkEnvelope.proof_system.includes('noir') ? 'ZK-SNARK Verified (Zero-Leakage)' : 'ZKP-Lite Merkle Proof'}
@@ -354,8 +354,8 @@ export const GovernedMessageCard: React.FC<GovernedMessageCardProps> = ({
               </div>
 
               {/* Zero-Leakage Notice */}
-              <div className="p-3 rounded-xl border bg-[var(--bg-surface-soft)] text-xs space-y-1" style={{ borderColor: 'var(--border-color)' }}>
-                <div className="font-bold flex items-center gap-1.5 text-[var(--success)]">
+              <div className="p-3 rounded-xl border bg-[var(--ag-bg-control-subtle)] text-xs space-y-1" style={{ borderColor: 'var(--ag-border-default)' }}>
+                <div className="font-bold flex items-center gap-1.5 text-[var(--ag-status-success-fg)]">
                   <ShieldCheck className="w-4 h-4" />
                   <span>Zero-Leakage Cryptographic Assurance</span>
                 </div>
@@ -370,19 +370,19 @@ export const GovernedMessageCard: React.FC<GovernedMessageCardProps> = ({
                   Public Inputs (Safe for External Verification)
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
-                  <div className="p-2 rounded-lg border bg-[var(--bg-surface-soft)]" style={{ borderColor: 'var(--border-color)' }}>
+                  <div className="p-2 rounded-lg border bg-[var(--ag-bg-control-subtle)]" style={{ borderColor: 'var(--ag-border-default)' }}>
                     <div className="text-[9px] uppercase text-[var(--text-muted)]">State Root</div>
-                    <div className="truncate font-bold text-[var(--brand-accent)]">{zkEnvelope.workspace_state_root}</div>
+                    <div className="truncate font-bold text-[var(--ag-text-link)]">{zkEnvelope.workspace_state_root}</div>
                   </div>
-                  <div className="p-2 rounded-lg border bg-[var(--bg-surface-soft)]" style={{ borderColor: 'var(--border-color)' }}>
+                  <div className="p-2 rounded-lg border bg-[var(--ag-bg-control-subtle)]" style={{ borderColor: 'var(--ag-border-default)' }}>
                     <div className="text-[9px] uppercase text-[var(--text-muted)]">Proof System</div>
                     <div className="font-bold">{zkEnvelope.proof_system}</div>
                   </div>
-                  <div className="p-2 rounded-lg border bg-[var(--bg-surface-soft)]" style={{ borderColor: 'var(--border-color)' }}>
+                  <div className="p-2 rounded-lg border bg-[var(--ag-bg-control-subtle)]" style={{ borderColor: 'var(--ag-border-default)' }}>
                     <div className="text-[9px] uppercase text-[var(--text-muted)]">Decision Type</div>
                     <div>{zkEnvelope.public_inputs?.decision_type || 'general_inquiry'}</div>
                   </div>
-                  <div className="p-2 rounded-lg border bg-[var(--bg-surface-soft)]" style={{ borderColor: 'var(--border-color)' }}>
+                  <div className="p-2 rounded-lg border bg-[var(--ag-bg-control-subtle)]" style={{ borderColor: 'var(--ag-border-default)' }}>
                     <div className="text-[9px] uppercase text-[var(--text-muted)]">Authority Floor</div>
                     <div>&gt;= {zkEnvelope.public_inputs?.required_authority_floor || 4}</div>
                   </div>
@@ -390,7 +390,7 @@ export const GovernedMessageCard: React.FC<GovernedMessageCardProps> = ({
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-2 pt-2 border-t" style={{ borderColor: 'var(--border-color)' }}>
+              <div className="flex items-center justify-end gap-2 pt-2 border-t" style={{ borderColor: 'var(--ag-border-default)' }}>
                 <button
                   type="button"
                   onClick={() => {
@@ -398,16 +398,16 @@ export const GovernedMessageCard: React.FC<GovernedMessageCardProps> = ({
                     setZkCopied(true);
                     setTimeout(() => setZkCopied(false), 2000);
                   }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold hover:bg-[var(--accent-light)] transition cursor-pointer"
-                  style={{ borderColor: 'var(--border-color)' }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold hover:bg-[var(--ag-bg-selection)] transition cursor-pointer"
+                  style={{ borderColor: 'var(--ag-border-default)' }}
                 >
-                  {zkCopied ? <Check className="w-3.5 h-3.5 text-[var(--success)]" /> : <Copy className="w-3.5 h-3.5" />}
+                  {zkCopied ? <Check className="w-3.5 h-3.5 text-[var(--ag-status-success-fg)]" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{zkCopied ? 'Copied JSON' : 'Copy Proof Envelope'}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowZkModal(false)}
-                  className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-[var(--brand-accent)] text-white hover:opacity-90 transition cursor-pointer"
+                  className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-[var(--ag-text-link)] text-white hover:opacity-90 transition cursor-pointer"
                 >
                   Close
                 </button>

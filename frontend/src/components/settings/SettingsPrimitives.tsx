@@ -1,9 +1,9 @@
-'use client';
+﻿'use client';
 
 import React from 'react';
 
 export const inputClass =
-  'h-9 w-full rounded-[var(--ag-radius-md)] border border-[var(--ag-border-control)] bg-[var(--ag-bg-surface)] px-3 text-[13px] text-[var(--ag-text-primary)] placeholder:text-[var(--ag-text-muted)] focus:border-[var(--brand-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-light)]';
+  'h-9 w-full rounded-[var(--ag-radius-md)] border border-[var(--ag-border-control)] bg-[var(--ag-bg-surface)] px-3 text-[13px] text-[var(--ag-text-primary)] placeholder:text-[var(--ag-text-muted)] focus:border-[var(--ag-text-link)] focus:outline-none focus:ring-2 focus:ring-[var(--ag-bg-selection)]';
 
 export const primaryBtn =
   'ag-cta-primary inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 px-3.5 text-[13px] font-medium transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40';
@@ -43,14 +43,14 @@ export function SettingsCard({
       className="overflow-hidden rounded-[var(--ag-radius-xl)] border"
       style={{
         backgroundColor: 'var(--ag-bg-surface)',
-        borderColor: danger ? 'color-mix(in srgb, var(--error) 35%, var(--ag-border-default))' : 'var(--ag-border-default)',
+        borderColor: danger ? 'color-mix(in srgb, var(--ag-status-error-fg) 35%, var(--ag-border-default))' : 'var(--ag-border-default)',
       }}
     >
       {(title || aside) && (
         <div className="flex items-start justify-between gap-4 px-5 pt-4">
           <div className="min-w-0">
             {title && (
-              <h3 className="text-[14px] font-semibold" style={{ color: danger ? 'var(--error)' : 'var(--ag-text-primary)' }}>
+              <h3 className="text-[14px] font-semibold" style={{ color: danger ? 'var(--ag-status-error-fg)' : 'var(--ag-text-primary)' }}>
                 {title}
               </h3>
             )}
@@ -108,7 +108,7 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
       aria-label={label}
       onClick={() => onChange(!checked)}
       className="relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors"
-      style={{ backgroundColor: checked ? 'var(--brand-accent)' : 'var(--ag-bg-control)', boxShadow: 'inset 0 0 0 1px var(--ag-border-control)' }}
+      style={{ backgroundColor: checked ? 'var(--ag-text-link)' : 'var(--ag-bg-control)', boxShadow: 'inset 0 0 0 1px var(--ag-border-control)' }}
     >
       <span
         className="inline-block h-4 w-4 rounded-full bg-white shadow transition-transform"
@@ -119,7 +119,7 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
 }
 
 export function StatusText({ tone, children }: { tone: 'ok' | 'error' | 'muted' | 'warn'; children: React.ReactNode }) {
-  const color = tone === 'ok' ? 'var(--success)' : tone === 'error' ? 'var(--error)' : tone === 'warn' ? 'var(--warning)' : 'var(--ag-text-muted)';
+  const color = tone === 'ok' ? 'var(--ag-status-success-fg)' : tone === 'error' ? 'var(--ag-status-error-fg)' : tone === 'warn' ? 'var(--ag-status-warning-fg)' : 'var(--ag-text-muted)';
   return (
     <span className="inline-flex items-center gap-1.5 text-[12px]" style={{ color }}>
       <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color }} />
@@ -167,7 +167,7 @@ export function Segmented<T extends string>({
 
 export function Meter({ label, used, max, unit = '' }: { label: string; used: number; max: number; unit?: string }) {
   const pct = max ? Math.min(100, (used / max) * 100) : 0;
-  const color = pct >= 90 ? 'var(--error)' : pct >= 75 ? 'var(--warning)' : 'var(--brand-accent)';
+  const color = pct >= 90 ? 'var(--ag-status-error-fg)' : pct >= 75 ? 'var(--ag-status-warning-fg)' : 'var(--ag-text-link)';
   return (
     <div className="space-y-2">
       <div className="flex items-baseline justify-between gap-2 text-[13px]">
