@@ -1,83 +1,136 @@
+/*!
+ * Vendored UI utilities: shadcn@4.22.1 - dist/tailwind.css (see ./ui-utilities.css).
+ *
+ * MIT License
+ *
+ * Copyright (c) 2023 shadcn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "./ui-utilities.css";
 
-@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant dark (&:is(.dark *));
 
-/* Antigravity Dashboard tokens — Lore Team (Figma 27:638 / 27:1002) */
-:root,
-html:not(.dark) {
+:root {
+  /* Antigravity Dashboard Design System — Light Mode */
+  --ag-bg-canvas: #ececf2;
+  --ag-border-canvas: rgba(20, 22, 30, 0.08);
   --ag-bg-shell: #f4f4f8;
-  --ag-bg-surface: #ffffff;
+  --ag-bg-surface: rgba(255, 255, 255, 0.88);
+  --ag-bg-surface-elevated: #ffffff;
+  --ag-border-default: rgba(20, 22, 30, 0.08);
+  --ag-border-subtle: rgba(20, 22, 30, 0.06);
+  --ag-border-active: #dedede;
   --ag-bg-control: #eaeaeb;
   --ag-bg-control-subtle: #f2f2f6;
-  --ag-bg-code: #f5f5f5;
-  --ag-bg-cta-primary: #0a0a0c;
-  --ag-border-subtle: #ececf0;
   --ag-border-control: #dedede;
-  --ag-border-default: #e4e4e8;
-  --ag-border-canvas: rgba(20, 22, 30, 0.08);
-  --ag-text-primary: #0a0a0c;
-  --ag-text-secondary: #52525b;
-  --ag-text-muted: #71717a;
-  --ag-text-code: #5f52c4;
+  --ag-bg-input: rgba(255, 255, 255, 0.88);
+  --ag-bg-segmented-active: #ffffff;
+  --ag-bg-cta-primary: #0a0a0c;
   --ag-text-on-cta: #ffffff;
-  --ag-radius-md: 8px;
-  --ag-radius-lg: 10px;
-  --ag-radius-xl: 12px;
-  --ag-shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 3px rgba(0, 0, 0, 0.05);
+  --ag-text-primary: #18191d;
+  --ag-text-secondary: #52525b;
+  --ag-text-muted: #686b75;
+  --ag-text-link: #5f52c4;
+  --ag-bg-code: #f2f2f6;
+  --ag-text-code: #5f52c4;
+  --ag-bg-selection: rgba(165, 155, 243, 0.14);
+  --ag-border-selection: rgba(124, 111, 214, 0.35);
+  --ag-border-focus: #a59bf3;
+  --ag-chart-1: #7c6fd6;
+  --ag-chart-3: #8fbc8f;
+  --ag-chart-grid: rgba(20, 22, 30, 0.06);
   --ag-status-success-fg: #3d7047;
-  --ag-status-success-bg: #e8f3e8;
+  --ag-status-success-bg: rgba(143, 188, 143, 0.24);
   --ag-status-warning-fg: #b45309;
   --ag-status-warning-bg: #fffbeb;
   --ag-status-error-fg: #dc2626;
   --ag-status-error-bg: #fef2f2;
-  --lore-canvas: radial-gradient(circle at 8% 88%, rgba(165, 155, 243, 0.28) 0%, transparent 42%),
-    radial-gradient(circle at 92% 8%, rgba(143, 188, 143, 0.18) 0%, transparent 40%),
-    linear-gradient(180deg, #f7f7fb 0%, #f3f3f8 100%);
-  color-scheme: light;
-}
+  --ag-highlight-bevel-top: rgba(255, 255, 255, 0.9);
+  --ag-highlight-bevel-soft: rgba(255, 255, 255, 0.9);
+  --ag-radius-md: 8px;
+  --ag-radius-lg: 10px;
+  --ag-radius-xl: 12px;
+  --ag-shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 3px rgba(0, 0, 0, 0.05);
 
-.dark {
-  --ag-bg-shell: #111114;
-  --ag-bg-surface: #131317;
-  --ag-bg-control: #1f1f24;
-  --ag-bg-control-subtle: #17171b;
-  --ag-bg-code: #121213;
-  --ag-bg-cta-primary: #ffffff;
-  --ag-border-subtle: #17171b;
-  --ag-border-control: #2c2c31;
-  --ag-border-default: #212126;
-  --ag-border-canvas: #17171b;
-  --ag-text-primary: #ffffff;
-  --ag-text-secondary: #a1a1aa;
-  --ag-text-muted: #87888f;
-  --ag-text-code: #b4aaf7;
-  --ag-text-on-cta: #0a0a0c;
-  --ag-shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 3px rgba(0, 0, 0, 0.35);
-  --ag-status-success-fg: #a8d5a2;
-  --ag-status-success-bg: #162619;
-  --ag-status-warning-fg: #fbbf24;
-  --ag-status-warning-bg: #2d1f07;
-  --ag-status-error-fg: #f87171;
-  --ag-status-error-bg: #2c1215;
-  --lore-canvas: radial-gradient(circle at 8% 88%, rgba(124, 108, 210, 0.22) 0%, transparent 45%),
-    radial-gradient(circle at 94% 8%, rgba(95, 143, 106, 0.14) 0%, transparent 44%),
-    linear-gradient(180deg, #111114 0%, #16161b 100%);
-  color-scheme: dark;
-}
+  /* Mapped Tailwind / shadcn tokens */
+  --background: var(--ag-bg-canvas);
+  --foreground: var(--ag-text-primary);
+  --card: var(--ag-bg-surface);
+  --card-foreground: var(--ag-text-primary);
+  --popover: var(--ag-bg-surface-elevated);
+  --popover-foreground: var(--ag-text-primary);
+  --primary: var(--ag-bg-cta-primary);
+  --primary-foreground: var(--ag-text-on-cta);
+  --secondary: var(--ag-bg-control-subtle);
+  --secondary-foreground: var(--ag-text-primary);
+  --muted: var(--ag-bg-control-subtle);
+  --muted-foreground: var(--ag-text-muted);
+  --accent: var(--ag-bg-control);
+  --accent-foreground: var(--ag-text-primary);
+  --destructive: var(--ag-status-error-fg);
+  --border: var(--ag-border-default);
+  --input: var(--ag-border-control);
+  --ring: var(--ag-border-focus);
+  --chart-1: var(--ag-chart-1);
+  --chart-2: var(--ag-text-link);
+  --chart-3: var(--ag-chart-3);
+  --chart-4: var(--ag-text-primary);
+  --chart-5: var(--ag-text-muted);
+  --radius: 0.75rem;
+  --sidebar: var(--ag-bg-shell);
+  --sidebar-foreground: var(--ag-text-primary);
+  --sidebar-primary: var(--ag-bg-cta-primary);
+  --sidebar-primary-foreground: var(--ag-text-on-cta);
+  --sidebar-accent: var(--ag-bg-control);
+  --sidebar-accent-foreground: var(--ag-text-primary);
+  --sidebar-border: var(--ag-border-subtle);
+  --sidebar-ring: var(--ag-border-focus);
 
-/* Legacy aliases so existing pages follow the Antigravity shell. */
-:root,
-html:not(.dark),
-.dark {
+  /* Legacy Lore aliases mapped to lavender + sage */
+  --lore-canvas: radial-gradient(circle at 8% 88%, rgba(165, 155, 243, 0.42) 0%, transparent 42%),
+    radial-gradient(circle at 94% 8%, rgba(143, 188, 143, 0.28) 0%, transparent 44%),
+    linear-gradient(135deg, #ececf2 0%, #e6e8ef 100%);
+  --lore-shell: var(--ag-bg-shell);
+  --lore-window: var(--ag-bg-shell);
+  --lore-nav-active: var(--ag-bg-control);
+  --lore-card-shadow: inset 0 1px 0 var(--ag-highlight-bevel-soft), 0 1px 3px rgba(0, 0, 0, 0.05);
+  --lore-lime: var(--ag-status-success-fg);
+  --lore-sage: var(--ag-status-success-bg);
+  --lore-sage-deep: var(--ag-status-success-fg);
+  --lore-lavender: var(--ag-border-focus);
+  --lore-sidebar: var(--ag-bg-shell);
+
+  /* Local @fontsource faces — avoid next/font/google network fetches in CI builds. */
+  --font-sans-family: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+
+  /* Team legacy tokens preserved for existing /admin/* pages */
   --bg-card: var(--ag-bg-surface);
   --bg-muted: var(--ag-bg-control-subtle);
   --bg-canvas: var(--lore-canvas);
-  --border: var(--ag-border-default);
   --hairline: var(--ag-border-subtle);
   --text-primary: var(--ag-text-primary);
   --text-secondary: var(--ag-text-secondary);
   --text-muted: var(--ag-text-muted);
-  --accent: var(--ag-bg-cta-primary);
   --accent-fg: var(--ag-text-on-cta);
   --shadow-card: var(--ag-shadow-card);
   --sidebar-gradient: transparent;
@@ -102,22 +155,136 @@ html:not(.dark),
   --well-amber-fg: var(--ag-status-warning-fg);
 }
 
+@theme inline {
+  --font-heading: var(--font-sans-family);
+  --font-sans: var(--font-sans-family);
+  --font-mono: var(--font-mono-family);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
 .dark {
+  /* Antigravity Dashboard Design System — Dark Mode + Lavender/Sage */
+  --ag-bg-canvas: #121319;
+  --ag-border-canvas: rgba(255, 255, 255, 0.08);
+  --ag-bg-shell: #111114;
+  --ag-bg-surface: rgba(22, 24, 32, 0.86);
+  --ag-bg-surface-elevated: #181a22;
+  --ag-border-default: rgba(255, 255, 255, 0.09);
+  --ag-border-subtle: rgba(255, 255, 255, 0.06);
+  --ag-border-active: #2a2a2e;
+  --ag-bg-control: #1f1f24;
+  --ag-bg-control-subtle: #17171b;
+  --ag-border-control: #2c2c31;
+  --ag-bg-input: #1f1f24;
+  --ag-bg-segmented-active: #26262c;
+  --ag-bg-cta-primary: #ffffff;
+  --ag-text-on-cta: #0a0a0c;
+  --ag-text-primary: #f3f4f8;
+  --ag-text-secondary: #a1a5b4;
+  --ag-text-muted: #87888f;
+  --ag-text-link: #b4aaf7;
+  --ag-bg-code: #121213;
+  --ag-text-code: #b4aaf7;
+  --ag-bg-selection: rgba(165, 155, 243, 0.14);
+  --ag-border-selection: rgba(180, 170, 247, 0.35);
+  --ag-border-focus: #b4aaf7;
+  --ag-chart-1: #b4aaf7;
+  --ag-chart-3: #8fbc8f;
+  --ag-chart-grid: rgba(255, 255, 255, 0.07);
+  --ag-status-success-fg: #a8d5a2;
+  --ag-status-success-bg: rgba(143, 188, 143, 0.18);
+  --ag-status-warning-fg: #fbbf24;
+  --ag-status-warning-bg: #2d1f07;
+  --ag-status-error-fg: #f87171;
+  --ag-status-error-bg: #2c1215;
+  --ag-highlight-bevel-top: rgba(255, 255, 255, 0.14);
+  --ag-highlight-bevel-soft: rgba(255, 255, 255, 0.08);
+  --ag-shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 3px rgba(0, 0, 0, 0.35);
+
+  --lore-canvas: radial-gradient(circle at 8% 88%, rgba(124, 108, 210, 0.28) 0%, transparent 45%),
+    radial-gradient(circle at 94% 8%, rgba(95, 143, 106, 0.18) 0%, transparent 44%),
+    linear-gradient(135deg, #121319 0%, #181a22 100%);
+  --lore-card-shadow: inset 0 1px 0 var(--ag-highlight-bevel-soft), 0 1px 3px rgba(0, 0, 0, 0.25);
+
   --well-sky-fg: #7eb6dc;
   --well-lavender-fg: #b4aaf7;
 }
 
-body {
-  background: var(--ag-bg-shell);
-  color: var(--ag-text-primary);
-  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
-  -webkit-font-smoothing: antialiased;
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    background: var(--ag-bg-shell);
+    color: var(--ag-text-primary);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  html {
+    @apply font-sans;
+  }
+  [data-slot="card"] {
+    border-radius: 12px;
+    background: var(--ag-bg-surface);
+    box-shadow: var(--lore-card-shadow);
+    border: 1px solid var(--ag-border-default);
+  }
+  [data-slot="button"] {
+    border-radius: 8px;
+  }
+  [data-slot="badge"] {
+    border-radius: 6px;
+  }
+  [data-slot="input"],
+  [data-slot="select-trigger"] {
+    border-radius: 8px;
+  }
+  [data-slot="textarea"] {
+    border-radius: 10px;
+  }
 }
 
 code,
 pre,
 .font-mono {
-  font-family: var(--font-mono), ui-monospace, monospace;
+  font-family: var(--font-mono-family), ui-monospace, Menlo, monospace;
 }
 
 /* Primary actions were hardcoded white-on-lavender. Follow the CTA token instead. */
@@ -142,6 +309,29 @@ button[style*="--lavender-deep"] {
   background: var(--lore-canvas);
   border: 1px solid var(--ag-border-canvas);
   border-radius: var(--ag-radius-xl);
+}
+
+.lore-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 105, 120, 0.28) transparent;
+}
+
+.lore-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.lore-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.lore-scroll::-webkit-scrollbar-thumb {
+  background: rgba(100, 105, 120, 0.26);
+  border-radius: 9999px;
+}
+
+.lore-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 105, 120, 0.45);
 }
 
 @keyframes lore-horizon-rise {

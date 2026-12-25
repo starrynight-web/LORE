@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTheme } from "next-themes";
 import {
   AlertTriangle,
   CheckSquare,
@@ -58,22 +59,14 @@ export function AdminSidebar({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const [dark, setDark] = useState(false);
+  const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setDark(document.documentElement.classList.contains("dark"));
-    const stored = localStorage.getItem("lore_theme");
-    if (stored === "dark") {
-      document.documentElement.classList.add("dark");
-      setDark(true);
-    }
+    setMounted(true);
   }, []);
 
-  const setTheme = (nextDark: boolean) => {
-    setDark(nextDark);
-    document.documentElement.classList.toggle("dark", nextDark);
-    localStorage.setItem("lore_theme", nextDark ? "dark" : "light");
-  };
+  const dark = mounted && resolvedTheme === "dark";
 
   return (
     <aside
@@ -179,7 +172,7 @@ export function AdminSidebar({
               type="button"
               aria-label="Light theme"
               aria-pressed={!dark}
-              onClick={() => setTheme(false)}
+              onClick={() => setTheme("light")}
               className="grid h-6 w-7 place-items-center rounded-md"
               style={{
                 backgroundColor: !dark ? "var(--ag-bg-surface)" : "transparent",
@@ -192,7 +185,7 @@ export function AdminSidebar({
               type="button"
               aria-label="Dark theme"
               aria-pressed={dark}
-              onClick={() => setTheme(true)}
+              onClick={() => setTheme("dark")}
               className="grid h-6 w-7 place-items-center rounded-md"
               style={{
                 backgroundColor: dark ? "var(--ag-bg-surface)" : "transparent",

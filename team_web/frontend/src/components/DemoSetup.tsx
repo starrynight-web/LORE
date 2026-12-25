@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { useTheme } from "next-themes";
 import { ArrowRight, Moon, Sun } from "lucide-react";
 import {
   DEFAULT_TEAM_CONFIG,
@@ -22,14 +23,17 @@ export function DemoSetup({ onDone }: { onDone: () => void }) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState<Step>("welcome");
-  const [dark, setDark] = useState(false);
+  const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
   const [config, setConfig] = useState<TeamDemoConfig>(DEFAULT_TEAM_CONFIG);
   const index = Math.max(0, ORDER.indexOf(step));
   const previous = index > 0 ? ORDER[index - 1] : null;
 
   useEffect(() => {
-    setDark(document.documentElement.classList.contains("dark"));
+    setMounted(true);
   }, []);
+
+  const dark = mounted && resolvedTheme === "dark";
 
   useEffect(() => {
     panelRef.current?.querySelector<HTMLElement>("button")?.focus();
@@ -45,12 +49,6 @@ export function DemoSetup({ onDone }: { onDone: () => void }) {
     seed.onboarding = { completed: true, step: "done" };
     saveTeamDemo(seed);
     onDone();
-  }
-
-  function setTheme(nextDark: boolean) {
-    setDark(nextDark);
-    document.documentElement.classList.toggle("dark", nextDark);
-    localStorage.setItem("lore_theme", nextDark ? "dark" : "light");
   }
 
   return (
@@ -81,7 +79,7 @@ export function DemoSetup({ onDone }: { onDone: () => void }) {
         </div>
         <button
           type="button"
-          onClick={() => setTheme(!dark)}
+          onClick={() => setTheme(dark ? "light" : "dark")}
           className="grid size-9 place-items-center rounded-full border border-[var(--ag-border-default)] bg-[var(--ag-bg-surface)]"
           aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
         >
