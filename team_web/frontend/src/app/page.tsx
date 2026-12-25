@@ -72,6 +72,7 @@ export default function ControlPlaneHomePage() {
           </button>
           <Link
             href="/admin/playground"
+            prefetch={false}
             className="inline-flex h-8 items-center rounded-[var(--ag-radius-md)] border px-3 text-[12px] font-medium"
             style={{ borderColor: "var(--ag-border-control)", backgroundColor: "var(--ag-bg-surface)" }}
           >
@@ -79,6 +80,7 @@ export default function ControlPlaneHomePage() {
           </Link>
           <Link
             href="/admin/tasks"
+            prefetch={false}
             className="inline-flex h-8 items-center rounded-[var(--ag-radius-md)] px-3 text-[12px] font-medium"
             style={{ backgroundColor: "var(--ag-bg-cta-primary)", color: "var(--ag-text-on-cta)" }}
           >

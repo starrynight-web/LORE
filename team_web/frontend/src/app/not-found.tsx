@@ -17,6 +17,7 @@ export default function NotFound() {
       </p>
       <Link
         href="/"
+        prefetch={false}
         className="inline-block px-4 py-2 rounded-xl text-xs font-semibold"
         style={{
           backgroundColor: "var(--lavender-deep)",

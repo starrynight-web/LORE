@@ -129,6 +129,7 @@ export function AdminSidebar({
                   <Link
                     key={item.href}
                     href={item.href}
+                    prefetch={false}
                     onClick={onNavigate}
                     aria-current={active ? "page" : undefined}
                     className={[
@@ -176,6 +177,7 @@ export function AdminSidebar({
           >
             <button
               type="button"
+              aria-label="Light theme"
               aria-pressed={!dark}
               onClick={() => setTheme(false)}
               className="grid h-6 w-7 place-items-center rounded-md"
@@ -184,10 +186,11 @@ export function AdminSidebar({
                 color: "var(--ag-text-primary)",
               }}
             >
-              <Sun className="h-3.5 w-3.5" />
+              <Sun className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
             <button
               type="button"
+              aria-label="Dark theme"
               aria-pressed={dark}
               onClick={() => setTheme(true)}
               className="grid h-6 w-7 place-items-center rounded-md"
@@ -196,7 +199,7 @@ export function AdminSidebar({
                 color: "var(--ag-text-primary)",
               }}
             >
-              <Moon className="h-3.5 w-3.5" />
+              <Moon className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
         </div>

@@ -51,7 +51,17 @@ export function TeamShell({ children }: { children: React.ReactNode }) {
             <a href="/demo/solo/playground" className="text-[var(--ag-text-muted)]">Solo</a>
             <span className="rounded-full bg-[var(--ag-bg-control)] px-2 py-0.5">Team</span>
             <a href="/demo/enterprise" className="text-[var(--ag-text-muted)]">Enterprise</a>
-            <span className="text-[var(--ag-text-muted)]">Interactive demo · in-browser sandbox</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ag-border-subtle)] bg-[var(--ag-bg-control-subtle)] px-2.5 py-0.5 text-[11px] text-[var(--ag-text-muted)]">
+              Interactive Sandbox · Seeded Data ·{" "}
+              <a
+                href="https://github.com/starrynight-web/LORE/tree/team"
+                target="_blank"
+                rel="noreferrer"
+                className="underline hover:text-[var(--ag-text-primary)]"
+              >
+                Local Stack on GitHub
+              </a>
+            </span>
             <button type="button" className="ml-auto" onClick={() => window.dispatchEvent(new Event("lore-team-open-walkthrough"))}>Configure demo</button>
             <button type="button" onClick={() => { resetTeamDemo(); window.location.reload() }}>Reset demo</button>
           </div>

@@ -318,7 +318,7 @@ export default function TeamPlaygroundPage() {
                   style={{ backgroundColor: "var(--well-sage-bg)", color: "var(--well-sage-fg)" }}
                 >
                   <span>{note}</span>
-                  <Link href="/admin/amendments" className="inline-flex items-center gap-1 font-semibold underline">
+                  <Link href="/admin/amendments" prefetch={false} className="inline-flex items-center gap-1 font-semibold underline">
                     Open Amendments
                     <ArrowUpRight className="h-3.5 w-3.5" />
                   </Link>
@@ -499,7 +499,7 @@ export default function TeamPlaygroundPage() {
           ) : null}
 
           <pre
-            className="flex-1 overflow-auto rounded-xl border p-4 font-mono text-[12px]"
+            className="flex-1 overflow-auto whitespace-pre-wrap break-words rounded-xl border p-4 font-mono text-[12px]"
             style={{
               backgroundColor: "var(--ag-bg-code)",
               borderColor: "var(--ag-border-default)",
