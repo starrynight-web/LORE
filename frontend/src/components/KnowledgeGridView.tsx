@@ -560,9 +560,9 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
       // Text search
       if (searchFilter) {
         const query = searchFilter.toLowerCase();
-        const matchesLabel = n.label.toLowerCase().includes(query);
+        const matchesLabel = (n.label || '').toLowerCase().includes(query);
         const matchesStatement = (n.statement || '').toLowerCase().includes(query);
-        const matchesType = n.type.toLowerCase().includes(query);
+        const matchesType = (n.type || '').toLowerCase().includes(query);
         if (!matchesLabel && !matchesStatement && !matchesType) return false;
       }
       return true;
