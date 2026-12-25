@@ -53,7 +53,10 @@ function SkillsContent() {
   }, [highlightedId])
 
   useEffect(() => {
-    reload()
+    const id = window.setTimeout(() => {
+      reload()
+    }, 0)
+    return () => window.clearTimeout(id)
   }, [reload])
 
   const technologies = useMemo(() => {

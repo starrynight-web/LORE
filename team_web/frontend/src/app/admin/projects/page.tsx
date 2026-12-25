@@ -38,7 +38,10 @@ export default function AdminProjectsPage() {
   }, [])
 
   useEffect(() => {
-    void loadProjects()
+    const id = window.setTimeout(() => {
+      void loadProjects()
+    }, 0)
+    return () => window.clearTimeout(id)
   }, [loadProjects])
 
   const handleSync = async () => {

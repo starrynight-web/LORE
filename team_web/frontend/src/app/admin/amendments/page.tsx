@@ -42,7 +42,10 @@ export default function PendingAmendmentsPage() {
   }, [])
 
   useEffect(() => {
-    void loadPending()
+    const id = window.setTimeout(() => {
+      void loadPending()
+    }, 0)
+    return () => window.clearTimeout(id)
   }, [loadPending])
 
   const handleApprove = async (amendment: PlanAmendment) => {

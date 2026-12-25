@@ -61,7 +61,7 @@ function CodebaseContent() {
     return activeMember.allowed_paths.some((pattern) => globMatches(pattern, filePath))
   }
 
-  const links = activeCodebase?.map?.links || []
+  const links = useMemo(() => activeCodebase?.map?.links || [], [activeCodebase])
 
   const uniqueNodes = useMemo(() => {
     const set = new Set<string>()

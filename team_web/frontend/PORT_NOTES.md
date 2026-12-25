@@ -157,3 +157,24 @@ Missing from Solo `package.json`:
 - Current key: `"lore-team-demo:v4"` containing `projects`, `members`, `tasks`, `amendments`, `mcpEvents`, `nextId`, `onboarding`, `demoConfig`.
 - Theme key: `"lore_theme"` (`"dark"` | `"light"`) was read manually in `AdminSidebar.tsx` and `DemoSetup.tsx`; switching to `next-themes` (`key="theme"` by default) requires a one-time migration of `"lore_theme"` so existing user preference isn't lost, while defaulting to `"dark"` in demo mode (`NEXT_PUBLIC_DEMO_MODE === "true"`) and `"system"` locally.
 - Bumping demo store key to `"lore-team-demo:v5"` gives a clean fresh seed with `skills`, `memberSkillIds`, `conventions`, `attached`, `codebases`, `decisions`, `settings`, and `demoConfig.budget`. Old `v4` data is safely ignored/superseded; any helper reading `loadTeamDemo()` must guard against missing fields (`skills`, `conventions`, `codebases`, `decisions`, `settings`, `memberSkillIds`) in case partial state is ever stored.
+
+---
+
+## 4. Deliberate Team Additions Beyond Solo Parity
+
+1. **Member impersonation selector** (`src/app/playground/page.tsx`): Dropdown above Task prompt (`maya@lore.dev`, `sam@lore.dev`, `alex@lore.dev` / `rin@lore.dev`) with live `allowed_paths` glob chips.
+2. **Team governance pipeline steps** (6 steps): Prepends `"Fetching scoped task context from the Control Plane"` and appends `"Evaluating lore_check_boundary against allowed_paths"` around Solo's 4 verbatim steps, plus conditional 7th step `"Routing lore_request_amendment to the Control Plane"` on denial.
+3. **`[CLI | MCP]` command panel tabs**: Default tab is `CLI` (`lore-solo context "..." --file ... --json`, matching Solo on first paint); `MCP` tab shows `lore_check_boundary` and `lore-solo team status`.
+4. **Team boundary banner & Request Amendment flow**: Displays `ALLOWED · proceed` or `DENIED · stop` directly under the budget bar; on `DENIED`, offers `"Request amendment"` which emits a `lore.result/1` `conflict` / `ask_user` envelope and links to `/admin/amendments`.
+5. **Orchestration sidebar group & Codebase boundary overlay**: Keeps `/admin/projects`, `/admin/tasks`, `/admin/amendments` (with live `Review` badge), and `/admin/playground`, and adds a per-member `ALLOWED` / `DENIED` color overlay on `/codebase`.
+
+---
+
+## 5. Final QA Checklist & Known Limitations
+
+- [x] `npm run build` passes cleanly in demo mode (`NEXT_PUBLIC_DEMO_MODE=true`, `NEXT_PUBLIC_BASE_PATH=/demo/team`) and non-demo local mode.
+- [x] `npm run lint` (`eslint-config-next/core-web-vitals` + `typescript`) passes with 0 errors and 0 warnings.
+- [x] Deterministic 27-combo matrix (`cloud/payments/mobile` × `pair/trio/security` × `800/1200/2000`) verified: `ALLOWED`, `DENIED`, `SkillSpector` (`ok_with_notes`), `requestTeamAmendment` (`conflict`/`ask_user`), approve -> boundary-widening closed loop, `/receipt` -> `/decisions`, and draft skill approval.
+- [x] Accessibility: keyboard focus rings (`--ag-border-focus`), `aria-live="polite"` on pipeline trace & verdict, labeled form controls, `prefers-reduced-motion` honored in CSS and pipeline timing (`0ms` stagger when reduced motion is preferred).
+- [x] Known limitation (by design): Demo mode runs an in-browser seeded sandbox (`lore-team-demo:v5` in `localStorage`) with no live network/backend/API calls and retains the `"Interactive Sandbox · Seeded Data · Local Stack on GitHub"` disclosure badge. Local non-demo mode talks to `NEXT_PUBLIC_API_URL` (`http://localhost:8000/api/v1` by default).
+

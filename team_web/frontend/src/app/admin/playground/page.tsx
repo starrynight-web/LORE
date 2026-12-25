@@ -73,8 +73,11 @@ export default function TeamPlaygroundPage() {
   }
 
   useEffect(() => {
-    syncFromStore()
+    const id = window.setTimeout(() => {
+      syncFromStore()
+    }, 0)
     return () => {
+      window.clearTimeout(id)
       runTokenRef.current += 1
     }
   }, [])

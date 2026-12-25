@@ -1,8 +1,9 @@
 "use client"
 
+import Image from "next/image"
 import Link from "next/link"
 import { useTheme } from "next-themes"
-import { useEffect, useState } from "react"
+import { useSyncExternalStore } from "react"
 import {
   MoonIcon,
   PanelLeftIcon,
@@ -21,6 +22,8 @@ const focusRing =
 const iconBtn =
   "grid size-8 place-items-center rounded-lg text-[var(--ag-text-secondary)] transition-colors hover:bg-[var(--ag-bg-control-subtle)] hover:text-[var(--ag-text-primary)]"
 
+const emptySubscribe = () => () => {}
+
 export function SiteHeader({
   sidebarOpen = false,
   onToggleSidebar,
@@ -29,11 +32,7 @@ export function SiteHeader({
   onToggleSidebar?: () => void
 }) {
   const { resolvedTheme, setTheme } = useTheme()
-  const [mounted, setMounted] = useState(false)
-
-  useEffect(() => {
-    setMounted(true)
-  }, [])
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false)
 
   const isDark = mounted && resolvedTheme === "dark"
 
@@ -54,7 +53,7 @@ export function SiteHeader({
             focusRing
           )}
         >
-          <img src={loreLogo.src} alt="Lore" className="size-5 rounded object-contain" />
+          <Image src={loreLogo} alt="Lore" width={20} height={20} className="size-5 rounded object-contain" />
         </Link>
 
         <button

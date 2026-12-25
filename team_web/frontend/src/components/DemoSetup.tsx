@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useId, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 import { useTheme } from "next-themes"
 import { ArrowRightIcon, MoonIcon, SunIcon } from "lucide-react"
 
@@ -21,28 +21,31 @@ import { loadTeamDemo, saveTeamDemo, seedTeamDemo } from "@/lib/demo/store"
 
 const ORDER = ["welcome", "scenario", "shape", "start", "budget"] as const
 type Step = (typeof ORDER)[number]
+const emptySubscribe = () => () => {}
 
 export function DemoSetup({ onDone }: { onDone: () => void }) {
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
   const [step, setStep] = useState<Step>("welcome")
   const { resolvedTheme, setTheme } = useTheme()
-  const [mounted, setMounted] = useState(false)
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false)
   const [config, setConfig] = useState<TeamDemoConfig>(DEFAULT_TEAM_CONFIG)
   const index = Math.max(0, ORDER.indexOf(step))
   const previous = index > 0 ? ORDER[index - 1] : null
 
   useEffect(() => {
-    setMounted(true)
-    const saved = loadTeamDemo().demoConfig
-    if (saved) {
-      setConfig({
-        scenario: saved.scenario || "cloud",
-        shape: saved.shape || "trio",
-        start: saved.start || "amendment",
-        budget: saved.budget || 800,
-      })
-    }
+    const id = window.setTimeout(() => {
+      const saved = loadTeamDemo().demoConfig
+      if (saved) {
+        setConfig({
+          scenario: saved.scenario || "cloud",
+          shape: saved.shape || "trio",
+          start: saved.start || "amendment",
+          budget: saved.budget || 800,
+        })
+      }
+    }, 0)
+    return () => window.clearTimeout(id)
   }, [])
 
   const dark = mounted && resolvedTheme === "dark"

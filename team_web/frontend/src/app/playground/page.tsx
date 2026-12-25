@@ -91,19 +91,22 @@ export default function PlaygroundPage() {
   )
 
   useEffect(() => {
-    const state = loadTeamDemo()
-    const nextPresets = teamPlaygroundPresets(state.demoConfig || DEFAULT_TEAM_CONFIG)
-    setPresets(nextPresets)
-    setBudgetLimit(state.settings?.token_budget || 800)
-    setMembers(state.members)
-    setTask(nextPresets[0].task)
-    setFile(nextPresets[0].file)
-    setMemberEmail(
-      state.members.some((m) => m.email === nextPresets[0].memberEmail)
-        ? nextPresets[0].memberEmail
-        : state.members[0]?.email || DEFAULT_PRESETS[0].memberEmail
-    )
+    const id = window.setTimeout(() => {
+      const state = loadTeamDemo()
+      const nextPresets = teamPlaygroundPresets(state.demoConfig || DEFAULT_TEAM_CONFIG)
+      setPresets(nextPresets)
+      setBudgetLimit(state.settings?.token_budget || 800)
+      setMembers(state.members)
+      setTask(nextPresets[0].task)
+      setFile(nextPresets[0].file)
+      setMemberEmail(
+        state.members.some((m) => m.email === nextPresets[0].memberEmail)
+          ? nextPresets[0].memberEmail
+          : state.members[0]?.email || DEFAULT_PRESETS[0].memberEmail
+      )
+    }, 0)
     return () => {
+      window.clearTimeout(id)
       runIdRef.current += 1
     }
   }, [])

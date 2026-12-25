@@ -1,9 +1,10 @@
 "use client"
 
+import Image from "next/image"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useTheme } from "next-themes"
-import { Suspense, useEffect, useState, type ComponentType } from "react"
+import { Suspense, useEffect, useState, useSyncExternalStore, type ComponentType } from "react"
 import {
   AlertTriangleIcon,
   CableIcon,
@@ -262,9 +263,11 @@ function SidebarBody({
               focusRing
             )}
           >
-            <img
-              src={loreLogo.src}
+            <Image
+              src={loreLogo}
               alt="Lore"
+              width={24}
+              height={24}
               className="size-6 shrink-0 rounded-md object-contain"
             />
             <span>Lore Team</span>
@@ -399,6 +402,8 @@ function SidebarBody({
   )
 }
 
+const emptySubscribe = () => () => {}
+
 export function AdminSidebar({
   mobileOpen = false,
   onNavigate,
@@ -411,14 +416,10 @@ export function AdminSidebar({
   const pathname = usePathname()
   const router = useRouter()
   const { resolvedTheme, setTheme } = useTheme()
-  const [mounted, setMounted] = useState(false)
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false)
   const [pendingAmendments, setPendingAmendments] = useState(0)
 
   const handleClose = onMobileClose ?? onNavigate
-
-  useEffect(() => {
-    setMounted(true)
-  }, [])
 
   useEffect(() => {
     let live = true

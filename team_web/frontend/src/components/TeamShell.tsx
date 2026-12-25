@@ -12,18 +12,15 @@ import { resetTeamDemo } from "@/lib/demo/store"
 
 export function TeamShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
+  const [mobileOpenForPath, setMobileOpenForPath] = useState<string | null>(null)
   const [onboarding, setOnboarding] = useState<TeamOnboardingState | null>(null)
+  const mobileSidebarOpen = mobileOpenForPath === pathname
 
   useEffect(() => {
     teamApi
       .getOnboarding()
       .then(setOnboarding)
       .catch(() => setOnboarding({ completed: true, step: "done" }))
-  }, [pathname])
-
-  useEffect(() => {
-    setMobileSidebarOpen(false)
   }, [pathname])
 
   useEffect(() => {
@@ -40,6 +37,8 @@ export function TeamShell({ children }: { children: React.ReactNode }) {
     <div className="relative flex h-screen w-full flex-col overflow-hidden bg-[var(--ag-bg-shell)] text-[var(--ag-text-primary)]">
       {demo ? (
         <div className="flex h-9 shrink-0 items-center gap-3 border-b border-[var(--ag-border-subtle)] bg-[var(--ag-bg-surface)] px-3 text-[12px]">
+          {/* Cross-app navigation intentionally leaves NEXT_PUBLIC_BASE_PATH (/demo/team) */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a href="/" className="font-medium text-[var(--ag-text-link)]">
             ← LORE
           </a>
@@ -92,13 +91,15 @@ export function TeamShell({ children }: { children: React.ReactNode }) {
 
       <SiteHeader
         sidebarOpen={mobileSidebarOpen}
-        onToggleSidebar={() => setMobileSidebarOpen((open) => !open)}
+        onToggleSidebar={() =>
+          setMobileOpenForPath((cur) => (cur === pathname ? null : pathname))
+        }
       />
 
       <div className="flex min-h-0 w-full flex-1">
         <AdminSidebar
           mobileOpen={mobileSidebarOpen}
-          onMobileClose={() => setMobileSidebarOpen(false)}
+          onMobileClose={() => setMobileOpenForPath(null)}
         />
         <div
           className="mx-2 mb-2 flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-[var(--ag-border-canvas)] md:my-2.5 md:mr-2.5 md:ml-0"

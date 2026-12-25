@@ -86,7 +86,10 @@ export default function AdminTasksPage() {
   }, [])
 
   useEffect(() => {
-    void loadTasks()
+    const id = window.setTimeout(() => {
+      void loadTasks()
+    }, 0)
+    return () => window.clearTimeout(id)
   }, [loadTasks])
 
   const handleStatusChange = async (task: TaskAssignment, status: TaskStatus) => {

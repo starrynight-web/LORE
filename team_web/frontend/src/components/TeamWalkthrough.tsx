@@ -99,7 +99,10 @@ export function TeamWalkthrough({
   );
 
   useEffect(() => {
-    setDark(document.documentElement.classList.contains("dark"));
+    const id = window.setTimeout(() => {
+      setDark(document.documentElement.classList.contains("dark"));
+    }, 0);
+    return () => window.clearTimeout(id);
   }, []);
 
   useEffect(() => {

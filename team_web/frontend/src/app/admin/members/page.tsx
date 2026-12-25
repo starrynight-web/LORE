@@ -54,7 +54,10 @@ export default function AdminMembersPage() {
   }, [])
 
   useEffect(() => {
-    void loadMembers()
+    const id = window.setTimeout(() => {
+      void loadMembers()
+    }, 0)
+    return () => window.clearTimeout(id)
   }, [loadMembers])
 
   const handleCreateMember = async (e: React.FormEvent<HTMLFormElement>) => {
