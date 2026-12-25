@@ -46,7 +46,7 @@ export const Header: React.FC<HeaderProps> = ({
   currentWorkspace,
   currentOrg,
 }) => {
-  const { language, setLanguage } = useI18n();
+  const { language, setLanguage, t } = useI18n();
   const { theme, toggleTheme } = useTheme();
   const isDark = theme === 'dark';
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
@@ -71,7 +71,11 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   const getDisplayName = (user: UserType | null) => {
-    if (!user) return isGuestMode ? 'Guest Admin' : 'Enterprise User';
+    if (!user) {
+      return isGuestMode
+        ? t('header.guest_admin', 'Guest Admin')
+        : t('header.enterprise_user', 'Enterprise User');
+    }
     if (user.first_name || user.last_name) {
       return `${user.first_name} ${user.last_name}`.trim();
     }
@@ -181,7 +185,7 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="px-2.5 py-1.5 flex items-center justify-between gap-2">
               <span className="text-[12px] text-[var(--ag-text-secondary)] inline-flex items-center gap-1.5">
                 <Languages className="w-3.5 h-3.5" />
-                Language
+                {t('header.language', 'Language')}
               </span>
               <div
                 className="inline-flex p-0.5 rounded-md border"
@@ -229,7 +233,11 @@ export const Header: React.FC<HeaderProps> = ({
               role="menuitem"
             >
               {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-              <span>{isDark ? 'Switch to light' : 'Switch to dark'}</span>
+              <span>
+                {isDark
+                  ? t('header.switch_to_light', 'Switch to light')
+                  : t('header.switch_to_dark', 'Switch to dark')}
+              </span>
             </button>
 
             <div className="border-t my-1" style={{ borderColor: 'var(--ag-border-subtle)' }} />
@@ -246,7 +254,7 @@ export const Header: React.FC<HeaderProps> = ({
                   role="menuitem"
                 >
                   <UserIcon className="w-3.5 h-3.5" />
-                  <span>Sign in</span>
+                  <span>{t('header.sign_in_short', 'Sign in')}</span>
                 </button>
               )
             ) : (

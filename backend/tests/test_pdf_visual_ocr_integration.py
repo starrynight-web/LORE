@@ -47,6 +47,7 @@ if HAS_PYMUPDF:
 
 def _load_dataset_pdf(prefix: str) -> bytes:
     zip_candidates = [
+        os.path.join(str(settings.BASE_DIR), "tests", "data", "Lore_Dataset.zip"),
         os.path.join(str(settings.BASE_DIR), "..", "Lore_Dataset.zip"),
         os.path.join(str(settings.BASE_DIR), "Lore_Dataset.zip"),
     ]

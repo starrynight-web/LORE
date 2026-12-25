@@ -49,6 +49,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelectWorkspace,
   onOpenUpload,
   onOpenSearch,
+  currentOrg,
   mobileOpen = false,
   onMobileClose,
 }) => {
@@ -88,10 +89,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
             <div className="min-w-0">
               <div className="truncate text-xs font-semibold text-[var(--ag-text-primary)]">
-                LORE Enterprise
+                {currentOrg?.name === 'Northstar Org'
+                  ? t('org.northstar', 'Northstar Org')
+                  : currentOrg?.name || t('sidebar.enterprise_title', 'LORE Enterprise')}
               </div>
               <div className="truncate text-[10px] text-[var(--ag-text-muted)]">
-                {currentWorkspace?.name || 'Governance & Security'}
+                {currentWorkspace?.name || t('sidebar.default_workspace', 'Governance & Security')}
               </div>
             </div>
           </div>
@@ -120,7 +123,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             >
               <span className="flex items-center gap-2">
                 <Search className="size-3.5" />
-                <span>Search…</span>
+                <span>{t('common.search', 'Search')}…</span>
               </span>
               <kbd className="rounded bg-[var(--ag-bg-control)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--ag-text-muted)]">
                 ⌘K
@@ -137,7 +140,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               className="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--ag-bg-cta-primary)] px-2.5 text-xs font-medium text-[var(--ag-text-on-cta)] transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[var(--ag-border-focus)] focus-visible:outline-none"
             >
               <Plus className="size-3.5" />
-              <span>Upload Document</span>
+              <span>{t('common.upload', 'Upload Document')}</span>
             </button>
           )}
         </div>
@@ -158,7 +161,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 )}
               >
                 <Sparkles className="size-3.5 shrink-0 text-[var(--ag-text-link)]" />
-                <span className="truncate">Playground</span>
+                <span className="truncate">{t('sidebar.playground', 'Playground')}</span>
               </Link>
             </div>
           )}
@@ -221,7 +224,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {/* Workspaces Group */}
           <div className="flex flex-col gap-0.5">
             <div className="px-2.5 pb-0.5 text-[10px] font-semibold tracking-wider text-[var(--ag-text-muted)] uppercase">
-              Workspaces
+              {t('sidebar.workspaces', 'Workspaces')}
             </div>
             {workspaceList.map((ws) => {
               const isSelected = currentWorkspace?.id === ws.id;
@@ -265,7 +268,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           )}
         >
           <Settings className="size-3.5 shrink-0" />
-          <span>Settings</span>
+          <span>{t('sidebar.settings', 'Settings')}</span>
         </button>
         <button
           type="button"

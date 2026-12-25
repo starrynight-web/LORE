@@ -87,7 +87,7 @@ export function ConsoleShell({
           >
             Enterprise
           </a>
-          <span className="hidden shrink-0 items-center gap-1.5 rounded-full border border-[var(--ag-border-subtle)] bg-[var(--ag-bg-control-subtle)] px-2.5 py-0.5 text-[11px] text-[var(--ag-text-muted)] lg:inline-flex">
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--ag-border-subtle)] bg-[var(--ag-bg-control-subtle)] px-2.5 py-0.5 text-[11px] text-[var(--ag-text-muted)]">
             Interactive Sandbox · Seeded Data ·{' '}
             <a
               href="https://github.com/starrynight-web/LORE/tree/enterprise"

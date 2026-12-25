@@ -2,6 +2,15 @@
 # and the separate ICAIB repository). Kept locally, never published.
 archive/
 
+# Root datasets and raw prompt scratchpads
+/*.zip
+/Prompt_*.md
+/ans.md
+/7.5_audit.md
+/*_audit.md
+/PROMPT_*_REPORT.md
+/SUBMISSION_FORM_FILLED.md
+
 # Build output
 /bin/
 /dist/
@@ -29,6 +38,7 @@ Thumbs.db
 # Secrets
 .env
 .env.*
+!.env.example
 
 # Python & Django
 __pycache__/

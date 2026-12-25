@@ -223,9 +223,9 @@ def compute_precision_at_k(retrieved_doc_codes: List[str], gold_doc_codes: List[
 
 def get_dataset_zip_path():
     candidate_paths = [
+        os.path.join(settings.BASE_DIR, "tests", "data", "Lore_Dataset.zip"),
         os.path.join(settings.BASE_DIR, "Lore_Dataset.zip"),
         os.path.join(settings.BASE_DIR, "..", "Lore_Dataset.zip"),
-        r"E:\desktop\lore dataset\Lore_Dataset.zip",
     ]
     for p in candidate_paths:
         if os.path.exists(p):

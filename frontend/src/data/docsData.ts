@@ -414,22 +414,22 @@ export const RAW_DOCS_BUNDLE: any = {
       },
       "architecture_diagram": {
         "title": "D. Architecture Diagram",
-        "mermaid": "graph TD\n    User([Enterprise User / AI Agent]) -->|HTTPS / WSS| FE[Next.js 14 Frontend UI]\n    MCPClient([Claude Code / Cursor / Windsurf]) -->|stdio / SSE:8001| MCP[LORE MCP Server (41 Tools)]\n    \n    FE -->|REST API :8000| Django[Django 5.2 REST Framework]\n    MCP -->|Internal RPC| Django\n    \n    Django --> Auth[Identity & RBAC / ABAC Service]\n    Django --> Gov[8-Layer Governance Engine]\n    Django --> Celery[Celery Async Task Workers]\n    Celery --> Redis[(Redis Queue & Cache)]\n    \n    Gov --> Rerank[BAAI/bge-reranker-v2-m3]\n    Gov --> ZKP[Noir zk-SNARK Attestation Circuit]\n    \n    Django --> Storage[(Triple-Store Persistence)]\n    subgraph Storage [Triple-Store Engine]\n        Qdrant[(Qdrant Vector DB)]\n        PG[(PostgreSQL / SQLite)]\n        Kuzu[(KùzuDB Property Graph)]\n    end\n    \n    Gov --> Synth[Deterministic Synthesizer]\n    Synth --> Response([Audited lore.result/2 Envelope])"
+        "mermaid": "graph TD\n    User([Enterprise User / AI Agent]) -->|HTTPS / WSS| FE[Next.js 16 Frontend UI]\n    MCPClient([Claude Code / Cursor / Windsurf]) -->|stdio / SSE:8001| MCP[LORE MCP Server (41 Tools)]\n    \n    FE -->|REST API :8000| Django[Django 4.2 REST Framework]\n    MCP -->|Internal RPC| Django\n    \n    Django --> Auth[Identity & RBAC / ABAC Service]\n    Django --> Gov[9-Layer Governance Engine]\n    Django --> Celery[Celery Async Task Workers]\n    Celery --> Redis[(Redis Queue & Cache)]\n    \n    Gov --> Rerank[BAAI/bge-reranker-v2-m3]\n    Gov --> ZKP[Noir zk-SNARK Attestation Circuit]\n    \n    Django --> Storage[(Sovereign Persistence)]\n    subgraph Storage [Default Stack + Optional Adapters]\n        Qdrant[(Qdrant Vector DB)]\n        PG[(Django ORM: PostgreSQL / SQLite)]\n        Kuzu[(Optional: KùzuDB / Neo4j / pgvector)]\n    end\n    \n    Gov --> Synth[Deterministic Synthesizer]\n    Synth --> Response([Audited lore.result/2 Envelope])"
       },
       "data_flow_diagram": {
         "title": "E. Data Flow Diagram",
-        "mermaid": "sequenceDiagram\n    autonumber\n    actor User as User / Agent\n    participant Gate as S1-S6 Settlement Gate\n    participant Store as Triple-Store (Vector+Graph)\n    participant Gov as 8-Layer Governance Engine\n    participant ZK as Noir ZKP Prover\n    participant Synth as Grounded Synthesizer\n\n    User->>Gate: Ingest Document (PDF/MD/CSV)\n    Gate->>Gate: S1 Structure & S2 Security Screen\n    Gate->>Gate: S3 Digital Native / Visual OCR\n    Gate->>Gate: S4 SHA-256 + Semantic Dedup (>0.95)\n    Gate->>Store: Index Chunks & Entity Relationships\n    \n    User->>Gov: Submit Query (e.g. \"What is our biometric retention policy?\")\n    Gov->>Store: Hybrid Dense + Lexical + Graph Expansion\n    Store-->>Gov: Candidate Context Passages\n    Gov->>Gov: Cross-Encoder Rerank (Top-K <= 8, <= 800 tokens)\n    Gov->>Gov: L2 Temporal & L3 Authority Rank Hierarchy Check\n    Gov->>Gov: L4 Evidence Sufficiency & L5 NLI Conflict Prescan\n    Gov->>ZK: Generate Policy Attestation Proof (Noir)\n    ZK-->>Gov: Zero-Knowledge Verification Receipt\n    Gov->>Synth: Grounded Synthesis with Locators\n    Synth-->>User: Verified Response with Inline Provenance"
+        "mermaid": "sequenceDiagram\n    autonumber\n    actor User as User / Agent\n    participant Gate as S1-S6 Settlement Gate\n    participant Store as Sovereign Store (Django ORM + Qdrant)\n    participant Gov as 9-Layer Governance Engine\n    participant ZK as Noir ZKP Prover\n    participant Synth as Grounded Synthesizer\n\n    User->>Gate: Ingest Document (PDF/MD/CSV)\n    Gate->>Gate: S1 Structure & S2 Security Screen\n    Gate->>Gate: S3 Digital Native / Visual OCR\n    Gate->>Gate: S4 SHA-256 + Semantic Dedup (>0.95)\n    Gate->>Store: Index Chunks & Entity Relationships\n    \n    User->>Gov: Submit Query (e.g. \"What is our biometric retention policy?\")\n    Gov->>Store: Hybrid Dense + Lexical + Graph Expansion\n    Store-->>Gov: Candidate Context Passages\n    Gov->>Gov: Cross-Encoder Rerank (Top-K <= 8, <= 800 tokens)\n    Gov->>Gov: L2 Temporal & L3 Authority Rank Hierarchy Check\n    Gov->>Gov: L4 Evidence Sufficiency & L5 NLI Conflict Prescan\n    Gov->>ZK: Generate Policy Attestation Proof (Noir)\n    ZK-->>Gov: Zero-Knowledge Verification Receipt\n    Gov->>Synth: Grounded Synthesis with Locators\n    Synth-->>User: Verified Response with Inline Provenance"
       },
       "tech_stack": {
         "title": "F. Technology Stack",
         "layers": [
           {
             "name": "Frontend & UI",
-            "stack": "Next.js 14, React 18, TypeScript, Tailwind CSS, Lucide Icons, Mermaid.js"
+            "stack": "Next.js 16, React 19, TypeScript, Tailwind CSS v4, Lucide Icons, Mermaid.js"
           },
           {
             "name": "Backend & API",
-            "stack": "Python 3.12, Django 5.2, Django REST Framework, Celery, Redis, Gunicorn/Uvicorn"
+            "stack": "Python 3.12, Django 4.2, Django REST Framework, Celery, Redis, Gunicorn/Uvicorn"
           },
           {
             "name": "Document Extraction",

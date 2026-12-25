@@ -1336,7 +1336,7 @@ class ApiClient {
     return Array.isArray(res) ? res : res.results || [];
   }
 
-  // 9-Layer Governance Stack (LORE Architecture v3.0 §3, §4, §10)
+  // 9-Layer Governance Stack (LORE Architecture v2.0.0-enterprise §3, §4, §10)
   async getGovernanceLayersStatus(): Promise<GovernanceLayersStatus> {
     return this.request<GovernanceLayersStatus>('/governance/layers/');
   }

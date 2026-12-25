@@ -24,7 +24,6 @@ import { DestinationTabs } from '@/components/DestinationTabs';
 import { DemoSetup } from '@/components/DemoSetup';
 import { EnterpriseWalkthrough } from '@/components/EnterpriseWalkthrough';
 import { isActiveJobStatus } from '@/lib/ingestionTracker';
-import { resetEnterpriseDemo } from '@/lib/demo/store';
 import { 
   api, 
   Workspace, 

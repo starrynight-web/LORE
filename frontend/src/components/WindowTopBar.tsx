@@ -2,6 +2,7 @@
 
 import { useTheme } from "next-themes";
 import { CheckIcon, SearchIcon, SlidersHorizontalIcon } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 import {
   DropdownMenu,
@@ -54,18 +55,19 @@ function TabMenu({
 
 function ViewMenu() {
   const { theme, setTheme } = useTheme();
+  const { t } = useI18n();
   const options = [
-    { value: "light", label: "Light theme" },
-    { value: "dark", label: "Dark theme" },
-    { value: "system", label: "Match system" },
+    { value: "light", label: t("topbar.light_theme", "Light theme") },
+    { value: "dark", label: t("topbar.dark_theme", "Dark theme") },
+    { value: "system", label: t("topbar.match_system", "Match system") },
   ];
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className={menuTrigger}>View</DropdownMenuTrigger>
+      <DropdownMenuTrigger className={menuTrigger}>{t("topbar.view", "View")}</DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-44 rounded-lg p-1">
         <DropdownMenuGroup>
           <DropdownMenuLabel className="text-[11px] text-[var(--ag-text-muted)]">
-            Appearance
+            {t("topbar.appearance", "Appearance")}
           </DropdownMenuLabel>
           {options.map((option) => (
             <DropdownMenuItem
@@ -84,12 +86,13 @@ function ViewMenu() {
 }
 
 function WindowMenu() {
+  const { t } = useI18n();
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className={menuTrigger}>Window</DropdownMenuTrigger>
+      <DropdownMenuTrigger className={menuTrigger}>{t("topbar.window", "Window")}</DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-44 rounded-lg p-1">
         <DropdownMenuItem className={itemClass} onClick={() => window.location.reload()}>
-          Reload
+          {t("topbar.reload", "Reload")}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
@@ -99,7 +102,7 @@ function WindowMenu() {
             else void document.documentElement.requestFullscreen?.();
           }}
         >
-          Full screen
+          {t("topbar.fullscreen", "Full screen")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -112,28 +115,29 @@ export interface WindowTopBarProps {
 }
 
 export function WindowTopBar({ onTabChange, onOpenSearch }: WindowTopBarProps) {
+  const { t } = useI18n();
   return (
     <div className="hidden h-8 shrink-0 items-center justify-between border-b border-[var(--ag-border-subtle)] bg-[var(--ag-bg-shell)] px-3 select-none md:flex">
       <div className="flex items-center gap-1">
         <TabMenu
-          label="Lore"
+          label={t("topbar.lore", "Lore")}
           strong
           onTabChange={onTabChange}
           items={[
-            { tab: "overview", label: "Overview" },
-            { tab: "rag", label: "Ask" },
-            { tab: "governance_layers", label: "Governance" },
+            { tab: "overview", label: t("nav.dest.overview", "Overview") },
+            { tab: "rag", label: t("nav.dest.ask", "Ask") },
+            { tab: "governance_layers", label: t("nav.dest.governance", "Governance") },
           ]}
         />
         <TabMenu
-          label="Workspace"
+          label={t("topbar.workspace", "Workspace")}
           onTabChange={onTabChange}
           items={[
-            { tab: "documents", label: "Documents" },
-            { tab: "knowledge_grid", label: "Knowledge graph" },
-            { tab: "ocr", label: "OCR studio" },
-            { tab: "review", label: "Review queue" },
-            { tab: "audit", label: "Audit ledger" },
+            { tab: "documents", label: t("nav.view.documents", "Documents") },
+            { tab: "knowledge_grid", label: t("nav.view.knowledge_grid", "Knowledge graph") },
+            { tab: "ocr", label: t("nav.view.ocr", "OCR studio") },
+            { tab: "review", label: t("nav.view.review", "Review queue") },
+            { tab: "audit", label: t("nav.view.audit", "Audit ledger") },
           ]}
         />
         <ViewMenu />
