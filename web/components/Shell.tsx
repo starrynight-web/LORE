@@ -51,7 +51,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <a href="/demo/solo/playground" className="rounded-full bg-[var(--ag-bg-control)] px-2 py-0.5">Solo</a>
           <a href="/demo/team" className="text-[var(--ag-text-muted)]">Team</a>
           <a href="/demo/enterprise" className="text-[var(--ag-text-muted)]">Enterprise</a>
-          <span className="text-[var(--ag-text-muted)]">Interactive demo · in-browser sandbox</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ag-border-subtle)] bg-[var(--ag-bg-control-subtle)] px-2.5 py-0.5 text-[11px] text-[var(--ag-text-muted)]">
+            Interactive Sandbox · Seeded Data ·{" "}
+            <a
+              href="https://github.com/starrynight-web/LORE/tree/solo"
+              target="_blank"
+              rel="noreferrer"
+              className="underline hover:text-[var(--ag-text-primary)]"
+            >
+              Local Stack on GitHub
+            </a>
+          </span>
           <button
             type="button"
             className="ml-auto rounded-md border border-[var(--ag-border-control)] px-2 py-0.5"
