@@ -14,6 +14,7 @@
   <img src="https://img.shields.io/badge/solo-CLI--first-5f52c4.svg" alt="Solo CLI-first" />
   <img src="https://img.shields.io/badge/MCP-enterprise-5f52c4.svg" alt="Enterprise MCP" />
   <img src="https://img.shields.io/badge/solo-built-2ea44f.svg" alt="Solo built" />
+  <img src="https://img.shields.io/badge/team-built-2ea44f.svg" alt="Team built" />
   <img src="https://img.shields.io/badge/enterprise-built-2ea44f.svg" alt="Enterprise built" />
   <img src="https://img.shields.io/badge/Congress-2026-c8eb5e.svg" alt="AI Builders Congress 2026" />
 </p>
@@ -27,6 +28,7 @@
   <a href="https://lore.unleft.space/demo"><strong>Live interactive demo</strong></a> ·
   <a href="#platform-tiers">Tiers</a> ·
   <a href="#1-lore-solo-solo-branch">Solo</a> ·
+  <a href="#2-lore-team-team-branch">Team</a> ·
   <a href="#3-lore-enterprise-enterprise-branch">Enterprise</a> ·
   <a href="#connecting-your-ide">IDE setup</a> ·
   <a href="#documentation">Docs</a>
@@ -42,6 +44,7 @@
 | --- | --- |
 | [`main`](https://github.com/starrynight-web/LORE/tree/main) | Platform documentation, IDE guides, and landing site |
 | [`solo`](https://github.com/starrynight-web/LORE/tree/solo) | **Lore Solo** — local-first skill & persona gateway for individual developers |
+| [`team`](https://github.com/starrynight-web/LORE/tree/team) | **Lore Team** — scoped tasks, `allowed_paths` boundary enforcement, and contract amendment routing |
 | [`enterprise`](https://github.com/starrynight-web/LORE/tree/enterprise) | **LORE Enterprise** — airgap-capable, customer-deployed 9-layer governed knowledge grid |
 | [`dev`](https://github.com/starrynight-web/LORE/tree/dev) *(historical)* | Earlier Go prototype — superseded by `solo` and `enterprise` |
 
@@ -84,7 +87,16 @@ Full CLI, Docker, and development instructions: [`solo` branch README](https://g
 
 ## 2. Lore Team (`team` branch)
 
-**Lore Team** assigns scoped work across people and agents. The control plane stores projects, members, tasks, and contract amendments. `team_mcp` refuses file access outside a member's `allowed_paths`. The browser demo is at [https://lore.unleft.space/demo/team](https://lore.unleft.space/demo/team).
+**Lore Team** assigns scoped work across people and coding agents, building on `lore-solo` with a shared control plane and MCP boundary enforcer.
+
+### Capabilities
+
+- **Django control plane (`team_web/backend`)** — Stores projects, members, tasks, and contract amendments behind `/api/v1/me/` and `/api/amendments/`.
+- **Next.js admin UI (`team_web/frontend`)** — Web console (`lore-team-admin`) for managing team projects, tasks, and pending amendments.
+- **FastMCP boundary enforcer (`team_mcp`)** — Exposes `lore_get_task_context`, `lore_check_boundary`, and `lore_request_amendment` to refuse file access outside a member's `allowed_paths`.
+- **Team CLI (`lore-solo team`)** — `join`, `serve`, `dev` (mock API server from `.lore/team/contracts/api_schema.yaml`), `status`, `connect`, and `sync`.
+
+Live browser demo: [https://lore.unleft.space/demo/team](https://lore.unleft.space/demo/team). Full setup, MCP, and test instructions: [`team` branch README](https://github.com/starrynight-web/LORE/blob/team/README.md).
 
 ---
 
