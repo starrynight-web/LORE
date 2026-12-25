@@ -8,6 +8,10 @@ const FOOTER = {
     { href: "/branches/enterprise", label: "enterprise (LORE Enterprise)" },
   ],
   documentation: [
+    { href: "/pricing", label: "Pricing Hub (All Plans)" },
+    { href: "/pricing/solo", label: "Lore Solo Pricing" },
+    { href: "/pricing/team", label: "Lore Team Pricing" },
+    { href: "/pricing/enterprise", label: "LORE Enterprise Pricing" },
     { href: "/enterprise/docs", label: "Enterprise Docs & YC Pitch Deck" },
     { href: "/docs/overview", label: "Platform Overview" },
     { href: "/docs/architecture", label: "Architecture Spec" },
