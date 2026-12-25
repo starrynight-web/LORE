@@ -89,6 +89,12 @@ export default function PlaygroundPage() {
       },
       ...prev.filter((item) => item.id !== result.decision_id).slice(0, 4),
     ])
+    // Persist the playground run into demo state so Overview & Decisions update immediately.
+    api("/api/demo/receipt", { method: "POST", body: JSON.stringify({ envelope: result }) })
+      .then(() => {
+        setLoggedIds((prev) => new Set(prev).add(result.decision_id))
+      })
+      .catch(() => {})
   }
 
   async function logReceipt() {

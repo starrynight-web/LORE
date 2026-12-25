@@ -293,9 +293,9 @@ export default function CodebaseDetailPage() {
                 <TableBody>
                   {links.map((link) => (
                     <TableRow key={`${link.node}-${link.relation}-${link.to}`}>
-                      <TableCell className="font-mono text-xs">{link.node}</TableCell>
+                      <TableCell className="font-mono text-xs text-foreground">{link.node}</TableCell>
                       <TableCell className="text-xs text-muted-foreground">{link.relation}</TableCell>
-                      <TableCell className="font-mono text-xs">{link.to}</TableCell>
+                      <TableCell className="font-mono text-xs text-foreground">{link.to}</TableCell>
                       <TableCell className="text-right">
                         <span
                           className={cn(

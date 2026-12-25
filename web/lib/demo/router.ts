@@ -37,6 +37,11 @@ const SAMPLE_LINKS: NonNullable<Codebase["map"]["links"]> = [
   { node: "app/signup/page.tsx", to: "lib/validators.ts", relation: "imports", confidence: "EXTRACTED" },
   { node: "lib/validators.ts", to: "zod", relation: "depends", confidence: "EXTRACTED" },
   { node: "app/checkout/page.tsx", to: "lib/payments.ts", relation: "imports", confidence: "INFERRED" },
+  { node: "lib/payments.ts", to: "lib/stripeClient.ts", relation: "imports", confidence: "EXTRACTED" },
+  { node: "app/api/webhooks/stripe/route.ts", to: "lib/invoices.ts", relation: "updates", confidence: "EXTRACTED" },
+  { node: "middleware.ts", to: "lib/auth/session.ts", relation: "verifies", confidence: "EXTRACTED" },
+  { node: "src/ui/Button.tsx", to: "src/ui/useFocusRing.ts", relation: "calls", confidence: "EXTRACTED" },
+  { node: "lib/lore/contextRouter.ts", to: "lib/lore/skillSpector.ts", relation: "gates", confidence: "EXTRACTED" },
 ]
 
 type DemoCodebase = Codebase & { map: Codebase["map"] & { started?: number } }

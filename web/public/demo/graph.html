@@ -94,12 +94,80 @@
     </div>
     <div id="legend"></div>
   </div>
-  <div id="stats">4 nodes &middot; 4 edges &middot; 2 communities</div>
+  <div id="stats">24 nodes &middot; 36 edges &middot; 5 communities</div>
 </div>
 <script>
-const RAW_NODES = [{"id": "src_ui_button_button", "label": "Button()", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 20.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Button()", "community": 0, "community_name": "Community 0", "source_file": "src/ui/Button.tsx", "file_type": "code", "degree": 1}, {"id": "src_ui_button", "label": "Button.tsx", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 40.0, "font": {"size": 12, "color": "#ffffff"}, "title": "Button.tsx", "community": 0, "community_name": "Community 0", "source_file": "src/ui/Button.tsx", "file_type": "code", "degree": 3}, {"id": "src_ui_theme", "label": "theme.ts", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 30.0, "font": {"size": 12, "color": "#ffffff"}, "title": "theme.ts", "community": 1, "community_name": "Community 1", "source_file": "src/ui/theme.ts", "file_type": "code", "degree": 2}, {"id": "src_ui_theme_theme", "label": "theme", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 30.0, "font": {"size": 12, "color": "#ffffff"}, "title": "theme", "community": 1, "community_name": "Community 1", "source_file": "src/ui/theme.ts", "file_type": "code", "degree": 2}];
-const RAW_EDGES = [{"from": "src_ui_button", "to": "src_ui_button_button", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "src_ui_button", "to": "src_ui_theme_theme", "label": "imports", "title": "imports [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "src_ui_button", "to": "src_ui_theme", "label": "imports_from", "title": "imports_from [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}, {"from": "src_ui_theme", "to": "src_ui_theme_theme", "label": "contains", "title": "contains [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}];
-const LEGEND = [];
+const RAW_NODES = [
+  {"id": "src_ui_button", "label": "Button.tsx", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 34.0, "font": {"size": 12, "color": "#ffffff"}, "title": "src/ui/Button.tsx", "community": 0, "community_name": "UI & Design System", "source_file": "src/ui/Button.tsx", "file_type": "code", "degree": 5},
+  {"id": "src_ui_modal", "label": "Modal.tsx", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 28.0, "font": {"size": 12, "color": "#ffffff"}, "title": "src/ui/Modal.tsx", "community": 0, "community_name": "UI & Design System", "source_file": "src/ui/Modal.tsx", "file_type": "code", "degree": 3},
+  {"id": "src_ui_formfield", "label": "FormField.tsx", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 28.0, "font": {"size": 12, "color": "#ffffff"}, "title": "src/ui/FormField.tsx", "community": 0, "community_name": "UI & Design System", "source_file": "src/ui/FormField.tsx", "file_type": "code", "degree": 4},
+  {"id": "src_ui_theme", "label": "theme.ts", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 30.0, "font": {"size": 12, "color": "#ffffff"}, "title": "src/ui/theme.ts", "community": 0, "community_name": "UI & Design System", "source_file": "src/ui/theme.ts", "file_type": "code", "degree": 4},
+  {"id": "src_ui_focus", "label": "useFocusRing()", "color": {"background": "#4E79A7", "border": "#4E79A7", "highlight": {"background": "#ffffff", "border": "#4E79A7"}}, "size": 22.0, "font": {"size": 12, "color": "#ffffff"}, "title": "src/ui/useFocusRing.ts", "community": 0, "community_name": "UI & Design System", "source_file": "src/ui/useFocusRing.ts", "file_type": "code", "degree": 3},
+  {"id": "app_signup_page", "label": "signup/page.tsx", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 32.0, "font": {"size": 12, "color": "#ffffff"}, "title": "app/signup/page.tsx", "community": 1, "community_name": "Auth & Validation", "source_file": "app/signup/page.tsx", "file_type": "code", "degree": 4},
+  {"id": "app_login_page", "label": "login/page.tsx", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 26.0, "font": {"size": 12, "color": "#ffffff"}, "title": "app/login/page.tsx", "community": 1, "community_name": "Auth & Validation", "source_file": "app/login/page.tsx", "file_type": "code", "degree": 3},
+  {"id": "lib_validators", "label": "validators.ts", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 36.0, "font": {"size": 12, "color": "#ffffff"}, "title": "lib/validators.ts", "community": 1, "community_name": "Auth & Validation", "source_file": "lib/validators.ts", "file_type": "code", "degree": 6},
+  {"id": "lib_auth_session", "label": "session.ts", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 28.0, "font": {"size": 12, "color": "#ffffff"}, "title": "lib/auth/session.ts", "community": 1, "community_name": "Auth & Validation", "source_file": "lib/auth/session.ts", "file_type": "code", "degree": 4},
+  {"id": "pkg_zod", "label": "zod", "color": {"background": "#F28E2B", "border": "#F28E2B", "highlight": {"background": "#ffffff", "border": "#F28E2B"}}, "size": 22.0, "font": {"size": 12, "color": "#ffffff"}, "title": "node_modules/zod", "community": 1, "community_name": "Auth & Validation", "source_file": "package.json", "file_type": "dependency", "degree": 2},
+  {"id": "app_checkout_page", "label": "checkout/page.tsx", "color": {"background": "#59A14F", "border": "#59A14F", "highlight": {"background": "#ffffff", "border": "#59A14F"}}, "size": 32.0, "font": {"size": 12, "color": "#ffffff"}, "title": "app/checkout/page.tsx", "community": 2, "community_name": "Checkout & Billing", "source_file": "app/checkout/page.tsx", "file_type": "code", "degree": 4},
+  {"id": "lib_payments", "label": "payments.ts", "color": {"background": "#59A14F", "border": "#59A14F", "highlight": {"background": "#ffffff", "border": "#59A14F"}}, "size": 34.0, "font": {"size": 12, "color": "#ffffff"}, "title": "lib/payments.ts", "community": 2, "community_name": "Checkout & Billing", "source_file": "lib/payments.ts", "file_type": "code", "degree": 5},
+  {"id": "lib_stripe_client", "label": "stripeClient.ts", "color": {"background": "#59A14F", "border": "#59A14F", "highlight": {"background": "#ffffff", "border": "#59A14F"}}, "size": 26.0, "font": {"size": 12, "color": "#ffffff"}, "title": "lib/stripeClient.ts", "community": 2, "community_name": "Checkout & Billing", "source_file": "lib/stripeClient.ts", "file_type": "code", "degree": 3},
+  {"id": "lib_invoices", "label": "invoices.ts", "color": {"background": "#59A14F", "border": "#59A14F", "highlight": {"background": "#ffffff", "border": "#59A14F"}}, "size": 24.0, "font": {"size": 12, "color": "#ffffff"}, "title": "lib/invoices.ts", "community": 2, "community_name": "Checkout & Billing", "source_file": "lib/invoices.ts", "file_type": "code", "degree": 3},
+  {"id": "api_webhooks_stripe", "label": "webhooks/stripe/route.ts", "color": {"background": "#59A14F", "border": "#59A14F", "highlight": {"background": "#ffffff", "border": "#59A14F"}}, "size": 28.0, "font": {"size": 12, "color": "#ffffff"}, "title": "app/api/webhooks/stripe/route.ts", "community": 2, "community_name": "Checkout & Billing", "source_file": "app/api/webhooks/stripe/route.ts", "file_type": "code", "degree": 4},
+  {"id": "api_signup_route", "label": "api/signup/route.ts", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 28.0, "font": {"size": 12, "color": "#ffffff"}, "title": "app/api/signup/route.ts", "community": 3, "community_name": "API & Edge Routes", "source_file": "app/api/signup/route.ts", "file_type": "code", "degree": 4},
+  {"id": "api_checkout_route", "label": "api/checkout/route.ts", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 30.0, "font": {"size": 12, "color": "#ffffff"}, "title": "app/api/checkout/route.ts", "community": 3, "community_name": "API & Edge Routes", "source_file": "app/api/checkout/route.ts", "file_type": "code", "degree": 4},
+  {"id": "middleware_ts", "label": "middleware.ts", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 32.0, "font": {"size": 12, "color": "#ffffff"}, "title": "middleware.ts", "community": 3, "community_name": "API & Edge Routes", "source_file": "middleware.ts", "file_type": "code", "degree": 4},
+  {"id": "lib_rate_limit", "label": "rateLimit.ts", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 24.0, "font": {"size": 12, "color": "#ffffff"}, "title": "lib/rateLimit.ts", "community": 3, "community_name": "API & Edge Routes", "source_file": "lib/rateLimit.ts", "file_type": "code", "degree": 3},
+  {"id": "lib_env", "label": "env.ts", "color": {"background": "#E15759", "border": "#E15759", "highlight": {"background": "#ffffff", "border": "#E15759"}}, "size": 26.0, "font": {"size": 12, "color": "#ffffff"}, "title": "lib/env.ts", "community": 3, "community_name": "API & Edge Routes", "source_file": "lib/env.ts", "file_type": "code", "degree": 4},
+  {"id": "lore_router", "label": "contextRouter.ts", "color": {"background": "#B07AA1", "border": "#B07AA1", "highlight": {"background": "#ffffff", "border": "#B07AA1"}}, "size": 32.0, "font": {"size": 12, "color": "#ffffff"}, "title": "lib/lore/contextRouter.ts", "community": 4, "community_name": "Governance & Telemetry", "source_file": "lib/lore/contextRouter.ts", "file_type": "code", "degree": 4},
+  {"id": "lore_receipts", "label": "decisionReceipts.ts", "color": {"background": "#B07AA1", "border": "#B07AA1", "highlight": {"background": "#ffffff", "border": "#B07AA1"}}, "size": 26.0, "font": {"size": 12, "color": "#ffffff"}, "title": "lib/lore/decisionReceipts.ts", "community": 4, "community_name": "Governance & Telemetry", "source_file": "lib/lore/decisionReceipts.ts", "file_type": "code", "degree": 3},
+  {"id": "lore_skillspector", "label": "skillSpector.ts", "color": {"background": "#B07AA1", "border": "#B07AA1", "highlight": {"background": "#ffffff", "border": "#B07AA1"}}, "size": 26.0, "font": {"size": 12, "color": "#ffffff"}, "title": "lib/lore/skillSpector.ts", "community": 4, "community_name": "Governance & Telemetry", "source_file": "lib/lore/skillSpector.ts", "file_type": "code", "degree": 3},
+  {"id": "lib_telemetry", "label": "telemetry.ts", "color": {"background": "#B07AA1", "border": "#B07AA1", "highlight": {"background": "#ffffff", "border": "#B07AA1"}}, "size": 24.0, "font": {"size": 12, "color": "#ffffff"}, "title": "lib/telemetry.ts", "community": 4, "community_name": "Governance & Telemetry", "source_file": "lib/telemetry.ts", "file_type": "code", "degree": 3}
+];
+const RAW_EDGES = [
+  {"from": "src_ui_button", "to": "src_ui_theme", "label": "imports", "title": "imports [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "src_ui_button", "to": "src_ui_focus", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "src_ui_modal", "to": "src_ui_button", "label": "imports", "title": "imports [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "src_ui_modal", "to": "src_ui_theme", "label": "imports", "title": "imports [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "src_ui_modal", "to": "src_ui_focus", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "src_ui_formfield", "to": "src_ui_theme", "label": "imports", "title": "imports [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "src_ui_formfield", "to": "src_ui_focus", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "app_signup_page", "to": "src_ui_formfield", "label": "renders", "title": "renders [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "app_signup_page", "to": "src_ui_button", "label": "renders", "title": "renders [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "app_signup_page", "to": "lib_validators", "label": "imports", "title": "imports [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "app_signup_page", "to": "api_signup_route", "label": "calls", "title": "calls [INFERRED]", "dashes": true, "width": 1.5, "color": {"opacity": 0.65}, "confidence": "INFERRED"},
+  {"from": "app_login_page", "to": "src_ui_formfield", "label": "renders", "title": "renders [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "app_login_page", "to": "lib_validators", "label": "imports", "title": "imports [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "app_login_page", "to": "lib_auth_session", "label": "imports", "title": "imports [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "lib_validators", "to": "pkg_zod", "label": "depends", "title": "depends [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "lib_auth_session", "to": "lib_env", "label": "imports", "title": "imports [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "app_checkout_page", "to": "src_ui_button", "label": "renders", "title": "renders [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "app_checkout_page", "to": "src_ui_modal", "label": "renders", "title": "renders [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "app_checkout_page", "to": "lib_payments", "label": "imports", "title": "imports [INFERRED]", "dashes": true, "width": 1.5, "color": {"opacity": 0.65}, "confidence": "INFERRED"},
+  {"from": "app_checkout_page", "to": "api_checkout_route", "label": "calls", "title": "calls [INFERRED]", "dashes": true, "width": 1.5, "color": {"opacity": 0.65}, "confidence": "INFERRED"},
+  {"from": "lib_payments", "to": "lib_stripe_client", "label": "imports", "title": "imports [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "lib_payments", "to": "lib_invoices", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "lib_payments", "to": "lib_validators", "label": "imports", "title": "imports [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "lib_stripe_client", "to": "lib_env", "label": "imports", "title": "imports [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "api_webhooks_stripe", "to": "lib_stripe_client", "label": "imports", "title": "imports [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "api_webhooks_stripe", "to": "lib_invoices", "label": "updates", "title": "updates [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "api_webhooks_stripe", "to": "lib_telemetry", "label": "logs", "title": "logs [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "api_signup_route", "to": "lib_validators", "label": "imports", "title": "imports [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "api_signup_route", "to": "lib_auth_session", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "api_checkout_route", "to": "lib_payments", "label": "calls", "title": "calls [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "api_checkout_route", "to": "lib_validators", "label": "imports", "title": "imports [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "middleware_ts", "to": "lib_auth_session", "label": "verifies", "title": "verifies [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "middleware_ts", "to": "lib_rate_limit", "label": "imports", "title": "imports [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "lore_router", "to": "lore_skillspector", "label": "gates", "title": "gates [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "lore_router", "to": "lore_receipts", "label": "emits", "title": "emits [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"},
+  {"from": "lore_receipts", "to": "lib_telemetry", "label": "records", "title": "records [EXTRACTED]", "dashes": false, "width": 2, "color": {"opacity": 0.7}, "confidence": "EXTRACTED"}
+];
+const LEGEND = [
+  {"cid": 0, "name": "UI & Design System", "color": "#4E79A7", "count": 5},
+  {"cid": 1, "name": "Auth & Validation", "color": "#F28E2B", "count": 5},
+  {"cid": 2, "name": "Checkout & Billing", "color": "#59A14F", "count": 5},
+  {"cid": 3, "name": "API & Edge Routes", "color": "#E15759", "count": 5},
+  {"cid": 4, "name": "Governance & Telemetry", "color": "#B07AA1", "count": 4}
+];
 
 // HTML-escape helper — prevents XSS when injecting graph data into innerHTML
 function esc(s) {
@@ -330,6 +398,7 @@ searchInput.addEventListener('input', () => {
     el.style.borderLeft = `3px solid ${n.color.background}`;
     el.style.paddingLeft = '8px';
     el.onclick = () => {
+      tooltip.style.display = 'none';
       network.focus(n.id, { scale: 1.5, animation: true });
       network.selectNodes([n.id]);
       showInfo(n.id);
@@ -394,7 +463,7 @@ LEGEND.forEach(c => {
     updateSelectAllState();
   });
   item.innerHTML = `<div class="legend-dot" style="background:${c.color}"></div>
-    <span class="legend-label">${c.label}</span>
+    <span class="legend-label">${esc(c.name || c.label || 'Community')}</span>
     <span class="legend-count">${c.count}</span>`;
   item.prepend(cb);
   item.onclick = (e) => {
