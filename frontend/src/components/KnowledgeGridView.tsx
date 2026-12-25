@@ -273,7 +273,7 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
       nodes.push({
         id: ent.name,
         label: ent.name,
-        type: ent.entity_type.toLowerCase(),
+        type: (ent.entity_type || 'entity').toLowerCase(),
         authority: 5,
         status: 'stable',
         severity: 'info',
@@ -1257,8 +1257,8 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
                 <span className="text-[10px] font-mono uppercase font-bold text-[var(--text-muted)] block flex items-center gap-1">
                   <Scale className="w-3 h-3 text-rose-500" /> Conflicts & Exceptions
                 </span>
-                {lineageData.conflicts.length > 0 ? (
-                  lineageData.conflicts.map((c, i) => (
+                {(lineageData.conflicts || []).length > 0 ? (
+                  (lineageData.conflicts || []).map((c, i) => (
                     <div key={i} className="p-2 rounded bg-rose-500/10 border border-rose-500/20 text-rose-600 text-[11px]">
                       {c.resolution_notes || c.claim_a || 'Active Contradiction Gated'}
                     </div>
@@ -1268,9 +1268,9 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
                     <CheckCircle2 className="w-3.5 h-3.5" /> No unresolved contradictions
                   </div>
                 )}
-                {lineageData.overrides.length > 0 && (
+                {(lineageData.overrides || []).length > 0 && (
                   <div className="pt-1 text-[11px] text-amber-600">
-                    <span className="font-semibold">Scoped Overrides:</span> {lineageData.overrides[0].justification || 'Active waiver'}
+                    <span className="font-semibold">Scoped Overrides:</span> {lineageData.overrides?.[0]?.justification || 'Active waiver'}
                   </div>
                 )}
               </div>
@@ -1281,13 +1281,13 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
                   <GitFork className="w-3 h-3 text-purple-500" /> Relational Dependencies
                 </span>
                 <div className="text-[11px] text-[var(--text-secondary)]">
-                  <span className="text-[var(--text-primary)] font-bold">{lineageData.upstream_nodes.length}</span> upstream precedents
+                  <span className="text-[var(--text-primary)] font-bold">{(lineageData.upstream_nodes || []).length}</span> upstream precedents
                 </div>
                 <div className="text-[11px] text-[var(--text-secondary)]">
-                  <span className="text-[var(--text-primary)] font-bold">{lineageData.downstream_nodes.length}</span> downstream dependents
+                  <span className="text-[var(--text-primary)] font-bold">{(lineageData.downstream_nodes || []).length}</span> downstream dependents
                 </div>
                 <div className="text-[10px] font-mono text-purple-600">
-                  {lineageData.governed_by.length} historical governance audits
+                  {(lineageData.governed_by || []).length} historical governance audits
                 </div>
               </div>
             </div>
