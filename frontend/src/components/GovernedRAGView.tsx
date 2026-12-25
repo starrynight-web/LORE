@@ -336,7 +336,7 @@ export const GovernedRAGView: React.FC<GovernedRAGViewProps> = ({
   ] : [
     "What are the key policy conditions and compliance requirements?",
     "Who are the designated authorities and what are their approval thresholds?",
-    "Are there any encumbrances, easements, or caveats registered?",
+    "What is the SLA uptime requirement and OCR confidence for Vendor_SLA_2026?",
     "What are the compliance requirements for third-party cloud vendors?"
   ];
 

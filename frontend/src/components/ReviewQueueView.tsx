@@ -116,11 +116,19 @@ export const ReviewQueueView: React.FC<ReviewQueueViewProps> = ({
 
   const handleApprove = async (docId: string) => {
     setProcessingId(docId);
+    setBatchMessage(null);
     try {
       await api.approveDocument(docId);
-      onRefresh();
+      setSelectedDocIds((prev) => {
+        const next = new Set(prev);
+        next.delete(docId);
+        return next;
+      });
+      setBatchMessage('Document approved and promoted to searchable library.');
+      await onRefresh();
     } catch (err) {
       console.error("Error approving document:", err);
+      setBatchMessage('Failed to approve document.');
     } finally {
       setProcessingId(null);
     }
@@ -128,11 +136,19 @@ export const ReviewQueueView: React.FC<ReviewQueueViewProps> = ({
 
   const handleReject = async (docId: string) => {
     setProcessingId(docId);
+    setBatchMessage(null);
     try {
       await api.rejectDocument(docId);
-      onRefresh();
+      setSelectedDocIds((prev) => {
+        const next = new Set(prev);
+        next.delete(docId);
+        return next;
+      });
+      setBatchMessage('Document quarantined for further review.');
+      await onRefresh();
     } catch (err) {
       console.error("Error rejecting document:", err);
+      setBatchMessage('Failed to quarantine document.');
     } finally {
       setProcessingId(null);
     }
@@ -312,7 +328,7 @@ export const ReviewQueueView: React.FC<ReviewQueueViewProps> = ({
                           color: 'var(--text-secondary)',
                         }}
                       >
-                        <b>Routing Reason:</b> Rule X001 flagged OCR confidence &lt; 70% or visual uncertainty for human inspection.
+                        <b>Routing Reason:</b> Rule X001 flagged OCR confidence &lt; 85% auto-approve floor or visual uncertainty for human inspection.
                       </div>
                     </div>
                   </div>

@@ -249,6 +249,7 @@ export function deriveLayerChecks(b: LayerBreakdown, state?: string): LayerCheck
   }
 
   checks.push({ id: 'L0', name: 'Observability', tone: 'ok', detail: 'Recorded in audit ledger' });
+  checks.push({ id: 'Core', name: 'Retrieval', tone: 'ok', detail: 'Hybrid Qdrant + BM25 + RRF engine' });
   return checks;
 }
 

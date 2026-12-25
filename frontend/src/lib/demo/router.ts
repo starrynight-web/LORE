@@ -1022,7 +1022,7 @@ export async function demoEnterpriseRequest<T>(endpoint: string, options: Reques
       total_layers: 9,
       layers_built: 9,
       compliance: "pass",
-      specification: "v3",
+      specification: "v2.0.0-enterprise",
       timestamp: new Date().toISOString(),
       layers: [
         { layer: "L7", status: "active", name: "ABAC Permissions" },
@@ -1033,6 +1033,7 @@ export async function demoEnterpriseRequest<T>(endpoint: string, options: Reques
         { layer: "L2", status: "active", name: "Answer State Ladder" },
         { layer: "L1", status: "active", name: "Decision Intelligence" },
         { layer: "L0", status: "active", name: "Immutable Audit & ZK" },
+        { layer: "Core", status: "active", name: "Hybrid Retrieval & Settlement Engine" },
       ],
     } as T
   }

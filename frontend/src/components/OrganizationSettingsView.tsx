@@ -544,7 +544,7 @@ export const OrganizationSettingsView: React.FC<OrgSettingsProps> = ({
                 <span>Enterprise 9-Layer Governance Stack & Policy Engine</span>
               </h2>
               <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                Deterministic anti-hallucination, role-cleared permissions, cross-source conflict arbitration, and scoped exception overrides (LORE Architecture v3.0 §3, §4, §10).
+                Deterministic anti-hallucination, role-cleared permissions, cross-source conflict arbitration, and scoped exception overrides (LORE Enterprise v2.0.0-enterprise §3, §4, §10).
               </p>
             </div>
 

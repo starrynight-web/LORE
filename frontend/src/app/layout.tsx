@@ -61,7 +61,7 @@ export default function RootLayout({
 }) {
   return (
     <html
-      lang="bn"
+      lang="en"
       className={`${plusJakartaSans.variable} ${inter.variable} ${ibmPlexMono.variable} ${hindSiliguri.variable} h-full antialiased`}
       suppressHydrationWarning
     >

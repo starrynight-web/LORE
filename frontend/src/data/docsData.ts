@@ -378,7 +378,7 @@ export const RAW_DOCS_BUNDLE: any = {
             "name": "Triple-Store Knowledge Architecture",
             "category": "Storage",
             "status": "Live & Verified",
-            "description": "Qdrant vector engine, PostgreSQL/SQLite FTS5, and KùzuDB property graph."
+            "description": "Qdrant vector engine and Django ORM (PostgreSQL/SQLite FTS5), with optional KùzuDB/Neo4j/pgvector adapters."
           },
           {
             "name": "Noir zk-SNARK Policy Attestation",
@@ -437,7 +437,7 @@ export const RAW_DOCS_BUNDLE: any = {
           },
           {
             "name": "Triple-Store Storage",
-            "stack": "Qdrant (Vector Embeddings), PostgreSQL / SQLite-vec, KùzuDB (Property Graph)"
+            "stack": "Qdrant (Vector Embeddings), Django ORM (PostgreSQL / SQLite), optional adapters: KùzuDB / Neo4j / pgvector"
           },
           {
             "name": "AI Models (Zero-LLM Core)",
@@ -459,7 +459,7 @@ export const RAW_DOCS_BUNDLE: any = {
       },
       "ai_layer": {
         "title": "I. AI Layer & Deterministic GraphRAG",
-        "content": "LORE decouples truth verification from language generation:\n- Truth & Governance: 100% deterministic local models running on CPU/GPU without external dependencies (BAAI/bge-reranker-v2-m3, Cross-Encoder, MiniLM NLI).\n- Graph Expansion: Traverses KùzuDB property graphs (e.g. `REQUIRES`, `SUPERSEDES`, `PART_OF`) to assemble multi-hop evidence contexts.\n- Generative Synthesis (Optional): When a conversational synthesis is requested, LORE routes strictly to user-configured endpoints (Local Ollama Phi-4/Qwen2.5 or enterprise Claude/GPT) inside an airtight prompt envelope (`system-prompt.md`)."
+        "content": "LORE decouples truth verification from language generation:\n- Truth & Governance: 100% deterministic local models running on CPU/GPU without external dependencies (BAAI/bge-reranker-v2-m3, Cross-Encoder, MiniLM NLI).\n- Graph Expansion: Traverses bounded 2-hop entity graphs via Django ORM (with optional KùzuDB / Neo4j property graph adapters) to assemble multi-hop evidence contexts.\n- Generative Synthesis (Optional): When a conversational synthesis is requested, LORE routes strictly to user-configured endpoints (Local Ollama Phi-4/Qwen2.5 or enterprise Claude/GPT) inside an airtight prompt envelope (`system-prompt.md`)."
       },
       "roadmap": {
         "title": "J. Product Roadmap",

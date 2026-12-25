@@ -48,7 +48,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         />
         <span className="font-semibold text-[var(--text-primary)]">Connected</span>
         <span className="text-[var(--text-muted)]">·</span>
-        <span>Kùzu/SQLite ⇄ Neo4j/pgvector</span>
+        <span>Django ORM (PostgreSQL/SQLite) · Qdrant · optional adapters: Kùzu/Neo4j/pgvector</span>
       </div>
 
       {/* Right cluster */}
@@ -57,7 +57,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           {layersCount}/{totalLayers} layers
         </span>
         <span className="text-[var(--text-muted)]">·</span>
-        <span>v3.0</span>
+        <span>v2.0.0-enterprise</span>
         <span className="text-[var(--text-muted)]">·</span>
         <span className="tabular-nums">synced {timeStr || 'just now'}</span>
       </div>

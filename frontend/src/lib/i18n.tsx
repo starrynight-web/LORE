@@ -163,7 +163,7 @@ const translations: Record<Language, Record<string, string>> = {
     'rag.sample_questions': 'Recommended Inquiries:',
     'rag.sample_1': 'What are the key policy conditions and compliance requirements?',
     'rag.sample_2': 'Who are the designated authorities and what are their approval thresholds?',
-    'rag.sample_3': 'Are there any encumbrances, exceptions, or caveats registered?',
+    'rag.sample_3': 'What is the SLA uptime requirement and OCR confidence for Vendor_SLA_2026?',
 
     // Review Queue
     'review.title': 'Review Queue & Evidence Verification',
@@ -425,7 +425,7 @@ const translations: Record<Language, Record<string, string>> = {
 const I18nContext = createContext<I18nContextType | undefined>(undefined);
 
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [language, setLanguageState] = useState<Language>('bn'); // Default to Bangla or read from localStorage
+  const [language, setLanguageState] = useState<Language>('en'); // Default to English; user can toggle EN / বাংলা
 
   useEffect(() => {
     try {
@@ -434,10 +434,10 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setLanguageState(stored);
         document.documentElement.lang = stored;
       } else {
-        document.documentElement.lang = 'bn';
+        document.documentElement.lang = 'en';
       }
     } catch (e) {
-      document.documentElement.lang = 'bn';
+      document.documentElement.lang = 'en';
     }
   }, []);
 

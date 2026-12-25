@@ -3,18 +3,41 @@ import React, { Fragment } from 'react';
 const BULLET = /^\s*(?:[-*•]|\d+[.)])\s+/;
 
 function renderInline(text: string): React.ReactNode[] {
-  return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
-    part.startsWith('**') && part.endsWith('**') && part.length > 4 ? (
-      <strong key={i} className="font-semibold text-[var(--ag-text-primary)]">
-        {part.slice(2, -2)}
-      </strong>
-    ) : (
-      <Fragment key={i}>{part}</Fragment>
-    ),
-  );
+  return text.split(/(\*\*[^*]+\*\*|\*[^*\n]+\*|`[^`\n]+`)/g).map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={i} className="font-semibold text-[var(--ag-text-primary)]">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+      return (
+        <em key={i} className="italic text-[var(--ag-text-secondary)]">
+          {part.slice(1, -1)}
+        </em>
+      );
+    }
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return (
+        <code
+          key={i}
+          className="rounded px-1.5 py-0.5 font-mono text-[0.88em] border"
+          style={{
+            backgroundColor: 'var(--ag-bg-control-subtle)',
+            borderColor: 'var(--ag-border-subtle)',
+            color: 'var(--ag-text-primary)',
+          }}
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <Fragment key={i}>{part}</Fragment>;
+  });
 }
 
-/** Minimal markdown for model answers: paragraphs, bullet/numbered lists and **bold**. */
+/** Minimal markdown for model answers: paragraphs, bullet/numbered lists, **bold**, *italic* and `code`. */
 export function RichText({ text, className = '' }: { text: string; className?: string }) {
   const blocks = text.trim().split(/\n{2,}/);
   return (

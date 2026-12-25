@@ -49,6 +49,13 @@ function DocsPageContent() {
     setUnlockError(null);
     const activePasskey = customPasskey !== undefined ? customPasskey : passkey;
 
+    if (process.env.NEXT_PUBLIC_DEMO_MODE === 'true') {
+      const demoRes = getStandaloneDocsManifest(activePasskey || undefined, urlAdminKey || undefined);
+      setManifest({ ...demoRes, is_open: true, status: 'active' } as any);
+      setIsLoading(false);
+      return;
+    }
+
     try {
       const res = await api.getDocsManifest(activePasskey || undefined, urlAdminKey || undefined);
       setManifest(res);
@@ -81,6 +88,16 @@ function DocsPageContent() {
   const handleRefreshTelemetry = async () => {
     setIsTelemetryRefreshing(true);
     try {
+      if (process.env.NEXT_PUBLIC_DEMO_MODE === 'true') {
+        const fresh = getStandaloneDocsManifest(passkey || undefined, urlAdminKey || undefined);
+        if (manifest) {
+          setManifest({
+            ...manifest,
+            live_telemetry: fresh.live_telemetry
+          });
+        }
+        return;
+      }
       const tel = await api.getDocsTelemetry();
       if (manifest) {
         setManifest({

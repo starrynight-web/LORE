@@ -49,6 +49,7 @@ const PIPELINE: { id: string; name: string }[] = [
   { id: 'L3', name: 'Evidence' },
   { id: 'L2', name: 'Answer state' },
   { id: 'L0', name: 'Audit' },
+  { id: 'Core', name: 'Retrieval' },
 ];
 
 const VERDICT_ORDER = ['supported', 'qualified', 'no_knowledge', 'human_review', 'abstain', 'insufficient', 'conflicting', 'violation', 'denied'];
@@ -151,7 +152,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     Promise.all([
       wsId ? api.getGraphOverview(wsId).catch(() => null) : Promise.resolve(null),
       api.getGovernanceLayersStatus().catch(() => null),
-      fetch('http://127.0.0.1:8000/api/v1/health/telemetry/').then((r) => r.json()).catch(() => null),
+      process.env.NEXT_PUBLIC_DEMO_MODE === 'true'
+        ? Promise.resolve(null)
+        : fetch('http://127.0.0.1:8000/api/v1/health/telemetry/').then((r) => r.json()).catch(() => null),
     ]).then(([g, l, tm]) => {
       if (cancelled) return;
       if (g) setGraphData(g);
