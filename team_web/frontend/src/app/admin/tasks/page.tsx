@@ -1,134 +1,129 @@
-"use client";
+"use client"
 
-import React, { useCallback, useEffect, useState } from "react";
-import { CheckSquare, Plus, RefreshCw, Shield, X } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react"
+import { CheckSquareIcon, PlusIcon, RefreshCwIcon, ShieldIcon, XIcon } from "lucide-react"
+import { toast } from "sonner"
+
+import { PageHero } from "@/components/page-hero"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { Textarea } from "@/components/ui/textarea"
 import {
   TaskAssignment,
   TaskStatus,
   TeamMember,
   TeamProject,
   teamApi,
-} from "@/lib/api";
+} from "@/lib/api"
 
-const STATUS_BADGES: Record<
-  TaskStatus,
-  { label: string; bg: string; fg: string }
-> = {
-  pending: {
-    label: "pending",
-    bg: "var(--orange-tint)",
-    fg: "var(--orange-text)",
-  },
-  in_progress: {
-    label: "in_progress",
-    bg: "var(--well-lavender-bg)",
-    fg: "var(--well-lavender-fg)",
-  },
-  completed: {
-    label: "completed",
-    bg: "var(--green-tint)",
-    fg: "var(--green-text)",
-  },
-};
+const STATUS_BADGE_CLASSES: Record<TaskStatus, string> = {
+  pending: "bg-[var(--ag-status-warning-bg)] text-[var(--ag-status-warning-fg)]",
+  in_progress: "bg-[var(--ag-bg-selection)] text-[var(--ag-text-link)]",
+  completed: "bg-[var(--ag-status-success-bg)] text-[var(--ag-status-success-fg)]",
+}
 
 export default function AdminTasksPage() {
-  const [tasks, setTasks] = useState<TaskAssignment[]>([]);
-  const [projects, setProjects] = useState<TeamProject[]>([]);
-  const [members, setMembers] = useState<TeamMember[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-  const [updatingId, setUpdatingId] = useState<number | null>(null);
+  const [tasks, setTasks] = useState<TaskAssignment[]>([])
+  const [projects, setProjects] = useState<TeamProject[]>([])
+  const [members, setMembers] = useState<TeamMember[]>([])
+  const [loading, setLoading] = useState<boolean>(true)
+  const [error, setError] = useState<string | null>(null)
+  const [updatingId, setUpdatingId] = useState<number | null>(null)
 
-  const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
-  const [creating, setCreating] = useState<boolean>(false);
-  const [projectId, setProjectId] = useState<string>("");
-  const [memberId, setMemberId] = useState<string>("");
-  const [title, setTitle] = useState<string>("");
-  const [description, setDescription] = useState<string>("");
-  const [newStatus, setNewStatus] = useState<TaskStatus>("pending");
-  const [allowedPathsOverride, setAllowedPathsOverride] = useState<string>("");
+  const [isModalOpen, setIsModalOpen] = useState<boolean>(false)
+  const [creating, setCreating] = useState<boolean>(false)
+  const [projectId, setProjectId] = useState<string>("")
+  const [memberId, setMemberId] = useState<string>("")
+  const [title, setTitle] = useState<string>("")
+  const [description, setDescription] = useState<string>("")
+  const [newStatus, setNewStatus] = useState<TaskStatus>("pending")
+  const [allowedPathsOverride, setAllowedPathsOverride] = useState<string>("")
 
   const loadTasks = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+    setLoading(true)
+    setError(null)
     try {
       const [taskList, projectList, memberList] = await Promise.all([
         teamApi.listTasks(),
         teamApi.listProjects(),
         teamApi.listMembers(),
-      ]);
-      setTasks(taskList);
-      setProjects(projectList);
-      setMembers(memberList);
+      ])
+      setTasks(taskList)
+      setProjects(projectList)
+      setMembers(memberList)
       if (projectList.length > 0) {
-        setProjectId((prev) => prev || String(projectList[0].id));
+        setProjectId((prev) => prev || String(projectList[0].id))
       }
       if (memberList.length > 0) {
         setMemberId((prev) => {
-          const resolvedId = prev || String(memberList[0].id);
-          const selected = memberList.find((m) => String(m.id) === resolvedId);
+          const resolvedId = prev || String(memberList[0].id)
+          const selected = memberList.find((m) => String(m.id) === resolvedId)
           if (selected) {
-            setAllowedPathsOverride((cur) =>
-              cur || selected.allowed_paths.join(", ")
-            );
+            setAllowedPathsOverride((cur) => cur || selected.allowed_paths.join(", "))
           }
-          return resolvedId;
-        });
+          return resolvedId
+        })
       }
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
           : "Failed to load task assignments from Control Plane API."
-      );
+      )
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
-  }, []);
+  }, [])
 
   useEffect(() => {
-    void loadTasks();
-  }, [loadTasks]);
+    void loadTasks()
+  }, [loadTasks])
 
   const handleStatusChange = async (task: TaskAssignment, status: TaskStatus) => {
-    setUpdatingId(task.id);
-    setError(null);
+    setUpdatingId(task.id)
+    setError(null)
     try {
-      const updated = await teamApi.updateTaskStatus(task.id, status);
-      setTasks((prev) =>
-        prev.map((item) => (item.id === task.id ? updated : item))
-      );
+      const updated = await teamApi.updateTaskStatus(task.id, status)
+      setTasks((prev) => prev.map((item) => (item.id === task.id ? updated : item)))
+      toast.success(`Updated "${task.title}" to ${status}.`)
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to update task status."
-      );
+      setError(err instanceof Error ? err.message : "Failed to update task status.")
     } finally {
-      setUpdatingId(null);
+      setUpdatingId(null)
     }
-  };
+  }
 
   const handleCreateTask = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+    e.preventDefault()
     if (!projectId || !memberId || !title.trim()) {
-      setError("Project, team member, and task title are required.");
-      return;
+      setError("Project, team member, and task title are required.")
+      return
     }
-    setCreating(true);
-    setError(null);
+    setCreating(true)
+    setError(null)
     try {
-      const selectedMember = members.find((m) => String(m.id) === memberId);
+      const selectedMember = members.find((m) => String(m.id) === memberId)
       const parsedOverride = allowedPathsOverride
         .split(/[\n,]+/)
         .map((p) => p.trim())
-        .filter((p, idx, arr) => p.length > 0 && arr.indexOf(p) === idx);
+        .filter((p, idx, arr) => p.length > 0 && arr.indexOf(p) === idx)
 
       if (
         selectedMember &&
         allowedPathsOverride.trim().length > 0 &&
-        JSON.stringify(parsedOverride) !==
-          JSON.stringify(selectedMember.allowed_paths)
+        JSON.stringify(parsedOverride) !== JSON.stringify(selectedMember.allowed_paths)
       ) {
-        await teamApi.updateMemberPaths(selectedMember.id, parsedOverride);
+        await teamApi.updateMemberPaths(selectedMember.id, parsedOverride)
       }
 
       await teamApi.createTask({
@@ -137,286 +132,166 @@ export default function AdminTasksPage() {
         title: title.trim(),
         description: description.trim(),
         status: newStatus,
-      });
-      setTitle("");
-      setDescription("");
-      setNewStatus("pending");
-      setIsModalOpen(false);
-      await loadTasks();
+      })
+      setTitle("")
+      setDescription("")
+      setNewStatus("pending")
+      setIsModalOpen(false)
+      toast.success("Task assignment created.")
+      await loadTasks()
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to create task assignment."
-      );
+      setError(err instanceof Error ? err.message : "Failed to create task assignment.")
     } finally {
-      setCreating(false);
+      setCreating(false)
     }
-  };
+  }
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <span
-              className="w-8 h-8 rounded-xl flex items-center justify-center"
-              style={{
-                backgroundColor: "var(--well-sky-bg)",
-                color: "var(--well-sky-fg)",
-              }}
-            >
-              <CheckSquare className="w-4 h-4" />
-            </span>
-            <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-              Task Assignments
-            </h1>
-            <span
-              className="text-xs font-semibold px-2.5 py-0.5 rounded-full"
-              style={{
-                backgroundColor: "var(--well-sky-bg)",
-                color: "var(--well-sky-fg)",
-              }}
-            >
+    <div className="space-y-4">
+      <PageHero
+        title="Task Assignments"
+        subtitle="Distributed engineering tasks, assigned team members, and enforced allowed_paths boundaries."
+        action={
+          <>
+            <Badge variant="outline" className="font-mono text-[11px]">
               {tasks.length} total
-            </span>
-          </div>
-          <p className="text-sm text-[var(--text-secondary)] mt-1">
-            Distributed engineering tasks, assigned team members, and enforced{" "}
-            <code className="font-mono text-xs px-1.5 py-0.5 rounded bg-[var(--bg-muted)]">
-              allowed_paths
-            </code>{" "}
-            boundaries.
-          </p>
-        </div>
+            </Badge>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void loadTasks()}
+              disabled={loading}
+            >
+              <RefreshCwIcon className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
+              Refresh
+            </Button>
+            <Button type="button" onClick={() => setIsModalOpen(true)}>
+              <PlusIcon className="size-3.5" />
+              New Task
+            </Button>
+          </>
+        }
+      />
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void loadTasks()}
-            disabled={loading}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer bg-[var(--bg-card)] hover:bg-[var(--bg-muted)] disabled:opacity-60"
-            style={{ borderColor: "var(--border)" }}
-          >
-            <RefreshCw
-              className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
-            />
-            <span>Refresh</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setIsModalOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
-            style={{
-              backgroundColor: "var(--lavender-deep)",
-              color: "#ffffff",
-            }}
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>New Task</span>
-          </button>
-        </div>
-      </header>
-
-      {error && (
-        <div
-          className="p-4 rounded-2xl border text-sm font-medium"
-          style={{
-            backgroundColor: "var(--red-tint)",
-            borderColor: "var(--red-text)",
-            color: "var(--red-text)",
-          }}
-        >
+      {error ? (
+        <Card className="border-[var(--ag-status-error-fg)]/30 bg-[var(--ag-status-error-bg)] p-3.5 text-xs font-medium text-[var(--ag-status-error-fg)]">
           {error}
-        </div>
-      )}
+        </Card>
+      ) : null}
 
       {loading ? (
-        <div
-          className="p-8 rounded-2xl border bg-[var(--bg-card)] text-sm text-[var(--text-secondary)]"
-          style={{
-            borderColor: "var(--border)",
-            boxShadow: "var(--shadow-card)",
-          }}
-        >
-          Loading task assignments...
-        </div>
+        <Card className="p-6 text-xs text-muted-foreground">Loading task assignments…</Card>
       ) : tasks.length === 0 ? (
-        <div
-          className="p-10 rounded-2xl border bg-[var(--bg-card)] text-center space-y-2"
-          style={{
-            borderColor: "var(--border)",
-            boxShadow: "var(--shadow-card)",
-          }}
-        >
-          <CheckSquare
-            className="w-8 h-8 mx-auto"
-            style={{ color: "var(--lavender-deep)" }}
-          />
-          <h2 className="text-base font-semibold text-[var(--text-primary)]">
-            No task assignments yet
-          </h2>
-          <p className="text-sm text-[var(--text-secondary)]">
-            Click <strong>New Task</strong> above or post to{" "}
-            <code className="font-mono text-xs">/api/v1/tasks/</code>.
+        <Card className="flex flex-col items-center gap-2 p-10 text-center">
+          <CheckSquareIcon className="size-7 text-[var(--ag-text-link)]" />
+          <h2 className="text-[15px] font-semibold">No task assignments yet</h2>
+          <p className="text-xs text-muted-foreground">
+            Click <strong>New Task</strong> above or post to <code className="font-mono">/api/v1/tasks/</code>.
           </p>
-        </div>
+        </Card>
       ) : (
-        <div
-          className="rounded-2xl border bg-[var(--bg-card)] overflow-hidden"
-          style={{
-            borderColor: "var(--border)",
-            boxShadow: "var(--shadow-card)",
-          }}
-        >
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-[var(--border)] bg-[var(--bg-muted)] text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                  <th className="py-3 px-4">Task</th>
-                  <th className="py-3 px-4">Project</th>
-                  <th className="py-3 px-4">Assigned Member</th>
-                  <th className="py-3 px-4">Allowed Paths</th>
-                  <th className="py-3 px-4">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border)] text-sm">
-                {tasks.map((task) => {
-                  const badge = STATUS_BADGES[task.status];
-                  return (
-                    <tr
-                      key={task.id}
-                      className="hover:bg-[var(--bg-muted)]/50 transition-colors align-top"
-                    >
-                      <td className="py-3.5 px-4 max-w-xs">
-                        <div className="font-semibold text-[var(--text-primary)]">
-                          {task.title}
-                        </div>
-                        {task.description && (
-                          <p className="text-xs text-[var(--text-secondary)] mt-1 line-clamp-2">
-                            {task.description}
-                          </p>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <span
-                          className="text-xs font-semibold px-2 py-0.5 rounded-md"
-                          style={{
-                            backgroundColor: "var(--well-lavender-bg)",
-                            color: "var(--well-lavender-fg)",
-                          }}
-                        >
-                          {task.project_name}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <div className="font-medium text-[var(--text-primary)]">
-                          {task.member_email}
-                        </div>
-                        <div className="text-xs text-[var(--text-muted)]">
-                          {task.member_role}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <div className="flex flex-wrap gap-1.5">
-                          {(task.allowed_paths ?? []).length > 0 ? (
-                            task.allowed_paths.map((glob) => (
-                              <span
-                                key={glob}
-                                className="inline-flex items-center gap-1 font-mono text-xs px-2 py-0.5 rounded-md"
-                                style={{
-                                  backgroundColor: "var(--well-sage-bg)",
-                                  color: "var(--well-sage-fg)",
-                                }}
-                              >
-                                <Shield className="w-3 h-3" />
-                                {glob}
-                              </span>
-                            ))
-                          ) : (
-                            <span className="text-xs text-[var(--text-muted)]">
-                              (none)
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
+        <Card className="overflow-hidden p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Task</TableHead>
+                <TableHead>Project</TableHead>
+                <TableHead>Assigned Member</TableHead>
+                <TableHead>Allowed Paths</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {tasks.map((task) => (
+                <TableRow key={task.id} className="align-top">
+                  <TableCell className="max-w-xs whitespace-normal">
+                    <div className="font-medium text-foreground">{task.title}</div>
+                    {task.description ? (
+                      <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                        {task.description}
+                      </p>
+                    ) : null}
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="secondary" className="text-[11px]">
+                      {task.project_name}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <div className="font-medium text-foreground">{task.member_email}</div>
+                    <div className="text-xs text-muted-foreground">{task.member_role}</div>
+                  </TableCell>
+                  <TableCell className="whitespace-normal">
+                    <div className="flex flex-wrap gap-1.5">
+                      {(task.allowed_paths ?? []).length > 0 ? (
+                        task.allowed_paths.map((glob) => (
                           <span
-                            className="text-xs font-semibold px-2.5 py-1 rounded-full"
-                            style={{
-                              backgroundColor: badge.bg,
-                              color: badge.fg,
-                            }}
+                            key={glob}
+                            className="inline-flex items-center gap-1 rounded-md bg-[var(--ag-status-success-bg)] px-2 py-0.5 font-mono text-[11px] text-[var(--ag-status-success-fg)]"
                           >
-                            {badge.label}
+                            <ShieldIcon className="size-3" />
+                            {glob}
                           </span>
-                          <select
-                            aria-label={`Change status for ${task.title}`}
-                            value={task.status}
-                            disabled={updatingId === task.id}
-                            onChange={(e) =>
-                              void handleStatusChange(
-                                task,
-                                e.target.value as TaskStatus
-                              )
-                            }
-                            className="text-xs rounded-lg border px-2 py-1 bg-[var(--bg-card)] text-[var(--text-primary)]"
-                            style={{ borderColor: "var(--border)" }}
-                          >
-                            <option value="pending">pending</option>
-                            <option value="in_progress">in_progress</option>
-                            <option value="completed">completed</option>
-                          </select>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
+                        ))
+                      ) : (
+                        <span className="text-xs text-muted-foreground">(none)</span>
+                      )}
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      <Badge className={STATUS_BADGE_CLASSES[task.status]}>{task.status}</Badge>
+                      <select
+                        aria-label={`Change status for ${task.title}`}
+                        value={task.status}
+                        disabled={updatingId === task.id}
+                        onChange={(e) => void handleStatusChange(task, e.target.value as TaskStatus)}
+                        className="h-7 rounded-md border border-[var(--ag-border-control)] bg-[var(--ag-bg-input)] px-2 text-xs text-foreground"
+                      >
+                        <option value="pending">pending</option>
+                        <option value="in_progress">in_progress</option>
+                        <option value="completed">completed</option>
+                      </select>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Card>
       )}
 
-      {isModalOpen && (
+      {isModalOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-          <div
+          <Card
             role="dialog"
             aria-modal="true"
             aria-labelledby="new-task-title"
-            className="w-full max-w-lg rounded-2xl border bg-[var(--bg-card)] p-6 space-y-4"
-            style={{
-              borderColor: "var(--border)",
-              boxShadow: "var(--shadow-card)",
-            }}
+            className="w-full max-w-lg space-y-4 bg-[var(--ag-bg-surface-elevated)] p-6"
           >
             <div className="flex items-center justify-between">
-              <h2
-                id="new-task-title"
-                className="text-lg font-bold text-[var(--text-primary)]"
-              >
+              <h2 id="new-task-title" className="text-[16px] font-semibold">
                 Create Task Assignment
               </h2>
               <button
                 type="button"
                 aria-label="Close modal"
                 onClick={() => setIsModalOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-[var(--bg-muted)] text-[var(--text-secondary)] cursor-pointer"
+                className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"
               >
-                <X className="w-4 h-4" />
+                <XIcon className="size-4" />
               </button>
             </div>
 
             <form onSubmit={(e) => void handleCreateTask(e)} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="block space-y-1 text-xs font-semibold text-[var(--text-secondary)]">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="block space-y-1 text-xs font-medium text-muted-foreground">
                   <span>Project</span>
                   <select
                     value={projectId}
                     onChange={(e) => setProjectId(e.target.value)}
                     required
-                    className="w-full rounded-xl border px-3 py-2 text-sm bg-[var(--bg-muted)] text-[var(--text-primary)]"
-                    style={{ borderColor: "var(--border)" }}
+                    className="h-9 w-full rounded-lg border border-[var(--ag-border-control)] bg-[var(--ag-bg-input)] px-3 text-sm text-foreground"
                   >
                     {projects.length === 0 ? (
                       <option value="">No projects found</option>
@@ -430,23 +305,18 @@ export default function AdminTasksPage() {
                   </select>
                 </label>
 
-                <label className="block space-y-1 text-xs font-semibold text-[var(--text-secondary)]">
+                <label className="block space-y-1 text-xs font-medium text-muted-foreground">
                   <span>Assign To</span>
                   <select
                     value={memberId}
                     onChange={(e) => {
-                      const nextId = e.target.value;
-                      setMemberId(nextId);
-                      const chosen = members.find(
-                        (m) => String(m.id) === nextId
-                      );
-                      setAllowedPathsOverride(
-                        chosen ? chosen.allowed_paths.join(", ") : ""
-                      );
+                      const nextId = e.target.value
+                      setMemberId(nextId)
+                      const chosen = members.find((m) => String(m.id) === nextId)
+                      setAllowedPathsOverride(chosen ? chosen.allowed_paths.join(", ") : "")
                     }}
                     required
-                    className="w-full rounded-xl border px-3 py-2 text-sm bg-[var(--bg-muted)] text-[var(--text-primary)]"
-                    style={{ borderColor: "var(--border)" }}
+                    className="h-9 w-full rounded-lg border border-[var(--ag-border-control)] bg-[var(--ag-bg-input)] px-3 text-sm text-foreground"
                   >
                     {members.length === 0 ? (
                       <option value="">No team members found</option>
@@ -461,50 +331,44 @@ export default function AdminTasksPage() {
                 </label>
               </div>
 
-              <label className="block space-y-1 text-xs font-semibold text-[var(--text-secondary)]">
+              <label className="block space-y-1 text-xs font-medium text-muted-foreground">
                 <span>Task Title</span>
-                <input
+                <Input
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Implement checkout UI"
                   required
-                  className="w-full rounded-xl border px-3 py-2 text-sm bg-[var(--bg-muted)] text-[var(--text-primary)]"
-                  style={{ borderColor: "var(--border)" }}
                 />
               </label>
 
-              <label className="block space-y-1 text-xs font-semibold text-[var(--text-secondary)]">
+              <label className="block space-y-1 text-xs font-medium text-muted-foreground">
                 <span>Description</span>
-                <textarea
+                <Textarea
                   rows={3}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Scope, expected endpoints, and acceptance criteria..."
-                  className="w-full rounded-xl border px-3 py-2 text-sm bg-[var(--bg-muted)] text-[var(--text-primary)]"
-                  style={{ borderColor: "var(--border)" }}
                 />
               </label>
 
-              <label className="block space-y-1 text-xs font-semibold text-[var(--text-secondary)]">
+              <label className="block space-y-1 text-xs font-medium text-muted-foreground">
                 <span>Allowed Paths Override (updates member boundaries)</span>
-                <input
+                <Input
                   type="text"
                   value={allowedPathsOverride}
                   onChange={(e) => setAllowedPathsOverride(e.target.value)}
                   placeholder="frontend/**, shared/types.ts"
-                  className="w-full rounded-xl border px-3 py-2 text-xs font-mono bg-[var(--bg-muted)] text-[var(--text-primary)]"
-                  style={{ borderColor: "var(--border)" }}
+                  className="font-mono text-xs"
                 />
               </label>
 
-              <label className="block space-y-1 text-xs font-semibold text-[var(--text-secondary)]">
+              <label className="block space-y-1 text-xs font-medium text-muted-foreground">
                 <span>Initial Status</span>
                 <select
                   value={newStatus}
                   onChange={(e) => setNewStatus(e.target.value as TaskStatus)}
-                  className="w-full rounded-xl border px-3 py-2 text-sm bg-[var(--bg-muted)] text-[var(--text-primary)]"
-                  style={{ borderColor: "var(--border)" }}
+                  className="h-9 w-full rounded-lg border border-[var(--ag-border-control)] bg-[var(--ag-bg-input)] px-3 text-sm text-foreground"
                 >
                   <option value="pending">pending</option>
                   <option value="in_progress">in_progress</option>
@@ -513,32 +377,17 @@ export default function AdminTasksPage() {
               </label>
 
               <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold border bg-[var(--bg-card)] hover:bg-[var(--bg-muted)] cursor-pointer"
-                  style={{ borderColor: "var(--border)" }}
-                >
+                <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>
                   Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={
-                    creating || projects.length === 0 || members.length === 0
-                  }
-                  className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50"
-                  style={{
-                    backgroundColor: "var(--lavender-deep)",
-                    color: "#ffffff",
-                  }}
-                >
-                  {creating ? "Creating..." : "Create Task"}
-                </button>
+                </Button>
+                <Button type="submit" disabled={creating || projects.length === 0 || members.length === 0}>
+                  {creating ? "Creating…" : "Create Task"}
+                </Button>
               </div>
             </form>
-          </div>
+          </Card>
         </div>
-      )}
+      ) : null}
     </div>
-  );
+  )
 }

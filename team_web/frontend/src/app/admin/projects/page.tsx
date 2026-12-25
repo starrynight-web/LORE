@@ -1,97 +1,96 @@
-"use client";
+"use client"
 
-import React, { useCallback, useEffect, useState } from "react";
-import { FolderKanban, Plus, RefreshCw, X } from "lucide-react";
-import { TeamProject, teamApi } from "@/lib/api";
+import React, { useCallback, useEffect, useState } from "react"
+import { PlusIcon, RefreshCwIcon, XIcon } from "lucide-react"
+import { toast } from "sonner"
+
+import { PageHero } from "@/components/page-hero"
+import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { TeamProject, teamApi } from "@/lib/api"
 
 export default function AdminProjectsPage() {
-  const [projects, setProjects] = useState<TeamProject[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [syncMessage, setSyncMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [projects, setProjects] = useState<TeamProject[]>([])
+  const [loading, setLoading] = useState<boolean>(true)
+  const [syncMessage, setSyncMessage] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
-  const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
-  const [creating, setCreating] = useState<boolean>(false);
-  const [name, setName] = useState<string>("");
-  const [masterPlan, setMasterPlan] = useState<string>("");
+  const [isModalOpen, setIsModalOpen] = useState<boolean>(false)
+  const [creating, setCreating] = useState<boolean>(false)
+  const [name, setName] = useState<string>("")
+  const [masterPlan, setMasterPlan] = useState<string>("")
   const [apiSchema, setApiSchema] = useState<string>(
     "openapi: '3.1.0'\npaths:\n  /api/v1/health/:\n    get: {}\n"
-  );
+  )
 
   const loadProjects = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+    setLoading(true)
+    setError(null)
     try {
-      setProjects(await teamApi.listProjects());
+      setProjects(await teamApi.listProjects())
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to load team projects."
-      );
+      setError(err instanceof Error ? err.message : "Failed to load team projects.")
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
-  }, []);
+  }, [])
 
   useEffect(() => {
-    void loadProjects();
-  }, [loadProjects]);
+    void loadProjects()
+  }, [loadProjects])
 
   const handleSync = async () => {
-    setError(null);
-    setSyncMessage(null);
+    setError(null)
+    setSyncMessage(null)
     try {
-      const result = await teamApi.syncTeamState();
-      setSyncMessage(
-        `Synced ${result.projects_synced.length} project(s) to ${result.contract_path}.`
-      );
-      await loadProjects();
+      const result = await teamApi.syncTeamState()
+      const msg = `Synced ${result.projects_synced.length} project(s) to ${result.contract_path}.`
+      setSyncMessage(msg)
+      toast.success(msg)
+      await loadProjects()
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to run sync_team_state."
-      );
+      setError(err instanceof Error ? err.message : "Failed to run sync_team_state.")
     }
-  };
+  }
 
   const handleCreateSample = async () => {
-    setError(null);
-    setSyncMessage(null);
+    setError(null)
+    setSyncMessage(null)
     try {
-      const existingProjects = await teamApi.listProjects();
+      const existingProjects = await teamApi.listProjects()
       const project =
         existingProjects.find((p) => p.name === "LORE Sample Project") ??
         (await teamApi.createProject({
           name: "LORE Sample Project",
-          master_plan:
-            "Build governed frontend + backend with shared API contract.",
-          api_schema:
-            "openapi: '3.1.0'\npaths:\n  /api/v1/health/:\n    get: {}\n",
-        }));
+          master_plan: "Build governed frontend + backend with shared API contract.",
+          api_schema: "openapi: '3.1.0'\npaths:\n  /api/v1/health/:\n    get: {}\n",
+        }))
 
-      const existingMembers = await teamApi.listMembers();
-      const byEmail = new Map(existingMembers.map((m) => [m.email, m]));
+      const existingMembers = await teamApi.listMembers()
+      const byEmail = new Map(existingMembers.map((m) => [m.email, m]))
       const fe =
         byEmail.get("frontend@lore.dev") ??
         (await teamApi.createMember({
           email: "frontend@lore.dev",
           role: "frontend",
           allowed_paths: ["frontend/**"],
-        }));
+        }))
       const be =
         byEmail.get("backend@lore.dev") ??
         (await teamApi.createMember({
           email: "backend@lore.dev",
           role: "backend",
           allowed_paths: ["backend/**"],
-        }));
+        }))
 
-      const existingTasks = await teamApi.listTasks();
+      const existingTasks = await teamApi.listTasks()
       const projectTaskTitles = new Set(
-        existingTasks
-          .filter((t) => t.project === project.id)
-          .map((t) => t.title)
-      );
+        existingTasks.filter((t) => t.project === project.id).map((t) => t.title)
+      )
 
-      let createdTasks = 0;
+      let createdTasks = 0
       if (!projectTaskTitles.has("Build dashboard UI")) {
         await teamApi.createTask({
           project: project.id,
@@ -99,8 +98,8 @@ export default function AdminProjectsPage() {
           title: "Build dashboard UI",
           description: "Implement frontend views within frontend/** boundaries.",
           status: "pending",
-        });
-        createdTasks += 1;
+        })
+        createdTasks += 1
       }
       if (!projectTaskTitles.has("Implement API endpoints")) {
         await teamApi.createTask({
@@ -109,270 +108,178 @@ export default function AdminProjectsPage() {
           title: "Implement API endpoints",
           description: "Implement backend handlers within backend/** boundaries.",
           status: "pending",
-        });
-        createdTasks += 1;
+        })
+        createdTasks += 1
       }
 
-      setSyncMessage(
-        `Sample project "${project.name}" ready with frontend/backend members (${createdTasks} new task(s) created).`
-      );
-      await loadProjects();
+      const msg = `Sample project "${project.name}" ready with frontend/backend members (${createdTasks} new task(s) created).`
+      setSyncMessage(msg)
+      toast.success(msg)
+      await loadProjects()
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to create sample project."
-      );
+      setError(err instanceof Error ? err.message : "Failed to create sample project.")
     }
-  };
+  }
 
   const handleCreateProject = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+    e.preventDefault()
     if (!name.trim()) {
-      setError("Project name is required.");
-      return;
+      setError("Project name is required.")
+      return
     }
-    setCreating(true);
-    setError(null);
-    setSyncMessage(null);
+    setCreating(true)
+    setError(null)
+    setSyncMessage(null)
     try {
       const created = await teamApi.createProject({
         name: name.trim(),
         master_plan: masterPlan.trim(),
         api_schema: apiSchema,
-      });
-      setName("");
-      setMasterPlan("");
-      setIsModalOpen(false);
-      setSyncMessage(`Created project "${created.name}".`);
-      await loadProjects();
+      })
+      setName("")
+      setMasterPlan("")
+      setIsModalOpen(false)
+      const msg = `Created project "${created.name}".`
+      setSyncMessage(msg)
+      toast.success(msg)
+      await loadProjects()
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to create project."
-      );
+      setError(err instanceof Error ? err.message : "Failed to create project.")
     } finally {
-      setCreating(false);
+      setCreating(false)
     }
-  };
+  }
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <span
-              className="w-8 h-8 rounded-xl flex items-center justify-center"
-              style={{
-                backgroundColor: "var(--well-lavender-bg)",
-                color: "var(--well-lavender-fg)",
-              }}
-            >
-              <FolderKanban className="w-4 h-4" />
-            </span>
-            <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-              Projects
-            </h1>
-          </div>
-          <p className="text-sm text-[var(--text-secondary)] mt-1">
-            Master architectural plans and live shared API contracts.
-          </p>
-        </div>
+    <div className="space-y-4">
+      <PageHero
+        title="Projects"
+        subtitle="Master architectural plans and live shared API contracts."
+        action={
+          <>
+            <Button type="button" variant="outline" onClick={() => setIsModalOpen(true)}>
+              <PlusIcon className="size-3.5" />
+              New Project
+            </Button>
+            <Button type="button" variant="outline" onClick={() => void handleCreateSample()}>
+              <PlusIcon className="size-3.5" />
+              Create sample project
+            </Button>
+            <Button type="button" onClick={() => void handleSync()}>
+              <RefreshCwIcon className="size-3.5" />
+              Sync Team State
+            </Button>
+          </>
+        }
+      />
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setIsModalOpen(true)}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border bg-[var(--bg-card)] hover:bg-[var(--bg-muted)] cursor-pointer"
-            style={{ borderColor: "var(--border)" }}
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>New Project</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void handleCreateSample()}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border bg-[var(--bg-card)] hover:bg-[var(--bg-muted)] cursor-pointer"
-            style={{ borderColor: "var(--border)" }}
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Create sample project</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void handleSync()}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
-            style={{
-              backgroundColor: "var(--lavender-deep)",
-              color: "#ffffff",
-            }}
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Sync Team State</span>
-          </button>
-        </div>
-      </header>
-
-      {syncMessage && (
-        <div
-          className="p-4 rounded-2xl border text-sm font-medium"
-          style={{
-            backgroundColor: "var(--green-tint)",
-            borderColor: "var(--sage)",
-            color: "var(--green-text)",
-          }}
-        >
+      {syncMessage ? (
+        <Card className="border-[var(--ag-status-success-fg)]/30 bg-[var(--ag-status-success-bg)] p-3.5 text-xs font-medium text-[var(--ag-status-success-fg)]">
           {syncMessage}
-        </div>
-      )}
+        </Card>
+      ) : null}
 
-      {error && (
-        <div
-          className="p-4 rounded-2xl border text-sm font-medium"
-          style={{
-            backgroundColor: "var(--red-tint)",
-            borderColor: "var(--red-text)",
-            color: "var(--red-text)",
-          }}
-        >
+      {error ? (
+        <Card className="border-[var(--ag-status-error-fg)]/30 bg-[var(--ag-status-error-bg)] p-3.5 text-xs font-medium text-[var(--ag-status-error-fg)]">
           {error}
-        </div>
-      )}
+        </Card>
+      ) : null}
 
       {loading ? (
-        <div className="p-6 rounded-2xl border bg-[var(--bg-card)] text-sm text-[var(--text-secondary)]">
-          Loading projects...
-        </div>
+        <Card className="p-6 text-xs text-muted-foreground">Loading projects…</Card>
       ) : projects.length === 0 ? (
-        <div className="p-8 rounded-2xl border bg-[var(--bg-card)] text-sm text-[var(--text-secondary)]">
-          No projects created yet. Add one via Django admin or{" "}
-          <code className="font-mono text-xs">POST /api/v1/projects/</code>.
-        </div>
+        <Card className="p-6 text-xs text-muted-foreground">
+          No projects created yet. Add one above or <code className="font-mono">POST /api/v1/projects/</code>.
+        </Card>
       ) : (
         <div className="grid gap-4">
           {projects.map((project) => (
-            <section
-              key={project.id}
-              className="p-5 rounded-2xl border bg-[var(--bg-card)] space-y-3"
-              style={{
-                borderColor: "var(--border)",
-                boxShadow: "var(--shadow-card)",
-              }}
-            >
-              <h2 className="text-lg font-bold text-[var(--text-primary)]">
-                {project.name}
-              </h2>
-              {project.master_plan && (
-                <p className="text-sm text-[var(--text-secondary)] whitespace-pre-wrap">
+            <Card key={project.id} className="space-y-3 p-5">
+              <h2 className="text-[16px] font-semibold text-foreground">{project.name}</h2>
+              {project.master_plan ? (
+                <p className="whitespace-pre-wrap text-[13px] text-[var(--ag-text-secondary)]">
                   {project.master_plan}
                 </p>
-              )}
+              ) : null}
               <div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] mb-1">
+                <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Shared API Schema
                 </div>
-                <pre className="p-3.5 rounded-xl bg-[var(--bg-muted)] text-xs font-mono whitespace-pre-wrap text-[var(--text-primary)]">
+                <pre className="overflow-auto whitespace-pre-wrap rounded-xl bg-[var(--ag-bg-code)] p-3.5 font-mono text-xs text-[var(--ag-text-code)]">
                   {project.api_schema || "(empty contract)"}
                 </pre>
               </div>
-            </section>
+            </Card>
           ))}
         </div>
       )}
 
-      {isModalOpen && (
+      {isModalOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-          <div
+          <Card
             role="dialog"
             aria-modal="true"
             aria-labelledby="new-project-title"
-            className="w-full max-w-lg rounded-2xl border bg-[var(--bg-card)] p-6 space-y-4"
-            style={{
-              borderColor: "var(--border)",
-              boxShadow: "var(--shadow-card)",
-            }}
+            className="w-full max-w-lg space-y-4 bg-[var(--ag-bg-surface-elevated)] p-6"
           >
             <div className="flex items-center justify-between">
-              <h2
-                id="new-project-title"
-                className="text-lg font-bold text-[var(--text-primary)]"
-              >
+              <h2 id="new-project-title" className="text-[16px] font-semibold text-foreground">
                 Create Team Project
               </h2>
               <button
                 type="button"
                 aria-label="Close modal"
                 onClick={() => setIsModalOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-[var(--bg-muted)] text-[var(--text-secondary)] cursor-pointer"
+                className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted"
               >
-                <X className="w-4 h-4" />
+                <XIcon className="size-4" />
               </button>
             </div>
 
-            <form
-              onSubmit={(e) => void handleCreateProject(e)}
-              className="space-y-4"
-            >
-              <label className="block space-y-1 text-xs font-semibold text-[var(--text-secondary)]">
+            <form onSubmit={(e) => void handleCreateProject(e)} className="space-y-4">
+              <label className="block space-y-1 text-xs font-medium text-muted-foreground">
                 <span>Project Name</span>
-                <input
+                <Input
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="LORE Checkout Service"
                   required
-                  className="w-full rounded-xl border px-3 py-2 text-sm bg-[var(--bg-muted)] text-[var(--text-primary)]"
-                  style={{ borderColor: "var(--border)" }}
                 />
               </label>
 
-              <label className="block space-y-1 text-xs font-semibold text-[var(--text-secondary)]">
+              <label className="block space-y-1 text-xs font-medium text-muted-foreground">
                 <span>Master Plan</span>
-                <textarea
+                <Textarea
                   rows={3}
                   value={masterPlan}
                   onChange={(e) => setMasterPlan(e.target.value)}
                   placeholder="Architectural goals, module ownership, and milestones..."
-                  className="w-full rounded-xl border px-3 py-2 text-sm bg-[var(--bg-muted)] text-[var(--text-primary)]"
-                  style={{ borderColor: "var(--border)" }}
                 />
               </label>
 
-              <label className="block space-y-1 text-xs font-semibold text-[var(--text-secondary)]">
+              <label className="block space-y-1 text-xs font-medium text-muted-foreground">
                 <span>API Schema (YAML / JSON)</span>
-                <textarea
+                <Textarea
                   rows={5}
                   value={apiSchema}
                   onChange={(e) => setApiSchema(e.target.value)}
-                  className="w-full rounded-xl border px-3 py-2 text-xs font-mono bg-[var(--bg-muted)] text-[var(--text-primary)]"
-                  style={{ borderColor: "var(--border)" }}
+                  className="font-mono text-xs"
                 />
               </label>
 
               <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold border bg-[var(--bg-card)] hover:bg-[var(--bg-muted)] cursor-pointer"
-                  style={{ borderColor: "var(--border)" }}
-                >
+                <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>
                   Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={creating}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50"
-                  style={{
-                    backgroundColor: "var(--lavender-deep)",
-                    color: "#ffffff",
-                  }}
-                >
-                  {creating ? "Creating..." : "Create Project"}
-                </button>
+                </Button>
+                <Button type="submit" disabled={creating}>
+                  {creating ? "Creating…" : "Create Project"}
+                </Button>
               </div>
             </form>
-          </div>
+          </Card>
         </div>
-      )}
+      ) : null}
     </div>
-  );
+  )
 }
