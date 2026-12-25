@@ -245,12 +245,12 @@ export function runEnterpriseContext(
     riskLevel = "high";
     escalationTarget = "compliance_officer";
     blockedAtId = "gov_l6";
-    blockNote = "L6 Authority Gate: equal-authority contradiction detected (Rank 6 vs Rank 6).";
+    blockNote = "L6 Authority Gate: equal-authority contradiction detected (Rank 5 vs Rank 5).";
     answer =
-      "Conflicting authoritative records detected at equal authority (Rank 6). POL-OPS-09 requires 14-day retention while POL-FIN-02 mandates 7-year archival for the same invoice class. LORE refuses to guess—please clarify which policy governs.";
+      "Conflicting authoritative records detected at equal authority (Rank 5). SEC-OPS-09 requires a 24-hour P1 incident notification window while Vendor Addendum D mandates 4 hours. LORE refuses to guess—please clarify which policy governs.";
     conflictsResolved.push({
-      informal_claim: "POL-OPS-09 (Rank 6): 14-day transient retention",
-      authoritative_source: "POL-FIN-02 (Rank 6): 7-year statutory archival",
+      informal_claim: "SEC-OPS-09 (Rank 5): 24-hour P1 notification window",
+      authoritative_source: "Vendor Addendum D (Rank 5): 4-hour P1 notification window",
       resolution: "authority_dominance",
       note: "Equal authority; escalated to user via ask_user.",
     });

@@ -64,25 +64,25 @@ export function ConsoleShell({
       {isDemo && (
         <div className="flex h-9 shrink-0 items-center gap-2.5 overflow-x-auto border-b border-[var(--ag-border-subtle)] bg-[var(--ag-bg-surface)] px-3 text-[12px]">
           <a
-            href="https://lore.unleft.space"
+            href="/"
             className="shrink-0 font-medium text-[var(--ag-text-link)] hover:underline"
           >
             ← LORE
           </a>
           <a
-            href="https://lore.unleft.space/demo/solo/playground"
+            href="/demo/solo/playground"
             className="shrink-0 text-[var(--ag-text-muted)] hover:text-[var(--ag-text-primary)]"
           >
             Solo
           </a>
           <a
-            href="https://lore.unleft.space/demo/team"
+            href="/demo/team"
             className="shrink-0 text-[var(--ag-text-muted)] hover:text-[var(--ag-text-primary)]"
           >
             Team
           </a>
           <a
-            href="https://lore.unleft.space/demo/enterprise/playground"
+            href="/demo/enterprise"
             className="shrink-0 rounded-full bg-[var(--ag-bg-control)] px-2.5 py-0.5 font-medium text-[var(--ag-text-primary)]"
           >
             Enterprise

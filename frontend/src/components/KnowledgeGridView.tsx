@@ -243,7 +243,7 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
     const domainName = c.domain || c.domain_name || '';
     if (selectedLevel === '0' && c.level !== 0) return false;
     if (selectedLevel === '1' && c.level !== 1) return false;
-    if (searchFilter && !domainName.toLowerCase().includes(searchFilter.toLowerCase()) && !c.summary_text.toLowerCase().includes(searchFilter.toLowerCase())) {
+    if (searchFilter && !domainName.toLowerCase().includes(searchFilter.toLowerCase()) && !(c.summary_text || '').toLowerCase().includes(searchFilter.toLowerCase())) {
       return false;
     }
     return true;
@@ -253,7 +253,7 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
 
   const filteredEntities = (data?.canonical_entities || []).filter(e => {
     if (selectedEntityType !== 'all' && e.entity_type !== selectedEntityType) return false;
-    if (searchFilter && !e.name.toLowerCase().includes(searchFilter.toLowerCase())) return false;
+    if (searchFilter && !(e.name || '').toLowerCase().includes(searchFilter.toLowerCase())) return false;
     return true;
   });
 
@@ -694,10 +694,10 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
 
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[var(--text-[var(--text-primary)])]">
                 Enterprise Knowledge Grid & Ontology Lineage
               </h1>
-              <p className="mt-1.5 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed max-w-2xl">
+              <p className="mt-1.5 text-xs sm:text-sm text-[var(--text-[var(--text-secondary)])] leading-relaxed max-w-2xl">
                 Hierarchical summarization tree with verified token ceilings (≤ 800 tokens), canonical entity resolution across systems, and deterministic edge invariants.
               </p>
             </div>
@@ -710,7 +710,7 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
                 style={{
                   backgroundColor: 'var(--ag-bg-control-subtle)',
                   borderColor: 'var(--ag-border-default)',
-                  color: 'var(--text-primary)',
+                  color: 'var(--text-[var(--text-primary)])',
                 }}
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
@@ -723,19 +723,19 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
         {/* Global Metric Strips */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-5 border-t" style={{ borderColor: 'var(--ag-border-default)' }}>
           <div className="p-3 rounded-xl border" style={{ backgroundColor: 'var(--ag-bg-control-subtle)', borderColor: 'var(--ag-border-default)' }}>
-            <span className="text-[10px] uppercase font-mono tracking-wider text-secondary block">Active Stable Rules</span>
-            <span className="text-lg font-bold text-primary font-mono">{activeRulesCount}</span>
+            <span className="text-[10px] uppercase font-mono tracking-wider text-[var(--text-secondary)] block">Active Stable Rules</span>
+            <span className="text-lg font-bold text-[var(--text-primary)] font-mono">{activeRulesCount}</span>
           </div>
           <div className="p-3 rounded-xl border" style={{ backgroundColor: 'var(--ag-bg-control-subtle)', borderColor: 'var(--ag-border-default)' }}>
-            <span className="text-[10px] uppercase font-mono tracking-wider text-secondary block">Knowledge Relationships</span>
-            <span className="text-lg font-bold text-primary font-mono">{relationshipsCount || rawVisualEdges.length}</span>
+            <span className="text-[10px] uppercase font-mono tracking-wider text-[var(--text-secondary)] block">Knowledge Relationships</span>
+            <span className="text-lg font-bold text-[var(--text-primary)] font-mono">{relationshipsCount || rawVisualEdges.length}</span>
           </div>
           <div className="p-3 rounded-xl border" style={{ backgroundColor: 'var(--ag-bg-control-subtle)', borderColor: 'var(--ag-border-default)' }}>
-            <span className="text-[10px] uppercase font-mono tracking-wider text-secondary block">RAPTOR Communities</span>
+            <span className="text-[10px] uppercase font-mono tracking-wider text-[var(--text-secondary)] block">RAPTOR Communities</span>
             <span className="text-lg font-bold text-[var(--well-sage-fg)] font-mono">{communitiesList.length}</span>
           </div>
           <div className="p-3 rounded-xl border" style={{ backgroundColor: 'var(--ag-bg-control-subtle)', borderColor: 'var(--ag-border-default)' }}>
-            <span className="text-[10px] uppercase font-mono tracking-wider text-secondary block">Ceiling Invariant</span>
+            <span className="text-[10px] uppercase font-mono tracking-wider text-[var(--text-secondary)] block">Ceiling Invariant</span>
             <span className="text-xs font-mono font-bold text-[var(--well-sage-fg)] flex items-center gap-1 mt-1">
               <CheckCircle2 className="w-3.5 h-3.5" /> ≤ 800 Tokens Bound
             </span>
@@ -754,11 +754,11 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
         {/* Top Control Bar */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b pb-4" style={{ borderColor: 'var(--ag-border-default)' }}>
           <div>
-            <h3 className="text-base font-bold text-primary flex items-center gap-2">
+            <h3 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
               <Network className="w-4 h-4 text-[var(--well-sage-fg)]" />
               Graphify Interactive Knowledge Topology & Neighborhood Lineage
             </h3>
-            <p className="text-xs text-secondary mt-0.5">
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
               Live physics-directed GraphRAG network. Drag nodes to inspect relationships, scroll/drag canvas to pan & zoom.
             </p>
           </div>
@@ -766,19 +766,19 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
           <div className="flex flex-wrap items-center gap-3">
             {/* Live Search */}
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-secondary absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-[var(--text-secondary)] absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchFilter}
                 onChange={(e) => setSearchFilter(e.target.value)}
                 placeholder="Search nodes or entities..."
-                className="text-xs pl-8 pr-3 py-1.5 rounded-lg border bg-surface-soft text-primary font-medium focus:outline-none focus:ring-1 focus:ring-blue-500 w-44"
+                className="text-xs pl-8 pr-3 py-1.5 rounded-lg border bg-surface-soft text-[var(--text-primary)] font-medium focus:outline-none focus:ring-1 focus:ring-blue-500 w-44"
                 style={{ borderColor: 'var(--ag-border-default)' }}
               />
               {searchFilter && (
                 <button 
                   onClick={() => setSearchFilter('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-secondary hover:text-primary"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] hover:text-[var(--text-[var(--text-primary)])]"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -786,7 +786,7 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
             </div>
 
             {/* Hop Depth Selector */}
-            <div className="flex items-center gap-1 text-xs text-secondary font-medium">
+            <div className="flex items-center gap-1 text-xs text-[var(--text-secondary)] font-medium">
               <Sliders className="w-3.5 h-3.5" />
               <span>Hops:</span>
               <div className="flex items-center rounded-lg border bg-surface-soft overflow-hidden" style={{ borderColor: 'var(--ag-border-default)' }}>
@@ -797,7 +797,7 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
                     className={`px-2.5 py-1 text-xs font-mono font-bold transition-all cursor-pointer ${
                       hopDepth === h
                         ? 'bg-[var(--well-sage-bg)] text-[var(--well-sage-fg)]'
-                        : 'text-secondary hover:text-primary'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-[var(--text-primary)])]'
                     }`}
                   >
                     {h}
@@ -808,11 +808,11 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
 
             {/* Edge Type Toggle Filter */}
             <div className="flex items-center gap-1.5">
-              <Filter className="w-3.5 h-3.5 text-secondary" />
+              <Filter className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
               <select
                 value={selectedEdgeType}
                 onChange={(e) => setSelectedEdgeType(e.target.value)}
-                className="text-xs px-2.5 py-1 rounded-lg border bg-surface-soft text-primary font-medium cursor-pointer"
+                className="text-xs px-2.5 py-1 rounded-lg border bg-surface-soft text-[var(--text-primary)] font-medium cursor-pointer"
                 style={{ borderColor: 'var(--ag-border-default)' }}
               >
                 <option value="all">All Edges ({rawVisualEdges.length})</option>
@@ -841,7 +841,7 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
                 className={`px-3 py-1 rounded-full font-medium transition-all cursor-pointer border ${
                   selectedNodeTypeFilter === pill.id
                     ? 'bg-blue-500/10 text-blue-600 border-blue-500/30 font-semibold'
-                    : 'bg-surface-soft text-secondary hover:text-primary border-transparent'
+                    : 'bg-surface-soft text-[var(--text-secondary)] hover:text-[var(--text-[var(--text-primary)])] border-transparent'
                 }`}
               >
                 {pill.label}
@@ -850,7 +850,7 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
           </div>
 
           {/* Quick Legend */}
-          <div className="flex flex-wrap items-center gap-3 text-[11px] text-secondary font-mono">
+          <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--text-secondary)] font-mono">
             <span className="flex items-center gap-1">
               <span className="w-2.5 h-2.5 rounded-full bg-purple-500 inline-block"></span> Community
             </span>
@@ -989,7 +989,7 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
                         y={midY - 4}
                         textAnchor="middle"
                         className="pointer-events-none select-none font-mono text-[8px]"
-                        fill="var(--ag-text-muted)"
+                        fill="var(--ag-text-[var(--text-muted)])"
                         fillOpacity={activeNeighborhood ? 0.95 : 0.65}
                       >
                         {relType.toLowerCase()}
@@ -1121,7 +1121,7 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
                       textAnchor="middle"
                       className="text-[10px] font-mono font-semibold select-none pointer-events-none"
                       style={{ 
-                        fill: isSelected ? 'var(--ag-text-link)' : 'var(--text-primary)',
+                        fill: isSelected ? 'var(--ag-text-link)' : 'var(--text-[var(--text-primary)])',
                         paintOrder: 'stroke',
                         stroke: 'var(--bg-surface)',
                         strokeWidth: 3,
@@ -1141,35 +1141,35 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
             <button
               onClick={handleZoomIn}
               title="Zoom In"
-              className="p-1.5 rounded-lg hover:bg-surface-soft text-secondary hover:text-primary transition-all cursor-pointer"
+              className="p-1.5 rounded-lg hover:bg-surface-soft text-[var(--text-secondary)] hover:text-[var(--text-[var(--text-primary)])] transition-all cursor-pointer"
             >
               <ZoomIn className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={handleZoomOut}
               title="Zoom Out"
-              className="p-1.5 rounded-lg hover:bg-surface-soft text-secondary hover:text-primary transition-all cursor-pointer"
+              className="p-1.5 rounded-lg hover:bg-surface-soft text-[var(--text-secondary)] hover:text-[var(--text-[var(--text-primary)])] transition-all cursor-pointer"
             >
               <ZoomOut className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={handleResetView}
               title="Fit View / Reset Pan"
-              className="p-1.5 rounded-lg hover:bg-surface-soft text-secondary hover:text-primary transition-all cursor-pointer"
+              className="p-1.5 rounded-lg hover:bg-surface-soft text-[var(--text-secondary)] hover:text-[var(--text-[var(--text-primary)])] transition-all cursor-pointer"
             >
               <Maximize2 className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={handleReLayout}
               title="Re-layout Physics"
-              className="p-1.5 rounded-lg hover:bg-surface-soft text-secondary hover:text-primary transition-all cursor-pointer"
+              className="p-1.5 rounded-lg hover:bg-surface-soft text-[var(--text-secondary)] hover:text-[var(--text-[var(--text-primary)])] transition-all cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
           </div>
 
           {/* Node Interaction Instruction Footnote */}
-          <div className="absolute bottom-3 left-4 text-[11px] text-muted font-mono flex items-center gap-2 bg-surface/80 backdrop-blur px-2.5 py-1 rounded-lg border border-border">
+          <div className="absolute bottom-3 left-4 text-[11px] text-[var(--text-muted)] font-mono flex items-center gap-2 bg-surface/80 backdrop-blur px-2.5 py-1 rounded-lg border border-border">
             <Eye className="w-3.5 h-3.5 text-blue-500" />
             <span>Click any node to inspect provenance · Drag nodes to reposition · Drag canvas to pan</span>
           </div>
@@ -1177,13 +1177,13 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
           {/* Active Hover / Selection Summary Badge */}
           {hoveredNodeId && simNodeMap.get(hoveredNodeId) && (
             <div className="absolute top-3 left-3 p-2.5 rounded-xl border bg-surface/95 backdrop-blur shadow-md max-w-xs text-xs space-y-1 animate-in fade-in" style={{ borderColor: 'var(--ag-border-default)' }}>
-              <div className="font-bold text-primary flex items-center gap-1.5">
+              <div className="font-bold text-[var(--text-primary)] flex items-center gap-1.5">
                 <span>{simNodeMap.get(hoveredNodeId)?.label}</span>
-                <span className="text-[9px] font-mono uppercase px-1.5 py-0.2 rounded bg-surface-soft border text-secondary">
+                <span className="text-[9px] font-mono uppercase px-1.5 py-0.2 rounded bg-surface-soft border text-[var(--text-secondary)]">
                   {simNodeMap.get(hoveredNodeId)?.type}
                 </span>
               </div>
-              <p className="text-[11px] text-secondary line-clamp-2">
+              <p className="text-[11px] text-[var(--text-secondary)] line-clamp-2">
                 {simNodeMap.get(hoveredNodeId)?.statement || 'Deterministic GraphRAG node'}
               </p>
             </div>
@@ -1206,13 +1206,13 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
                 <ShieldCheck className="w-4 h-4" />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-primary flex items-center gap-2">
+                <h4 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
                   <span>Node Provenance: {lineageData?.node?.label || selectedNodeId}</span>
                   <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-blue-500/10 text-blue-600 border border-blue-500/30">
                     Rank {lineageData?.node?.authority_level ?? 5}
                   </span>
                 </h4>
-                <p className="text-[11px] text-secondary">
+                <p className="text-[11px] text-[var(--text-secondary)]">
                   Lineage depth: {hopDepth} hops · Multi-tenant workspace sovereign boundary
                 </p>
               </div>
@@ -1220,14 +1220,14 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
 
             <button
               onClick={() => setSelectedNodeId(null)}
-              className="p-1.5 rounded-lg hover:bg-surface-soft text-secondary hover:text-primary transition-all cursor-pointer"
+              className="p-1.5 rounded-lg hover:bg-surface-soft text-[var(--text-secondary)] hover:text-[var(--text-[var(--text-primary)])] transition-all cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
           {isLoadingLineage ? (
-            <div className="p-8 text-center text-xs text-secondary flex items-center justify-center gap-2">
+            <div className="p-8 text-center text-xs text-[var(--text-secondary)] flex items-center justify-center gap-2">
               <RefreshCw className="w-4 h-4 animate-spin text-blue-500" />
               <span>Traversing graph lineage and provenance records...</span>
             </div>
@@ -1235,18 +1235,18 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
               {/* Provenance & Source */}
               <div className="p-3.5 rounded-xl border bg-surface-soft space-y-2" style={{ borderColor: 'var(--ag-border-default)' }}>
-                <span className="text-[10px] font-mono uppercase font-bold text-muted block flex items-center gap-1">
+                <span className="text-[10px] font-mono uppercase font-bold text-[var(--text-muted)] block flex items-center gap-1">
                   <FileText className="w-3 h-3 text-blue-500" /> Source @ Version Provenance
                 </span>
-                <div className="font-semibold text-primary">{lineageData.from_source?.title || 'Enterprise Knowledge Item'}</div>
-                <div className="text-[11px] text-secondary font-mono">
+                <div className="font-semibold text-[var(--text-primary)]">{lineageData.from_source?.title || 'Enterprise Knowledge Item'}</div>
+                <div className="text-[11px] text-[var(--text-secondary)] font-mono">
                   Code: {lineageData.from_source?.document_code || 'N/A'} (v{lineageData.from_source?.version_number ?? 1})
                 </div>
                 <div className="text-[11px] text-emerald-600 font-mono">
-                  Authority Rank: {lineageData.from_source?.authority_level ?? lineageData.node.authority_level}
+                  Authority Rank: {lineageData.from_source?.authority_level ?? lineageData.node?.authority_level ?? '—'}
                 </div>
                 {lineageData.from_source?.effective_date && (
-                  <div className="text-[10px] text-muted flex items-center gap-1 font-mono">
+                  <div className="text-[10px] text-[var(--text-muted)] flex items-center gap-1 font-mono">
                     <Clock className="w-3 h-3" /> Effective: {lineageData.from_source.effective_date.slice(0, 10)}
                   </div>
                 )}
@@ -1254,7 +1254,7 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
 
               {/* Conflicts & Overrides */}
               <div className="p-3.5 rounded-xl border bg-surface-soft space-y-2" style={{ borderColor: 'var(--ag-border-default)' }}>
-                <span className="text-[10px] font-mono uppercase font-bold text-muted block flex items-center gap-1">
+                <span className="text-[10px] font-mono uppercase font-bold text-[var(--text-muted)] block flex items-center gap-1">
                   <Scale className="w-3 h-3 text-rose-500" /> Conflicts & Exceptions
                 </span>
                 {lineageData.conflicts.length > 0 ? (
@@ -1277,14 +1277,14 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
 
               {/* Connected Dependencies */}
               <div className="p-3.5 rounded-xl border bg-surface-soft space-y-2" style={{ borderColor: 'var(--ag-border-default)' }}>
-                <span className="text-[10px] font-mono uppercase font-bold text-muted block flex items-center gap-1">
+                <span className="text-[10px] font-mono uppercase font-bold text-[var(--text-muted)] block flex items-center gap-1">
                   <GitFork className="w-3 h-3 text-purple-500" /> Relational Dependencies
                 </span>
-                <div className="text-[11px] text-secondary">
-                  <span className="text-primary font-bold">{lineageData.upstream_nodes.length}</span> upstream precedents
+                <div className="text-[11px] text-[var(--text-secondary)]">
+                  <span className="text-[var(--text-primary)] font-bold">{lineageData.upstream_nodes.length}</span> upstream precedents
                 </div>
-                <div className="text-[11px] text-secondary">
-                  <span className="text-primary font-bold">{lineageData.downstream_nodes.length}</span> downstream dependents
+                <div className="text-[11px] text-[var(--text-secondary)]">
+                  <span className="text-[var(--text-primary)] font-bold">{lineageData.downstream_nodes.length}</span> downstream dependents
                 </div>
                 <div className="text-[10px] font-mono text-purple-600">
                   {lineageData.governed_by.length} historical governance audits
@@ -1304,11 +1304,11 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
         }}
       >
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-secondary flex items-center gap-2">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] flex items-center gap-2">
             <GitFork className="w-3.5 h-3.5 text-blue-500" />
             Deterministic Graph Edge Ontology & Invariants
           </h3>
-          <span className="text-[10px] font-mono text-secondary">
+          <span className="text-[10px] font-mono text-[var(--text-secondary)]">
             {totalEdgeCount || rawVisualEdges.length} Total Active Edges
           </span>
         </div>
@@ -1333,12 +1333,12 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
               >
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs font-bold text-primary">{edge.label}</span>
+                    <span className="text-xs font-bold text-[var(--text-primary)]">{edge.label}</span>
                     <span className={`text-[10px] font-mono font-bold px-1.5 py-0.2 rounded border ${edge.color}`}>
                       {count}
                     </span>
                   </div>
-                  <p className="text-[10px] text-secondary leading-snug">{edge.desc}</p>
+                  <p className="text-[10px] text-[var(--text-secondary)] leading-snug">{edge.desc}</p>
                 </div>
               </div>
             );
@@ -1356,11 +1356,11 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4" style={{ borderColor: 'var(--ag-border-default)' }}>
           <div>
-            <h3 className="text-base font-bold text-primary flex items-center gap-2">
+            <h3 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
               <Network className="w-4 h-4 text-emerald-500" />
               RAPTOR Community Hierarchy (`DomainSummary`)
             </h3>
-            <p className="text-xs text-secondary mt-0.5">
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
               Clustered semantic communities. Level-1 enterprise aggregates down to Level-0 domain-bounded summaries.
             </p>
           </div>
@@ -1374,7 +1374,7 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
                 className={`px-2.5 py-1 rounded text-xs font-semibold transition-all cursor-pointer ${
                   selectedLevel === lvl
                     ? 'bg-blue-500/10 text-blue-600 border border-blue-500/30'
-                    : 'text-secondary hover:text-primary'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-[var(--text-primary)])]'
                 }`}
               >
                 {lvl === 'all' ? 'All Levels' : lvl === '1' ? 'Level-1 Root' : 'Level-0 Domains'}
@@ -1399,7 +1399,7 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold font-mono text-primary">{comm.domain || comm.domain_name}</span>
+                      <span className="text-xs font-bold font-mono text-[var(--text-primary)]">{comm.domain || comm.domain_name}</span>
                       <span className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
                         comm.level === 1 
                           ? 'bg-purple-500/10 text-purple-600 border-purple-500/30' 
@@ -1413,25 +1413,25 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
                     </span>
                   </div>
 
-                  <p className="text-xs text-secondary leading-relaxed">
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                     {comm.summary_text}
                   </p>
 
                   {/* Expand Member Rules Accordion */}
                   {isExpanded && (
                     <div className="mt-3 p-3 rounded-lg border bg-surface space-y-2 text-xs" style={{ borderColor: 'var(--ag-border-default)' }}>
-                      <span className="text-[10px] font-mono font-bold text-muted uppercase block">Member Directives in Community</span>
+                      <span className="text-[10px] font-mono font-bold text-[var(--text-muted)] uppercase block">Member Directives in Community</span>
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between p-1.5 rounded bg-surface-soft text-[11px]">
-                          <span className="font-mono text-primary font-bold">SEC-CRYPT-001</span>
+                          <span className="font-mono text-[var(--text-primary)] font-bold">SEC-CRYPT-001</span>
                           <span className="text-emerald-600 font-mono text-[10px]">AES-256 Mandatory</span>
                         </div>
                         <div className="flex items-center justify-between p-1.5 rounded bg-surface-soft text-[11px]">
-                          <span className="font-mono text-primary font-bold">SEC-ACCESS-004</span>
+                          <span className="font-mono text-[var(--text-primary)] font-bold">SEC-ACCESS-004</span>
                           <span className="text-emerald-600 font-mono text-[10px]">MFA Hardware Auth</span>
                         </div>
                         <div className="flex items-center justify-between p-1.5 rounded bg-surface-soft text-[11px]">
-                          <span className="font-mono text-primary font-bold">AI-GOV-014</span>
+                          <span className="font-mono text-[var(--text-primary)] font-bold">AI-GOV-014</span>
                           <span className="text-emerald-600 font-mono text-[10px]">Human Review Floor</span>
                         </div>
                       </div>
@@ -1439,10 +1439,10 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
                   )}
                 </div>
 
-                <div className="pt-2 border-t flex items-center justify-between text-[11px] text-secondary font-mono" style={{ borderColor: 'var(--ag-border-default)' }}>
+                <div className="pt-2 border-t flex items-center justify-between text-[11px] text-[var(--text-secondary)] font-mono" style={{ borderColor: 'var(--ag-border-default)' }}>
                   <button
                     onClick={() => setExpandedCommunityId(isExpanded ? null : comm.id)}
-                    className="hover:text-primary flex items-center gap-1 cursor-pointer"
+                    className="hover:text-[var(--text-[var(--text-primary)])] flex items-center gap-1 cursor-pointer"
                   >
                     <span>{comm.member_rule_count ?? comm.rule_count ?? 8} Rules Clustered</span>
                     <ChevronRight className={`w-3.5 h-3.5 transition-transform ${isExpanded ? 'rotate-90' : ''}`} />
@@ -1465,11 +1465,11 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4" style={{ borderColor: 'var(--ag-border-default)' }}>
           <div>
-            <h3 className="text-base font-bold text-primary flex items-center gap-2">
+            <h3 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
               <Box className="w-4 h-4 text-blue-500" />
               Canonical Entity Ontology & Semantic Aliases
             </h3>
-            <p className="text-xs text-secondary mt-0.5">
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
               Cross-document entity deduplication with linked aliases and citation frequencies.
             </p>
           </div>
@@ -1483,7 +1483,7 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
                 className={`px-2.5 py-1 rounded text-[11px] font-semibold transition-all cursor-pointer ${
                   selectedEntityType === t
                     ? 'bg-blue-500/10 text-blue-600 border border-blue-500/30'
-                    : 'text-secondary hover:text-primary border border-transparent'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-[var(--text-primary)])] border border-transparent'
                 }`}
               >
                 {t.toUpperCase()}
@@ -1506,13 +1506,13 @@ export const KnowledgeGridView: React.FC<KnowledgeGridViewProps> = ({
             >
               <div className="flex flex-col">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-primary">{ent.name}</span>
-                  <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-surface border text-secondary">
+                  <span className="text-xs font-bold text-[var(--text-primary)]">{ent.name}</span>
+                  <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-surface border text-[var(--text-secondary)]">
                     {ent.entity_type}
                   </span>
                 </div>
                 {Array.isArray(ent.aliases) && ent.aliases.length > 0 && (
-                  <span className="text-[10px] text-muted font-mono truncate max-w-xs">
+                  <span className="text-[10px] text-[var(--text-muted)] font-mono truncate max-w-xs">
                     aka: {ent.aliases.join(', ')}
                   </span>
                 )}

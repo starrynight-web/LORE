@@ -771,6 +771,11 @@ export async function demoEnterpriseRequest<T>(endpoint: string, options: Reques
       role,
     })
 
+    const latencyMs =
+      typeof (result.envelope as { latency_ms?: unknown }).latency_ms === "number"
+        ? Number((result.envelope as { latency_ms?: number }).latency_ms)
+        : Math.round((deepContext ? 290 : 165) + (result.envelope.trace?.length || 10) * 6)
+
     updateEnterpriseDemo((draft) => {
       draft.auditEvents.unshift({
         id: `aud_rag_${Date.now().toString(36)}`,
@@ -782,6 +787,8 @@ export async function demoEnterpriseRequest<T>(endpoint: string, options: Reques
           trace_id: result.envelope.trace_id,
           verdict: result.envelope.state,
           directive: result.envelope.directive,
+          latency_ms: latencyMs,
+          tokens_used: result.envelope.budget?.used ?? result.envelope.token_count ?? 0,
           query: query.slice(0, 80),
         },
         created_at: new Date().toISOString(),
@@ -1215,19 +1222,132 @@ export async function demoEnterpriseRequest<T>(endpoint: string, options: Reques
       traversal_depth: 2,
     } as T
   }
-  if (path.includes("/graph")) {
+  // Health & Governance Telemetry (live from playground + ask runs)
+  if (path.includes("/health/telemetry")) {
+    const ragEvents = state.auditEvents.filter(
+      (ev) => ev.event_type.startsWith("rag.query.") || ev.target_type === "playground"
+    )
+    const stateDistribution: Record<string, number> = {}
+    const directiveDistribution: Record<string, number> = {}
+    const latencies: number[] = []
+
+    for (const ev of ragEvents) {
+      const details = (ev.details || {}) as Record<string, unknown>
+      const verdict = String(details.verdict || ev.event_type.replace("rag.query.", "") || "supported")
+      const directive = String(details.directive || (verdict === "supported" ? "proceed_and_cite" : "abstain"))
+      stateDistribution[verdict] = (stateDistribution[verdict] || 0) + 1
+      directiveDistribution[directive] = (directiveDistribution[directive] || 0) + 1
+      const lat = typeof details.latency_ms === "number" ? details.latency_ms : 210
+      latencies.push(lat)
+    }
+
+    latencies.sort((a, b) => a - b)
+    const pct = (p: number) =>
+      latencies.length === 0 ? undefined : latencies[Math.min(latencies.length - 1, Math.floor((latencies.length - 1) * p))]
+
+    const readyDocs = state.documents.filter((d) => d.status === "ready").length
+    const reviewDocs = state.documents.filter((d) => ["needs_review", "quarantine", "conflict"].includes(d.status)).length
+
     return {
-      total_nodes: 12,
-      total_edges: 18,
-      active_rules_count: 9,
-      relationships_count: 18,
-      canonical_entities_count: 6,
-      edge_types: { CITES: 8, SUPERSEDES: 2, GOVERNED_BY: 5, APPLIES_TO: 3 },
+      total_governed_decisions: ragEvents.length,
+      state_distribution: stateDistribution,
+      directive_distribution: directiveDistribution,
+      latency_percentiles_ms: {
+        p50: pct(0.5),
+        p95: pct(0.95),
+        p99: pct(0.99),
+        sample_size: latencies.length,
+      },
+      circuit_breakers: {
+        vector_store: { name: "Vector Store", is_healthy: true, state: "CLOSED" },
+        governance_gate: { name: "Governance Gate", is_healthy: true, state: "CLOSED" },
+      },
+      embedding_health: { is_healthy: true, status: "healthy" },
+      index_health: {
+        status: "healthy",
+        ready_for_serving: true,
+        identity_metrics: {
+          searchable_indexable_chunks: Math.max(24, readyDocs * 18 + ragEvents.length * 2),
+          future_effective_indexable_chunks: 4,
+          superseded_indexable_chunks: 9,
+          held_non_searchable_chunks: reviewDocs * 6,
+          missing_vectors_count: 0,
+          orphan_vectors_count: 0,
+          duplicate_identity_count: 0,
+          invalid_metadata_count: 0,
+        },
+      },
+      slo_compliance: { current_adherence: 1.0, status: "compliant" },
+    } as T
+  }
+
+  if (path.includes("/graph")) {
+    const nodes = [
+      { id: "POL-FIN-04", label: "POL-FIN-04 (Rank 7)", node_type: "policy", authority_level: 7, group: "CLOUD_PROCUREMENT" },
+      { id: "PROC-2025-11", label: "PROC-2025-11 (Rank 5)", node_type: "handbook", authority_level: 5, group: "CLOUD_PROCUREMENT" },
+      { id: "Board Finance Charter", label: "Board Finance Charter", node_type: "policy", authority_level: 7, group: "CLOUD_PROCUREMENT" },
+      { id: "VP Finance + CISO", label: "VP Finance + CISO", node_type: "authority", authority_level: 7, group: "CLOUD_PROCUREMENT" },
+      { id: "Threshold $25K", label: "Threshold $25K Dual Sign-Off", node_type: "rule", authority_level: 7, group: "CLOUD_PROCUREMENT" },
+      { id: "Vendor SLA 2026", label: "Vendor SLA 2026", node_type: "evidence", authority_level: 4, group: "VENDOR_SECURITY" },
+      { id: "SOC 2 Type II", label: "SOC 2 Type II", node_type: "requirement", authority_level: 6, group: "VENDOR_SECURITY" },
+      { id: "ISO 27001 Cert", label: "ISO 27001 Certification", node_type: "requirement", authority_level: 6, group: "VENDOR_SECURITY" },
+      { id: "Subprocessor Registry", label: "Subprocessor Registry", node_type: "evidence", authority_level: 5, group: "VENDOR_SECURITY" },
+      { id: "PenTest 2026", label: "Annual PenTest Report", node_type: "evidence", authority_level: 5, group: "VENDOR_SECURITY" },
+      { id: "DPA-EU-2026", label: "DPA-EU-2026 Addendum", node_type: "policy", authority_level: 6, group: "DATA_RESIDENCY" },
+      { id: "GDPR Art. 28", label: "GDPR Art. 28 Controls", node_type: "requirement", authority_level: 7, group: "DATA_RESIDENCY" },
+      { id: "EU-West KMS", label: "EU-West KMS Key Policy", node_type: "rule", authority_level: 6, group: "DATA_RESIDENCY" },
+      { id: "PII Redaction Gate", label: "PII Redaction Gate", node_type: "rule", authority_level: 6, group: "DATA_RESIDENCY" },
+      { id: "IRP-SEC-02", label: "IRP-SEC-02 Incident Policy", node_type: "policy", authority_level: 7, group: "INCIDENT_RESPONSE" },
+      { id: "P1 4h Notification", label: "P1 4-Hour Notification", node_type: "rule", authority_level: 6, group: "INCIDENT_RESPONSE" },
+      { id: "Audit Ledger L0", label: "Audit Ledger (L0)", node_type: "authority", authority_level: 7, group: "INCIDENT_RESPONSE" },
+      { id: "Fail-Closed Gate", label: "Fail-Closed Abstain Gate", node_type: "rule", authority_level: 7, group: "INCIDENT_RESPONSE" },
+    ]
+    const edges = [
+      { source: "Board Finance Charter", target: "POL-FIN-04", relation_type: "AUTHORIZED_BY" },
+      { source: "POL-FIN-04", target: "PROC-2025-11", relation_type: "SUPERSEDES" },
+      { source: "POL-FIN-04", target: "VP Finance + CISO", relation_type: "REQUIRES_APPROVAL" },
+      { source: "POL-FIN-04", target: "Threshold $25K", relation_type: "GOVERNED_BY" },
+      { source: "Threshold $25K", target: "VP Finance + CISO", relation_type: "APPLIES_TO" },
+      { source: "POL-FIN-04", target: "SOC 2 Type II", relation_type: "REQUIRES_EVIDENCE" },
+      { source: "Vendor SLA 2026", target: "SOC 2 Type II", relation_type: "CITES" },
+      { source: "Vendor SLA 2026", target: "ISO 27001 Cert", relation_type: "CITES" },
+      { source: "Vendor SLA 2026", target: "Subprocessor Registry", relation_type: "APPLIES_TO" },
+      { source: "SOC 2 Type II", target: "PenTest 2026", relation_type: "REQUIRES_EVIDENCE" },
+      { source: "ISO 27001 Cert", target: "PenTest 2026", relation_type: "CITES" },
+      { source: "Subprocessor Registry", target: "DPA-EU-2026", relation_type: "GOVERNED_BY" },
+      { source: "DPA-EU-2026", target: "GDPR Art. 28", relation_type: "CITES" },
+      { source: "DPA-EU-2026", target: "EU-West KMS", relation_type: "REQUIRES_EVIDENCE" },
+      { source: "GDPR Art. 28", target: "PII Redaction Gate", relation_type: "GOVERNED_BY" },
+      { source: "EU-West KMS", target: "PII Redaction Gate", relation_type: "APPLIES_TO" },
+      { source: "Vendor SLA 2026", target: "P1 4h Notification", relation_type: "GOVERNED_BY" },
+      { source: "IRP-SEC-02", target: "P1 4h Notification", relation_type: "GOVERNED_BY" },
+      { source: "IRP-SEC-02", target: "VP Finance + CISO", relation_type: "REQUIRES_APPROVAL" },
+      { source: "IRP-SEC-02", target: "Audit Ledger L0", relation_type: "CITES" },
+      { source: "P1 4h Notification", target: "Audit Ledger L0", relation_type: "APPLIES_TO" },
+      { source: "Fail-Closed Gate", target: "Audit Ledger L0", relation_type: "CITES" },
+      { source: "Fail-Closed Gate", target: "POL-FIN-04", relation_type: "GOVERNED_BY" },
+      { source: "Fail-Closed Gate", target: "DPA-EU-2026", relation_type: "GOVERNED_BY" },
+    ]
+    const edgeTypes: Record<string, number> = {}
+    for (const edge of edges) {
+      edgeTypes[edge.relation_type] = (edgeTypes[edge.relation_type] || 0) + 1
+    }
+    return {
+      total_nodes: nodes.length,
+      total_edges: edges.length,
+      active_rules_count: 14,
+      relationships_count: edges.length,
+      canonical_entities_count: 8,
+      edge_types: edgeTypes,
       canonical_entities: [
         { id: "ent-pol-fin-04", name: "POL-FIN-04 Cloud Policy", entity_type: "policy", authority_level: 7, mention_count: 14 },
         { id: "ent-proc-2025", name: "PROC-2025-11 Thresholds", entity_type: "handbook", authority_level: 5, mention_count: 6 },
         { id: "ent-ciso", name: "CISO Dual Sign-Off", entity_type: "authority", authority_level: 7, mention_count: 9 },
         { id: "ent-soc2", name: "SOC 2 Type II Evidence", entity_type: "requirement", authority_level: 6, mention_count: 7 },
+        { id: "ent-dpa-eu", name: "DPA-EU-2026 Addendum", entity_type: "policy", authority_level: 6, mention_count: 8 },
+        { id: "ent-gdpr", name: "GDPR Art. 28 Controls", entity_type: "requirement", authority_level: 7, mention_count: 11 },
+        { id: "ent-irp", name: "IRP-SEC-02 Incident Policy", entity_type: "policy", authority_level: 7, mention_count: 10 },
+        { id: "ent-p1", name: "P1 4-Hour Notification", entity_type: "rule", authority_level: 6, mention_count: 5 },
       ],
       communities: [
         {
@@ -1244,26 +1364,35 @@ export async function demoEnterpriseRequest<T>(endpoint: string, options: Reques
           id: "comm-vendor",
           domain: "VENDOR_SECURITY",
           level: 0,
-          summary_text: "Third-party SLA uptime, P1 notification windows, and regional data residency requirements.",
+          summary_text: "Third-party SLA uptime, SOC 2 Type II / ISO 27001 evidence, and subprocessor attestations.",
           token_count: 118,
           verified_token_bound: true,
-          member_rule_count: 4,
+          member_rule_count: 5,
           authority_tier: "Security Standard (Rank 6)",
         },
+        {
+          id: "comm-residency",
+          domain: "DATA_RESIDENCY",
+          level: 0,
+          summary_text: "EU-West KMS encryption, GDPR Art. 28 DPA controls, and PII redaction gates.",
+          token_count: 126,
+          verified_token_bound: true,
+          member_rule_count: 4,
+          authority_tier: "Legal Standard (Rank 6)",
+        },
+        {
+          id: "comm-incident",
+          domain: "INCIDENT_RESPONSE",
+          level: 0,
+          summary_text: "P1 4-hour escalation windows, fail-closed abstain gates, and immutable L0 audit receipts.",
+          token_count: 134,
+          verified_token_bound: true,
+          member_rule_count: 4,
+          authority_tier: "Board Policy (Rank 7)",
+        },
       ],
-      nodes: [
-        { id: "POL-FIN-04", label: "POL-FIN-04 (Rank 7)", node_type: "policy", authority_level: 7, group: "CLOUD_PROCUREMENT" },
-        { id: "PROC-2025-11", label: "PROC-2025-11 (Rank 5)", node_type: "handbook", authority_level: 5, group: "CLOUD_PROCUREMENT" },
-        { id: "VP Finance + CISO", label: "VP Finance + CISO", node_type: "authority", authority_level: 7, group: "CLOUD_PROCUREMENT" },
-        { id: "Vendor SLA 2026", label: "Vendor SLA 2026", node_type: "evidence", authority_level: 4, group: "VENDOR_SECURITY" },
-        { id: "SOC 2 Type II", label: "SOC 2 Type II", node_type: "requirement", authority_level: 6, group: "VENDOR_SECURITY" },
-      ],
-      edges: [
-        { source: "POL-FIN-04", target: "PROC-2025-11", relation_type: "SUPERSEDES" },
-        { source: "POL-FIN-04", target: "VP Finance + CISO", relation_type: "REQUIRES_APPROVAL" },
-        { source: "POL-FIN-04", target: "SOC 2 Type II", relation_type: "REQUIRES_EVIDENCE" },
-        { source: "Vendor SLA 2026", target: "SOC 2 Type II", relation_type: "CITES" },
-      ],
+      nodes,
+      edges,
     } as T
   }
 

@@ -11,13 +11,15 @@ interface ThemeContextType {
   toggleTheme: () => void;
 }
 
+const isDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
+
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return (
     <NextThemesProvider
       attribute="class"
-      defaultTheme="dark"
-      enableSystem
-      storageKey="lore_theme"
+      defaultTheme={isDemoMode ? 'light' : 'dark'}
+      enableSystem={!isDemoMode}
+      storageKey={isDemoMode ? 'lore_demo_theme' : 'lore_theme'}
       disableTransitionOnChange
     >
       {children}
@@ -27,7 +29,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
 export const useTheme = (): ThemeContextType => {
   const { resolvedTheme, theme: rawTheme, setTheme: setNextTheme } = useNextTheme();
-  const current: Theme = (resolvedTheme || rawTheme) === 'light' ? 'light' : 'dark';
+  const effective = resolvedTheme || rawTheme || (isDemoMode ? 'light' : 'dark');
+  const current: Theme = effective === 'light' ? 'light' : 'dark';
 
   const setTheme = (newTheme: Theme) => {
     setNextTheme(newTheme);

@@ -16,6 +16,7 @@ import { AUTHORITY_RANKS, getVerdict } from '@/components/chat/GovernanceVisuals
 import { Donut, HBar, Legend, type Segment } from '@/components/overview/OverviewCharts';
 import { isActiveJobStatus } from '@/lib/ingestionTracker';
 import { PageHero } from '@/components/page-hero';
+import { demoEnterpriseRequest } from '@/lib/demo/router';
 
 interface OverviewViewProps {
   documents: SourceDocument[];
@@ -196,7 +197,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       wsId ? api.getGraphOverview(wsId).catch(() => null) : Promise.resolve(null),
       api.getGovernanceLayersStatus().catch(() => null),
       process.env.NEXT_PUBLIC_DEMO_MODE === 'true'
-        ? Promise.resolve(null)
+        ? demoEnterpriseRequest<Telemetry>('/api/v1/health/telemetry/', { method: 'GET' }).catch(() => null)
         : fetch('http://127.0.0.1:8000/api/v1/health/telemetry/')
             .then((r) => r.json())
             .catch(() => null),
