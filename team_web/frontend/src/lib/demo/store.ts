@@ -657,6 +657,9 @@ export function updateTeamDemo(mutate: (state: TeamDemoState) => void): TeamDemo
 }
 
 export function resetTeamDemo() {
+  if (typeof window !== "undefined") {
+    window.localStorage.removeItem(KEY)
+  }
   saveTeamDemo(seedTeamDemo())
 }
 

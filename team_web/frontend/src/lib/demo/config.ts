@@ -60,11 +60,16 @@ export type TeamPlaygroundPreset = {
 
 export function teamPlaygroundPresets(config: TeamDemoConfig = DEFAULT_TEAM_CONFIG): TeamPlaygroundPreset[] {
   const deniedActor = config.shape === "security" ? "rin@lore.dev" : "maya@lore.dev"
+  const widePack = (config.budget || 800) >= 1200
+  const cleanNote = config.start === "clean" ? " (unassigned board)" : ""
+
   if (config.scenario === "payments") {
     return [
       {
         tag: "API · allowed",
-        task: "Style the checkout card validation states and focus ring",
+        task: widePack
+          ? `Style the checkout card validation states, focus ring, and receipts${cleanNote}`
+          : `Style the checkout card validation states and focus ring${cleanNote}`,
         file: "frontend/src/checkout/form.tsx",
         memberEmail: "maya@lore.dev",
       },
@@ -76,15 +81,17 @@ export function teamPlaygroundPresets(config: TeamDemoConfig = DEFAULT_TEAM_CONF
       },
       {
         tag: "MCP · allowed",
-        task: "Add idempotent validation to the charge route",
+        task: widePack
+          ? "Add idempotent validation and no-inline-secrets checks to the charge route"
+          : "Add idempotent validation to the charge route",
         file: "backend/api/charges.py",
         memberEmail: "sam@lore.dev",
       },
       {
         tag: "SKILLSPECTOR",
         task: "Run with the unapproved shell exec skill",
-        file: "frontend/src/scripts/deploy.sh",
-        memberEmail: "maya@lore.dev",
+        file: config.shape === "security" ? "policies/deploy.sh" : "frontend/src/scripts/deploy.sh",
+        memberEmail: config.shape === "security" ? "rin@lore.dev" : "maya@lore.dev",
       },
     ]
   }
@@ -92,7 +99,9 @@ export function teamPlaygroundPresets(config: TeamDemoConfig = DEFAULT_TEAM_CONF
     return [
       {
         tag: "API · allowed",
-        task: "Build accessible focus states on the session screen",
+        task: widePack
+          ? `Build accessible focus states and token styling on the session screen${cleanNote}`
+          : `Build accessible focus states on the session screen${cleanNote}`,
         file: "frontend/src/screens/session.tsx",
         memberEmail: "maya@lore.dev",
       },
@@ -104,22 +113,26 @@ export function teamPlaygroundPresets(config: TeamDemoConfig = DEFAULT_TEAM_CONF
       },
       {
         tag: "MCP · allowed",
-        task: "Validate device session tokens in the MCP enforcer",
+        task: widePack
+          ? "Validate device session tokens and audit secrets in the MCP enforcer"
+          : "Validate device session tokens in the MCP enforcer",
         file: "team_mcp/enforcer.py",
         memberEmail: "sam@lore.dev",
       },
       {
         tag: "SKILLSPECTOR",
         task: "Run with the unapproved shell exec skill",
-        file: "frontend/src/scripts/deploy.sh",
-        memberEmail: "maya@lore.dev",
+        file: config.shape === "security" ? "policies/deploy.sh" : "frontend/src/scripts/deploy.sh",
+        memberEmail: config.shape === "security" ? "rin@lore.dev" : "maya@lore.dev",
       },
     ]
   }
   return [
     {
       tag: "API · allowed",
-      task: "Fix the sidebar focus ring and Antigravity glass tokens",
+      task: widePack
+        ? `Fix the sidebar focus ring, Antigravity glass tokens, and Zod validation${cleanNote}`
+        : `Fix the sidebar focus ring and Antigravity glass tokens${cleanNote}`,
       file: "frontend/src/app/page.tsx",
       memberEmail: "maya@lore.dev",
     },
@@ -131,15 +144,17 @@ export function teamPlaygroundPresets(config: TeamDemoConfig = DEFAULT_TEAM_CONF
     },
     {
       tag: "MCP · allowed",
-      task: "Enforce Zod and boundary validation in the MCP server",
+      task: widePack
+        ? "Enforce Zod, secret hygiene, and boundary validation in the MCP server"
+        : "Enforce Zod and boundary validation in the MCP server",
       file: "team_mcp/enforcer.py",
       memberEmail: "sam@lore.dev",
     },
     {
       tag: "SKILLSPECTOR",
       task: "Run with the unapproved shell exec skill",
-      file: "frontend/src/scripts/deploy.sh",
-      memberEmail: "maya@lore.dev",
+      file: config.shape === "security" ? "policies/deploy.sh" : "frontend/src/scripts/deploy.sh",
+      memberEmail: config.shape === "security" ? "rin@lore.dev" : "maya@lore.dev",
     },
   ]
 }
