@@ -57,7 +57,7 @@ export const RAW_DOCS_BUNDLE: any = {
         "subtitle": "The Operating System for Verifiable, Safe, and Auditable AI Decisions",
         "badge": "Core Solution",
         "points": [
-          "8-Layer Constitutional Governance: Every query passes through 8 deterministic gates before any response is generated.",
+          "9-Layer Deterministic Governance: Every query passes through a 10-stage retrieval read path and 9 deterministic governance layers before any response is generated.",
           "Zero-LLM Local Core: Ingestion, OCR, deduplication, conflict scanning, and reranking run 100% locally with zero cloud API cost.",
           "Cryptographic Lineage: Every statement has an immutable SHA-256 bundle hash and page-exact citation locator.",
           "Selective Zero-Knowledge Proofs: Verifies compliance and authority in Noir zk-SNARKs without exposing sensitive source text."
@@ -108,7 +108,7 @@ export const RAW_DOCS_BUNDLE: any = {
         "number": 4,
         "id": "demo",
         "title": "Interactive Product Overview",
-        "subtitle": "The 8-Layer Pipeline in Action",
+        "subtitle": "The 9-Layer Pipeline in Action",
         "badge": "Technology",
         "points": [
           "L0 Observability: Complete telemetry, per-stage latency tracking, and audit tracing.",
@@ -252,7 +252,7 @@ export const RAW_DOCS_BUNDLE: any = {
         "points": [
           "Noir zk-SNARK Policy Attestation: First system to generate succinct zero-knowledge proofs confirming policy compliance without text leakage.",
           "Zero-LLM Local Runtime: Core pipeline uses BAAI/bge-m3, BGE cross-encoders, and deterministic NLI—zero GPU or cloud token requirement.",
-          "Triple-Store GraphRAG: Integrated vector (Qdrant), relational (PostgreSQL), and property graph (KùzuDB) unified by SHA-256 Merkle root.",
+          "Sovereign Storage & GraphRAG: Default Qdrant + Django ORM (PostgreSQL/SQLite FTS5) with optional KùzuDB, Neo4j, and pgvector adapters.",
           "Universal Model Context Protocol: Direct plug-in for Claude Code, Cursor, Windsurf, Antigravity, and OpenAI ChatGPT Deep Research."
         ],
         "stats": [
@@ -266,7 +266,7 @@ export const RAW_DOCS_BUNDLE: any = {
           },
           {
             "value": "3x",
-            "label": "Triple-Store Unified Storage"
+            "label": "Sovereign Storage (+ Optional Adapters)"
           }
         ]
       },
@@ -357,13 +357,13 @@ export const RAW_DOCS_BUNDLE: any = {
     "sections": {
       "overview": {
         "title": "B. Product Overview & System Guarantees",
-        "content": "LORE (Logic, Observability, Reasoning, and Evidence) is a deterministic governance and knowledge operating system engineered for enterprise compliance workloads and autonomous AI agents. Unlike probabilistic RAG systems that concatenate raw text passages into large prompt windows, LORE treats policy verification as a hard cryptographic invariant. Every incoming query passes through an 8-layer constitutional decision pipeline (`L0: Observability` through `L7: RBAC/ABAC`), producing a structured JSON contract (`lore.result/2`) that specifies exact actions (`proceed`, `proceed_and_cite`, `ask_user`, `escalate`, or `stop`)."
+        "content": "LORE (Logic, Observability, Reasoning, and Evidence) is a deterministic governance and knowledge operating system engineered for enterprise compliance workloads and autonomous AI agents. Unlike probabilistic RAG systems that concatenate raw text passages into large prompt windows, LORE treats policy verification as a hard cryptographic invariant. Every incoming query passes through a 10-stage retrieval read path and 9-layer deterministic governance pipeline (L7 RBAC through L0 Observability), producing a structured JSON contract (`lore.result/2`) that specifies exact actions (`proceed`, `proceed_and_cite`, `ask_user`, `escalate`, or `stop`)."
       },
       "feature_matrix": {
         "title": "C. Live Feature Matrix",
         "features": [
           {
-            "name": "8-Layer Governance Engine (L0-L7)",
+            "name": "9-Layer Governance Engine",
             "category": "Governance",
             "status": "Live & Verified",
             "description": "Deterministic validation of permissions, temporal validity, authority ranks, and evidence sufficiency."
@@ -375,7 +375,7 @@ export const RAW_DOCS_BUNDLE: any = {
             "description": "C++ PyMuPDF streaming, Tesseract 5.5 OCR fallback, and BAAI/bge-m3 local embeddings."
           },
           {
-            "name": "Triple-Store Knowledge Architecture",
+            "name": "Sovereign Knowledge Architecture",
             "category": "Storage",
             "status": "Live & Verified",
             "description": "Qdrant vector engine and Django ORM (PostgreSQL/SQLite FTS5), with optional KùzuDB/Neo4j/pgvector adapters."
@@ -390,7 +390,7 @@ export const RAW_DOCS_BUNDLE: any = {
             "name": "Model Context Protocol (MCP) Server",
             "category": "Integration",
             "status": "Live & Verified",
-            "description": "41 tools exposed across stdio and HTTP/SSE for Claude Code, Cursor, and Antigravity."
+            "description": "22 MCP tool handlers exposed across stdio and HTTP/SSE for Claude Code, Cursor, and Antigravity."
           },
           {
             "name": "Full Conversation Audit Export",
@@ -414,7 +414,7 @@ export const RAW_DOCS_BUNDLE: any = {
       },
       "architecture_diagram": {
         "title": "D. Architecture Diagram",
-        "mermaid": "graph TD\n    User([Enterprise User / AI Agent]) -->|HTTPS / WSS| FE[Next.js 16 Frontend UI]\n    MCPClient([Claude Code / Cursor / Windsurf]) -->|stdio / SSE:8001| MCP[LORE MCP Server (41 Tools)]\n    \n    FE -->|REST API :8000| Django[Django 4.2 REST Framework]\n    MCP -->|Internal RPC| Django\n    \n    Django --> Auth[Identity & RBAC / ABAC Service]\n    Django --> Gov[9-Layer Governance Engine]\n    Django --> Celery[Celery Async Task Workers]\n    Celery --> Redis[(Redis Queue & Cache)]\n    \n    Gov --> Rerank[BAAI/bge-reranker-v2-m3]\n    Gov --> ZKP[Noir zk-SNARK Attestation Circuit]\n    \n    Django --> Storage[(Sovereign Persistence)]\n    subgraph Storage [Default Stack + Optional Adapters]\n        Qdrant[(Qdrant Vector DB)]\n        PG[(Django ORM: PostgreSQL / SQLite)]\n        Kuzu[(Optional: KùzuDB / Neo4j / pgvector)]\n    end\n    \n    Gov --> Synth[Deterministic Synthesizer]\n    Synth --> Response([Audited lore.result/2 Envelope])"
+        "mermaid": "graph TD\n    User([Enterprise User / AI Agent]) -->|HTTPS / WSS| FE[Next.js 16 Frontend UI]\n    MCPClient([Claude Code / Cursor / Windsurf]) -->|stdio / SSE:8001| MCP[LORE MCP Server (22 Tool Handlers)]\n    \n    FE -->|REST API :8000| Django[Django 4.2 REST Framework]\n    MCP -->|Internal RPC| Django\n    \n    Django --> Auth[Identity & RBAC / ABAC Service]\n    Django --> Gov[9-Layer Governance Engine]\n    Django --> Celery[Celery Async Task Workers]\n    Celery --> Redis[(Redis Queue & Cache)]\n    \n    Gov --> Rerank[BAAI/bge-reranker-v2-m3]\n    Gov --> ZKP[Noir zk-SNARK Attestation Circuit]\n    \n    Django --> Storage[(Sovereign Persistence)]\n    subgraph Storage [Default Stack + Optional Adapters]\n        Qdrant[(Qdrant Vector DB)]\n        PG[(Django ORM: PostgreSQL / SQLite)]\n        Kuzu[(Optional: KùzuDB / Neo4j / pgvector)]\n    end\n    \n    Gov --> Synth[Deterministic Synthesizer]\n    Synth --> Response([Audited lore.result/2 Envelope])"
       },
       "data_flow_diagram": {
         "title": "E. Data Flow Diagram",
@@ -436,7 +436,7 @@ export const RAW_DOCS_BUNDLE: any = {
             "stack": "PyMuPDF 2.1 (C++ Native Fast-Path), Tesseract 5.5 OCR, OpenCV (Shape/Form analysis)"
           },
           {
-            "name": "Triple-Store Storage",
+            "name": "Sovereign Storage",
             "stack": "Qdrant (Vector Embeddings), Django ORM (PostgreSQL / SQLite), optional adapters: KùzuDB / Neo4j / pgvector"
           },
           {
@@ -559,7 +559,7 @@ export const RAW_DOCS_BUNDLE: any = {
               "Added live /docs module with YC-style pitch deck and access control scheduling.",
               "Implemented full conversation export (JSON & Markdown) with per-turn latency breakdowns.",
               "Optimized PDF visual pipeline with 20-page streaming batches and PyMuPDF C++ digital fast-path (622 pages indexed in seconds).",
-              "Enabled Model Context Protocol (MCP) server on port 8001 with 41 tools for Claude Code and Cursor.",
+              "Enabled Model Context Protocol (MCP) server on port 8001 with 22 tool handlers for Claude Code and Cursor.",
               "Introduced Noir zk-SNARK policy attestation circuit."
             ]
           },
@@ -567,8 +567,8 @@ export const RAW_DOCS_BUNDLE: any = {
             "version": "v1.5.0",
             "date": "2026-11-10",
             "highlights": [
-              "Triple-store integration with KùzuDB property graph and Qdrant vector engine.",
-              "8-Layer Constitutional Governance Engine (L0-L7).",
+              "Default Qdrant + Django ORM (PostgreSQL/SQLite) storage with optional KùzuDB, Neo4j, and pgvector adapters.",
+              "9-Layer Deterministic Governance Engine, Agent Playground (lore.result/2 parity), and bilingual EN/BN UI.",
               "Automated conflict pre-scan via local NLI classification."
             ]
           },
@@ -613,7 +613,7 @@ export const RAW_DOCS_BUNDLE: any = {
         "avatar_url": "https://api.dicebear.com/7.x/bottts/svg?seed=Rahman&backgroundColor=10b981",
         "bio": "Leads Next.js real-time observability interfaces, Celery worker orchestration, and high-throughput streaming pipelines.",
         "skills": [
-          "Next.js 14",
+          "Next.js 16",
           "TypeScript",
           "Tailwind CSS",
           "Celery",
